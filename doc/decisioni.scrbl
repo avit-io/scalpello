@@ -466,3 +466,30 @@ alla luce degli attriti annotati nel frattempo.
    non dimostrato: è fidato e provato dai test. Dimostrato è il resto, per
    ogni risposta: senza «send» non si spedisce, e un rifiuto ferma il piano
    prima di spedire.}]
+
+@decision[#:number 24
+ #:title "Le richieste a Emacs hanno un tipo, e il guscio le fa una volta"
+ #:status "presa"
+ #:context @elem{Le applicazioni chiedevano a Emacs con
+   @tt{(call servizio argomenti)}: una porta senza tipo. Ogni guscio ci aveva
+   messo i suoi servizi, e dentro ai servizi logica vera in Emacs Lisp: i nomi
+   della Maildir, il controllo sui destinatari, la lettura del JSON. Il guscio
+   della posta era di 321 righe, quello delle opere di 541.}
+ #:choice @elem{Le richieste dell'SDK sono ciò che Emacs fa già: file
+   (elencare, leggere, scrivere, spostare dentro una radice), un buffer da
+   scrivere, un nome nuovo, un programma con i suoi argomenti, una lettera
+   letta, composta, spedita, il minibuffer. Ogni risposta si legge in un
+   valore con un tipo, una volta, in @tt{sdk/} e @tt{mestica/emacs.rkt}. Il
+   lavorato sta in @tt{mestica/} (la Maildir); il guscio delle richieste,
+   @tt{lisp/scalpello-asking.el}, è uno per tutti. La posta è passata per
+   prima: il suo guscio è sceso a 49 righe, di cui 28 di codice, e dice
+   soltanto dove stanno le cose.}
+ #:alternatives @elem{@bold{Tenere i servizi per nome}, e scriverne meglio
+   il Lisp: la fiducia resterebbe sparsa, app per app. @bold{Tutto nei
+   tipi}, anche chi può rispondere: un costruttore lo scrive chiunque, e si
+   fingerebbe una prova.}
+ #:consequences @elem{Le leggi parlano di richieste che significano
+   qualcosa: «si rilegge la bozza, e si spedisce quel testo». Le garanzie
+   per assenza (niente cancellazioni, niente shell, niente fuori dalla
+   radice) valgono per ogni app senza dimostrarle. @tt{call} resta per le
+   opere e Limes finché non passano anche loro.}]

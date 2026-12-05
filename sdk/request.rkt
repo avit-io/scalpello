@@ -1,17 +1,100 @@
 #lang bottega
 (require bottega/lib/text "datum.rkt")
-; What can be asked of Emacs, and answers.
+; What can be asked of Emacs, and what it answers.
 ;
-; Two things, both Emacs's: a service of the shell, which answers when it is ready (a process
-; that ends, a URL that answers, a file read); and a question in the minibuffer, which answers with
-; one of its choices. The answer is a Datum (sdk/datum.rkt), whatever asked it; or the error
-; Emacs signalled instead (a process that exits badly, a URL that does not answer, C-g).
+; Each request is something Emacs already does: the minibuffer, a file, a process, a letter. The
+; shell carries out each kind once, for every application (lisp/scalpello-asking.el), and its
+; answer is read once, here, into a value with a type. What is not here cannot be asked: there is
+; no request that deletes a file, nor one that hands a line to a shell, and a file is always a
+; place inside a root the application was given when it started.
+;
+; The answer arrives as a Datum (sdk/datum.rkt), or as the error Emacs signalled instead (a
+; process that exits badly, a file that is not there, C-g).
+
+; A place: a root, named when the application starts (the shell knows its directory), and the
+; names that lead down from it. The shell refuses a name that is empty, «.», «..» or has a «/»:
+; checked while running, in one place, so that no place leads out of its root.
+(record Place
+  (root String)
+  (steps (List String)))
+
 (data Request
-  (call String (List Datum))           ; the service, and its arguments
-  (choose String (List String))       ; what is asked, and the choices
-  (enter String)                       ; what is asked: any text, typed in the minibuffer
-  (in-person String (List String)))    ; as choose, but only a person may answer: never an agent
+  ; the minibuffer
+  (choose String (List String))        ; what is asked, and the choices
+  (enter String)                       ; what is asked: any text
+  (in-person String (List String))     ; as choose, but only a person may answer: never an agent
+  ; files, inside a root
+  (list-files Place)                   ; the names in a directory (none if it is not there)
+  (read-file Place)                    ; its text
+  (write-file Place String)            ; a new text for it; the directories are made
+  (move-file String (List String) (List String))  ; within one root: from, to
+  (edit-file Place)                    ; open it in a buffer, for a person to write
+  (fresh-name)                         ; a name no file has had: time, a random number, the host
+  ; processes
+  (run-process String (List String))   ; a program and its arguments, no shell: its code and output
+  ; letters, as Emacs reads and writes them (mail-utils, rfc2047, mm-decode, message)
+  (parse-letter String)                ; the text of a letter: its headers and its plain text
+  (compose-letter String (List String) String String String)  ; from, to, subject, answering, text
+  (send-letter String)                 ; with send-mail-function
+  ; what an application's own shell offers, by name: still for those not yet on the requests above
+  (call String (List Datum)))
 
 (data Reply
   (gives Datum)                        ; the answer
   (refuses String))                    ; the error, as Emacs worded it
+
+; --- what the answers are, read once ---
+
+; A process that ended: its exit code, and what it wrote.
+(record Ran
+  (code Nat)
+  (output String))
+
+(claim ran-from (→ Datum (Maybe Ran)))
+(define (ran-from d)
+  (match d
+    ((cell (number c) (cell (text o) none)) (just (ran c o)))
+    (_ nothing)))
+
+; A letter as Emacs reads it: who, to whom, what, when (as shown, and in seconds), its id, its
+; plain text.
+(record Parsed
+  (from String)
+  (to (List String))
+  (subject String)
+  (date String)
+  (time Nat)
+  (message-id String)
+  (body String))
+
+(claim texts-of (→ Datum (Maybe (List String))))
+(define (texts-of d)
+  (match d
+    (none (just nil))
+    ((cell (text s) rest) (match (texts-of rest)
+                            (nothing nothing)
+                            ((just ss) (just (:: s ss)))))
+    (_ nothing)))
+
+(claim parsed-with (→ String (Maybe (List String)) String String Nat String String (Maybe Parsed)))
+(define (parsed-with from to subject date time id body)
+  (match to
+    (nothing nothing)
+    ((just ts) (just (parsed from ts subject date time id body)))))
+
+(claim parsed-from (→ Datum (Maybe Parsed)))
+(define (parsed-from d)
+  (match d
+    ((cell (text from) (cell to (cell (text subject) (cell (text date) (cell (number time)
+       (cell (text id) (cell (text body) none)))))))
+     (parsed-with from (texts-of to) subject date time id body))
+    (_ nothing)))
+
+(claim text-of (→ Datum (Maybe String)))
+(define (text-of d)
+  (match d
+    ((text s) (just s))
+    (_ nothing)))
+
+(claim done-of (→ Datum (Maybe Datum)))
+(define (done-of d) (just d))

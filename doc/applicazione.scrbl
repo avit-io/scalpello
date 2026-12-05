@@ -233,6 +233,12 @@ con @key{a}, si risponde con @key{r}; una bozza si scrive in un buffer suo
 con @key{e}, perché scrivere un testo lungo è di Emacs, e si spedisce con
 @key{s}.
 
+La posta è scritta tutta come piani sulle richieste dell'SDK: i file dentro
+la radice della posta, il programma che sincronizza, una lettera letta e
+composta come la legge e la compone Emacs. La Maildir si lavora in
+@tt{mestica/maildir.rkt}; il guscio, @tt{lisp/scalpello-mail.el}, dice
+soltanto dove stanno le cose.
+
 Qui conta che certe cose non si disfano. Archiviare sposta un file e lo
 rilegge dove è andato; nessuna richiesta cancella. Spedire chiede, con una
 domanda che soltanto una persona può accettare, a chi va la lettera: un
@@ -241,9 +247,10 @@ agente può leggere, archiviare e scrivere bozze, e lì si ferma.
 @(excerpt mail "send")
 
 Di questo piano si dimostra, per ogni risposta, che senza un «send» non si
-spedisce niente, e che con il «send» la lettera va proprio ai destinatari
-nominati nella domanda. Che la bozza abbia ancora quei destinatari quando
-parte lo controlla il guscio mentre gira; che il server consegni, nessuno.
+spedisce niente; che, dopo il «send», la bozza si rilegge e se non ha più
+i destinatari nominati nella domanda non parte; e che se li ha parte
+proprio il testo che è stato riletto e controllato. Che il server consegni,
+nessuno lo dimostra.
 
 @(excerpt mail "send-laws")
 

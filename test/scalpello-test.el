@@ -847,6 +847,53 @@ If ANSWER signals an error, that is the reason no answer comes."
    (scalpello-limes--parse
     "{\"status\":\"error\",\"errorType\":\"bad_data\",\"error\":\"parse error\"}")))
 
+;;;; The requests of the SDK (sdk/request.rkt), carried out by Emacs (lisp/scalpello-asking.el)
+
+(defun scalpello-test--ask (roots r)
+  "What Emacs answers to R inside ROOTS: (gives DATUM) or (refuses WHY)."
+  (let (answer)
+    (scalpello-plan-call nil r (lambda (d) (setq answer (list 'gives d)))
+                         (lambda (why) (setq answer (list 'refuses why))) roots)
+    (let ((deadline (time-add (current-time) 5)))
+      (while (and (not answer) (time-less-p (current-time) deadline))
+        (accept-process-output nil 0.05)))
+    answer))
+
+(ert-deftest scalpello-asking-no-place-leads-out ()
+  "A place is inside its root: «..», «/» and unknown roots are refused, in one place."
+  (let* ((dir (make-temp-file "root" t))
+         (roots `(("box" . ,dir))))
+    (with-temp-file (expand-file-name "a" dir) (insert "inside"))
+    (should (equal (scalpello-test--ask roots '(read-file (place "box" ("a"))))
+                   '(gives (text "inside"))))
+    (should (equal (scalpello-test--ask roots '(read-file (place "box" (".." "etc" "passwd"))))
+                   '(refuses "«..» is not a name inside a root")))
+    (should (equal (scalpello-test--ask roots '(read-file (place "box" ("x/../../etc"))))
+                   '(refuses "«x/../../etc» is not a name inside a root")))
+    (should (equal (car (scalpello-test--ask roots '(read-file (place "elsewhere" ("a")))))
+                   'refuses))
+    ;; a move never goes over another file
+    (with-temp-file (expand-file-name "b" dir) (insert "other"))
+    (should (eq (car (scalpello-test--ask roots '(move-file "box" ("a") ("b")))) 'refuses))
+    (should (equal (with-temp-buffer (insert-file-contents (expand-file-name "b" dir)) (buffer-string))
+                   "other"))))
+
+(ert-deftest scalpello-asking-a-program-without-a-shell ()
+  "A program gets its arguments as a list: a «;» is an argument, not a second command."
+  (should (equal (scalpello-test--ask nil '(run-process "echo" ("a;" "rm" "-rf" "x")))
+                 '(gives (cell (number 0) (cell (text "a; rm -rf x\n") (none))))))
+  (should (equal (car (scalpello-test--ask nil '(run-process "no-such-program-here" nil)))
+                 'refuses)))
+
+(ert-deftest scalpello-asking-letters-there-and-back ()
+  "A letter Emacs composes, Emacs reads back as it was written."
+  (let ((text (scalpello-asking--compose "me@avit.io" '("anna@bottega.it" "bob@bottega.it")
+                                         "Perché no" "<x@y>" "Ciao.\nA domani.")))
+    (pcase-let ((`(,from ,to ,subject ,_date ,_time ,_id ,body) (scalpello-asking--parse text)))
+      (should (equal (list from to subject body)
+                     '("me@avit.io" ("anna@bottega.it" "bob@bottega.it") "Perché no"
+                       "Ciao.\nA domani."))))))
+
 ;;;; The mail (core/mail.rkt), on a Maildir made here
 
 (defun scalpello-test--letter (dir name headers body)
@@ -867,7 +914,7 @@ Inside BODY, `root' is the Maildir and `sent' collects what was sent."
           (scalpello-mail-directory root)
           (scalpello-mail-sync-command scalpello-test--mail-sync)
           (sent nil)
-          (scalpello-mail-send-function (lambda (text) (push text sent))))
+          (scalpello-asking-send-function (lambda (text) (push text sent))))
      (scalpello-test--letter (expand-file-name "INBOX/new" root) "1.a.host"
                              '(("From" . "Anna <anna@bottega.it>") ("To" . "me@avit.io")
                                ("Subject" . "The fresco") ("Message-ID" . "<fresco@bottega.it>")

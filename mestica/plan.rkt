@@ -36,6 +36,21 @@
                    ((text s) (ret s))
                    (_ (fail "an answer in words was expected"))))))
 
+; The answer, read into a value: if it does not have the shape, the plan stops, saying what was
+; expected. The readers of sdk/request.rkt are written once; here they meet the plan.
+(claim read-as (∀ ((A Type)) (→ (→ Datum (Maybe A)) String (Cmd Datum) (Cmd A))))
+(define (read-as reader what c)
+  (bind c (λ (d) (match (reader d)
+                   (nothing (fail (concat "the answer is not " what)))
+                   ((just a) (ret a))))))
+
+; Every plan of a list, one after the other: their values, in order.
+(claim each (∀ ((A Type)) (→ (List (Cmd A)) (Cmd (List A)))))
+(define (each cs)
+  (match cs
+    (nil (ret nil))
+    ((:: c rest) (bind c (λ (a) (as (λ (more) (:: a more)) (each rest)))))))
+
 ; §guard
 ; The answer is looked at before going on: if the check says no, the plan stops there, with why.
 (claim guard (∀ ((A Type) (B Type)) (→ (Cmd A) (→ A Bool) String (→ A (Cmd B)) (Cmd B))))

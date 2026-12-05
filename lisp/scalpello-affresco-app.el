@@ -62,7 +62,7 @@
 
 (defun scalpello-affresco-app-page-text (a_54)
   (let* ((s_56 a_54))
-    (scalpello-affresco-app--page-text/match2511 s_56 (scalpello-affresco-app-Page.lines s_56))))
+    (scalpello-affresco-app--page-text/match3046 s_56 (scalpello-affresco-app-Page.lines s_56))))
 
 (defun scalpello-affresco-app-Action.key (a_57)
   (cond
@@ -178,7 +178,7 @@
 
 (defun scalpello-affresco-app--concat (a b) (concat a b))
 
-(defun scalpello-affresco-app--page-text/match2511 (_a_171 a_172)
+(defun scalpello-affresco-app--page-text/match3046 (_a_171 a_172)
   (cond
     ((null a_172) "")
     ((consp a_172)
@@ -186,7 +186,7 @@
         (scalpello-affresco-app--concat
           (scalpello-affresco-app-spans-text (scalpello-affresco-app-Laid.spans s_177))
           (scalpello-affresco-app-more-lines s_178))))
-    (t (error "bottega: page-text/match2511 has no case for these arguments"))))
+    (t (error "bottega: page-text/match3046 has no case for these arguments"))))
 
 (provide 'scalpello-affresco-app)
 ;;; scalpello-affresco-app.el ends here

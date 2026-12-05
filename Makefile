@@ -14,14 +14,14 @@ BOTTEGA ?= ../bottega
 #   affresco/  the shape of an application and of its page
 #   core/      what Scalpello writes with them
 SDK       = datum position command fake-buffer keys request
-MESTICA   = boundary remote plan
+MESTICA   = boundary remote plan emacs maildir
 AFFRESCO  = app layout session
 ON_TOP    = harpoon commands jira stacks stacks-view limes mail
 COMPILED  = $(foreach m,$(SDK),lisp/scalpello-sdk-$(m).el) \
             $(foreach m,$(MESTICA),lisp/scalpello-mestica-$(m).el) \
             $(foreach m,$(AFFRESCO),lisp/scalpello-affresco-$(m).el) \
             $(foreach m,$(ON_TOP),lisp/scalpello-$(m)-core.el)
-LIBRARIES = $(COMPILED) lisp/scalpello-sdk.el lisp/scalpello-commands.el lisp/scalpello-plan.el lisp/scalpello-app.el \
+LIBRARIES = $(COMPILED) lisp/scalpello-sdk.el lisp/scalpello-commands.el lisp/scalpello-asking.el lisp/scalpello-plan.el lisp/scalpello-app.el \
             lisp/scalpello-jira.el lisp/scalpello-stacks.el lisp/scalpello-limes.el lisp/scalpello-mail.el lisp/scalpello-mcp.el lisp/scalpello-harpoon.el \
             lisp/scalpello-tmux.el lisp/scalpello-ocra.el lisp/scalpello-bench.el
 

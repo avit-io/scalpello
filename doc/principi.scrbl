@@ -115,6 +115,14 @@ riportati dentro. Né che Emacs esegua le modifiche come dice: lo fa lui,
 dentro un'unica modifica annullabile. Che il buffer finto e quello vero
 diano lo stesso testo è provato, sui casi dei test.
 
+Le richieste che si possono fare a Emacs (@tt{sdk/request.rkt}) danno
+garanzie per assenza, che non c'è bisogno di dimostrare: nessuna cancella un
+file, nessuna passa una riga a una shell (un programma riceve i suoi
+argomenti come lista), e un file è sempre un luogo dentro una radice data
+all'avvio. Che i nomi di un luogo non escano dalla radice lo controlla il
+guscio mentre gira, in un punto solo; che ogni richiesta faccia ciò che
+dice è fidato, e provato una volta per tipo di richiesta.
+
 @bold{@tt{mestica/}}, ciò che si lavora da Emacs. Il confine è controllato
 mentre gira: un dato del mondo diventa un valore solo se ne ha la forma,
 e un elenco o è giusto per intero o non è un elenco. Di questo oggi ci sono

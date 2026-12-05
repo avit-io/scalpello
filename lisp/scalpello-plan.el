@@ -22,6 +22,8 @@
 
 ;;; Code:
 
+(require 'scalpello-asking)
+
 (defun scalpello-plan-datum (x)
   "X, an Emacs Lisp value, as a Datum of bottega (sdk/datum.rkt)."
   (cond ((null x) '(none))
@@ -57,39 +59,48 @@ Datum) and one to refuse it with a reason."
                               (scalpello-plan-follow (funcall instead why) ask give refuse))))
     (_ (error "This is not a plan: %S" plan))))
 
-(defun scalpello-plan-call (services r give refuse)
-  "Ask the service of the request R, among SERVICES; GIVE its answer or REFUSE.
-SERVICES is an alist from service name to a function of three arguments:
-the arguments as Lisp values, the function to call with the answer when
-it is ready, and the function to call instead with the reason.  A
-service that signals an error before answering refuses with its message."
+(defun scalpello-plan--guarded (thunk give refuse)
+  "Call THUNK with a GIVE and a REFUSE that remember they were called.
+An error signalled before either refuses with its message; after, it
+belongs to whoever went on, and is signalled again."
+  (let ((answered nil))
+    (condition-case err
+        (funcall thunk
+                 (lambda (data) (setq answered t) (funcall give (scalpello-plan-datum data)))
+                 (lambda (why) (setq answered t) (funcall refuse why)))
+      (error (if answered
+                 (signal (car err) (cdr err))
+               (funcall refuse (error-message-string err)))))))
+
+(defun scalpello-plan-call (services r give refuse &optional roots)
+  "Carry out the request R; GIVE its answer as a Datum, or REFUSE.
+The requests of the SDK (files inside ROOTS, processes, letters) are
+carried out by scalpello-asking.el.  A request (call SERVICE ARGUMENTS)
+goes to SERVICES, an alist from service name to a function of three
+arguments: the arguments as Lisp values, the function to call with the
+answer when it is ready, and the function to call instead with the
+reason.  A service that signals an error before answering refuses with
+its message."
   (pcase r
     (`(call ,service ,arguments)
      (let ((function (alist-get service services nil nil #'equal)))
        (if (not function)
            (funcall refuse (format "nobody answers the service «%s»" service))
-         ;; a service that signals an error refuses with it, as Emacs worded it; but only
-         ;; if it had not answered yet: an error after that belongs to whoever went on
-         (let ((answered nil))
-           (condition-case err
-               (funcall function (mapcar #'scalpello-plan-lisp arguments)
-                        (lambda (data)
-                          (setq answered t)
-                          (funcall give (scalpello-plan-datum data)))
-                        (lambda (why)
-                          (setq answered t)
-                          (funcall refuse why)))
-             (error (if answered
-                        (signal (car err) (cdr err))
-                      (funcall refuse (error-message-string err)))))))))
-    (_ (funcall refuse (format "here nobody can answer %S" r)))))
+         (scalpello-plan--guarded
+          (lambda (g f) (funcall function (mapcar #'scalpello-plan-lisp arguments) g f))
+          give refuse))))
+    (_ (scalpello-plan--guarded
+        (lambda (g f)
+          (unless (scalpello-asking roots r g f)
+            (funcall f (format "here nobody can answer %S" r))))
+        give refuse))))
 
-(defun scalpello-plan-now (plan services)
-  "Follow PLAN with SERVICES that all answer at once, and return its value.
+(defun scalpello-plan-now (plan services &optional roots)
+  "Follow PLAN with SERVICES and ROOTS that all answer at once; return its value.
 If it stops, signal a `user-error' with the reason."
   (let (outcome)
     (scalpello-plan-follow plan
-                           (lambda (r give refuse) (scalpello-plan-call services r give refuse))
+                           (lambda (r give refuse) (scalpello-plan-call services r give refuse roots))
                            (lambda (a) (setq outcome (cons 'given a)))
                            (lambda (why) (setq outcome (cons 'refused why))))
     (pcase outcome

@@ -56,6 +56,7 @@
 (defvar-local scalpello-app--model nil "Its model, now.")
 (defvar-local scalpello-app--page nil "The page painted last.")
 (defvar-local scalpello-app--services nil "Alist NAME → function (ARGUMENTS GIVE REFUSE).")
+(defvar-local scalpello-app--roots nil "Alist ROOT → directory: where its files may be.")
 (defvar-local scalpello-app--said nil "What the application said, latest first.")
 (defvar-local scalpello-app--said-before 0
   "How much had been said when the last key was pressed.
@@ -312,7 +313,7 @@ refuses it.  While the application is driven, the question waits for
            (setq scalpello-app--question (list what 'any give refuse))
          (scalpello-app--redraw)
          (scalpello-app--minibuffer (lambda () (read-string (concat what ": "))) give refuse)))
-      (_ (scalpello-plan-call scalpello-app--services r give refuse)))))
+      (_ (scalpello-plan-call scalpello-app--services r give refuse scalpello-app--roots)))))
 
 ;;;; Listening: what the application subscribes to, offered by Emacs
 
@@ -368,21 +369,26 @@ declared: whether to listen again is for the core to say."
 
 ;;;; Commands
 
-(defun scalpello-app-start (name app services &optional sources)
+(defun scalpello-app-start (name app services &optional sources roots)
   "Open the application APP in a buffer called NAME.
 SERVICES is an alist from service name to a function of three
 arguments: the list of arguments, the function to call with the answer
 when it is ready, and the function to call instead with the reason if
 there is none.  SOURCES is an alist from source name to a function of two
 arguments: the list of arguments, and the function to call with each
-event; it returns the function that stops it."
+event; it returns the function that stops it.  ROOTS is an alist from
+the name of a root to its directory: the only places where the
+application's files may be."
   (let ((buffer (get-buffer-create name)))
     (with-current-buffer buffer
       (scalpello-app--stop-listening)
       (scalpello-app-mode)
       (setq scalpello-app--app app
             scalpello-app--services services
-            scalpello-app--sources (cons '("emacs/revert" . scalpello-app--on-revert) sources)
+            scalpello-app--roots roots
+            scalpello-app--sources (append `(("emacs/revert" . scalpello-app--on-revert)
+                                             ("files/watch" . ,(scalpello-asking-watch roots)))
+                                           sources)
             scalpello-app--said nil
             scalpello-app--question nil)
       (add-hook 'kill-buffer-hook #'scalpello-app--stop-listening nil t)

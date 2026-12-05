@@ -1,0 +1,187 @@
+;;; scalpello-asking.el --- The requests of the SDK, carried out by Emacs  -*- lexical-binding: t; -*-
+
+;;; Commentary:
+;; sdk/request.rkt says what can be asked of Emacs; this file does it,
+;; once, for every application.  Each request is a few lines of what
+;; Emacs already has: `directory-files', `insert-file-contents',
+;; `write-region', `rename-file', `make-process', mail-utils and rfc2047
+;; and mm-decode to read a letter, `send-mail-function' to send one,
+;; `file-notify-add-watch' to hear a directory.
+;;
+;; What is not here cannot be asked.  No request deletes a file, none
+;; hands a line to a shell (a program gets its arguments as a list), and
+;; a file is always a place inside a root: a name of the application's,
+;; which the shell maps to a directory when the page opens.  Every name
+;; leading down from the root is checked here, in one place: none is
+;; empty, «.», «..», or has a «/».  This file is trusted; its tests
+;; compare it with the fake world, request by request.
+
+;;; Code:
+
+(require 'cl-lib)
+(require 'subr-x)
+(require 'filenotify)
+(require 'mail-utils)
+(require 'rfc2047)
+(require 'mm-decode)
+(require 'message)
+
+(defvar scalpello-asking-send-function #'scalpello-asking--send-with-emacs
+  "Function (TEXT) that sends the letter TEXT, headers and body.
+The default hands it to `send-mail-function', as `message-mode' would.")
+
+;;;; Places
+
+(defun scalpello-asking--path (roots root steps)
+  "The file of the place ROOT and STEPS, with ROOTS an alist NAME → directory.
+Signal an error if the root is unknown or a step would lead out of it."
+  (let ((dir (or (cdr (assoc root roots)) (error "No root «%s»" root))))
+    (dolist (s steps)
+      (when (or (not (stringp s)) (member s '("" "." "..")) (string-search "/" s))
+        (error "«%s» is not a name inside a root" s)))
+    (expand-file-name (string-join steps "/") (file-name-as-directory (expand-file-name dir)))))
+
+(defun scalpello-asking--place (roots place)
+  "The file of PLACE, (place ROOT STEPS), inside ROOTS."
+  (pcase place
+    (`(place ,root ,steps) (scalpello-asking--path roots root steps))
+    (_ (error "Not a place: %S" place))))
+
+;;;; Letters, as Emacs reads and writes them
+
+(defun scalpello-asking--header (name)
+  "The header NAME of the letter in the current buffer, decoded; \"\" if none."
+  (save-excursion
+    (save-restriction
+      (goto-char (point-min))
+      (narrow-to-region (point-min) (if (search-forward "\n\n" nil t) (point) (point-max)))
+      (let ((value (mail-fetch-field name)))
+        (if value (rfc2047-decode-string value) "")))))
+
+(defun scalpello-asking--addresses (field)
+  "The addresses in FIELD, a header."
+  (delq nil (mapcar #'cadr (mail-extract-address-components field t))))
+
+(defun scalpello-asking--plain (handle)
+  "The first text/plain part of HANDLE, as `mm-dissect-buffer' gives it."
+  (cond ((null handle) nil)
+        ((stringp (car handle)) (cl-some #'scalpello-asking--plain (cdr handle)))
+        ((bufferp (car handle))
+         (and (equal (mm-handle-media-type handle) "text/plain") handle))))
+
+(defun scalpello-asking--parse (text)
+  "TEXT, a letter: (FROM TO SUBJECT DATE TIME MESSAGE-ID BODY)."
+  (with-temp-buffer
+    (insert text)
+    (let* ((date (scalpello-asking--header "Date"))
+           (time (ignore-errors (date-to-time date)))
+           (handle (save-excursion (mm-dissect-buffer t t)))
+           (plain (scalpello-asking--plain handle)))
+      (prog1
+          (list (or (car (scalpello-asking--addresses (scalpello-asking--header "From"))) "")
+                (scalpello-asking--addresses (scalpello-asking--header "To"))
+                (scalpello-asking--header "Subject")
+                (if time (format-time-string "%b %d" time) "")
+                (if time (time-convert time 'integer) 0)
+                (scalpello-asking--header "Message-ID")
+                (if plain (with-temp-buffer (mm-insert-part plain) (string-trim-right (buffer-string)))
+                  ""))
+        (when handle (mm-destroy-parts handle))))))
+
+(defun scalpello-asking--compose (from to subject answering body)
+  "A letter FROM to TO about SUBJECT, saying BODY.
+ANSWERING is the Message-ID of the letter it answers, or \"\"."
+  (concat "From: " from "\n"
+          "To: " (string-join to ", ") "\n"
+          "Subject: " (rfc2047-encode-string subject) "\n"
+          "Date: " (message-make-date) "\n"
+          (if (string-empty-p answering) ""
+            (concat "In-Reply-To: " answering "\nReferences: " answering "\n"))
+          "MIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\n"
+          "Content-Transfer-Encoding: 8bit\n\n" body "\n"))
+
+(defun scalpello-asking--send-with-emacs (text)
+  "Send TEXT, a letter, with `send-mail-function', as `message-mode' would."
+  (with-temp-buffer
+    (insert text)
+    (goto-char (point-min))
+    (when (search-forward "\n\n" nil t)
+      (replace-match (concat "\n" mail-header-separator "\n")))
+    (funcall send-mail-function)))
+
+;;;; A process
+
+(defun scalpello-asking--run (program arguments give refuse)
+  "Run PROGRAM with ARGUMENTS, no shell; GIVE its code and output when it ends."
+  (let ((output (generate-new-buffer " *scalpello-run*")))
+    (condition-case err
+        (make-process
+         :name program :buffer output :command (cons program arguments) :noquery t
+         :sentinel (lambda (process _event)
+                     (unless (process-live-p process)
+                       (let ((said (with-current-buffer output (buffer-string))))
+                         (kill-buffer output)
+                         (funcall give (list (process-exit-status process) said))))))
+      (error (kill-buffer output)
+             (funcall refuse (error-message-string err))))))
+
+;;;; Carrying out a request
+
+(defvar scalpello-asking--counter 0 "For fresh names that do not clash.")
+
+(defun scalpello-asking (roots r give refuse)
+  "Carry out R, a request of sdk/request.rkt, inside ROOTS.
+GIVE is called with the answer as a Lisp value, REFUSE with a reason.
+Return nil if R is not one of the requests carried out here."
+  (let ((file (lambda (place) (scalpello-asking--place roots place))))
+    (pcase r
+      (`(list-files ,p)
+       (let ((dir (funcall file p)))
+         (funcall give (and (file-directory-p dir) (directory-files dir nil "\\`[^.]")))))
+      (`(read-file ,p)
+       (funcall give (with-temp-buffer
+                       (let ((coding-system-for-read 'utf-8))
+                         (insert-file-contents (funcall file p)))
+                       (buffer-string))))
+      (`(write-file ,p ,text)
+       (let ((target (funcall file p))
+             (coding-system-for-write 'utf-8))
+         (make-directory (file-name-directory target) t)
+         (write-region text nil target nil 'silent)
+         (funcall give nil)))
+      (`(move-file ,root ,from ,to)
+       (let ((target (scalpello-asking--path roots root to)))
+         (make-directory (file-name-directory target) t)
+         ;; never over another file: rename-file refuses that
+         (rename-file (scalpello-asking--path roots root from) target)
+         (funcall give nil)))
+      (`(edit-file ,p)
+       (pop-to-buffer (find-file-noselect (funcall file p)))
+       (funcall give nil))
+      (`(fresh-name)
+       (funcall give (format "%d.M%dP%dQ%d.%s" (time-convert nil 'integer) (random 1000000)
+                             (emacs-pid) (cl-incf scalpello-asking--counter) (system-name))))
+      (`(run-process ,program ,arguments)
+       (scalpello-asking--run program arguments give refuse))
+      (`(parse-letter ,text) (funcall give (scalpello-asking--parse text)))
+      (`(compose-letter ,from ,to ,subject ,answering ,body)
+       (funcall give (scalpello-asking--compose from to subject answering body)))
+      (`(send-letter ,text)
+       (funcall scalpello-asking-send-function text)
+       (funcall give nil))
+      (_ (setq r nil)))
+    (and r t)))
+
+;;;; Listening to a directory
+
+(defun scalpello-asking-watch (roots)
+  "The source \"files/watch\" inside ROOTS: arguments are a root and steps.
+It emits when a file of that directory arrives, moves or changes."
+  (lambda (arguments emit)
+    (let ((dir (scalpello-asking--path roots (car arguments) (cdr arguments))))
+      (make-directory dir t)
+      (let ((watch (file-notify-add-watch dir '(change) (lambda (_event) (funcall emit nil)))))
+        (lambda () (file-notify-rm-watch watch))))))
+
+(provide 'scalpello-asking)
+;;; scalpello-asking.el ends here

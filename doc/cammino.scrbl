@@ -40,7 +40,7 @@ dove andrebbe il rimedio.
  (list "Compilazione anticipata" "byte e native compile della configurazione nel derivato Nix" @tt{nix/})
  (list "Un Jira vero" @elem{i due servizi con la rete e i segreti di Emacs (@tt{url}, @tt{auth-source}), e leggere il JSON che torna} @elem{@tt{jira}, bottega})
  (list "Un obiettivo per servizio in Limes" @elem{oggi l'obiettivo è uno per tutti; le opere lo potrebbero dichiarare per componente} @elem{@tt{limes}})
- (list "Servizi tipati nell'SDK" @elem{file, processi, ascolto di cartelle, URL, posta come richieste con un tipo nell'SDK, una volta per tutte; il lavorato (Maildir, il JSON di kubectl e di Prometheus) in @tt{mestica/}; i gusci delle app ridotti all'avvio} @elem{@tt{sdk/}, @tt{mestica/}})
+ (list "Le opere e Limes sulle richieste dell'SDK" @elem{la posta lo è già (@secref["D24"]); restano il JSON di kubectl, il processo che resta e parla, le URL di Prometheus e i suoi decimali, e un costruttore del piano per chiedere a più cluster insieme} @elem{@tt{sdk/}, @tt{mestica/}, @tt{stacks}, @tt{limes}})
  (list "Un agente, oltre la gabbia" @elem{il buffer visto dall'SDK, i ritocchi come comandi dell'SDK, i buchi di bottega con il loro obiettivo: sempre come strumenti stretti, mai @tt{eval}} @elem{@tt{mcp}, @tt{sdk/}})
  (list "L'allineamento, dimostrato" @elem{la larghezza di una colonna non è mai minore di una sua cella: la parte del layout che è fatta di numeri} @tt{sdk/})
  (list "Testi lunghi in un'applicazione" @elem{aprire un buffer normale per scrivere, e riceverne il testo come messaggio} @tt{app})
