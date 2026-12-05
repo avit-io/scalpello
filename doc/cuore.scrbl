@@ -103,6 +103,84 @@ quindi ne ricontrolla tutte le prove, poi lo confronta con quello scritto:
 se qualcuno cambiasse a mano il codice compilato, o il cartone senza
 ricompilarlo, il controllo fallirebbe.
 
+@section{La natura di Emacs, in tipi}
+
+Un pezzo alla volta non basta: per scrivere comandi in bottega serve un
+modello di Emacs su cui lavorare. È l'SDK, nella cartella @tt{emacs/}, e
+il suo primo strato descrive le cose del @secref["primo-giorno"] come
+tipi.
+
+@tt{posizione.rkt} dice che cos'è una posizione: @tt{(Pos n)} è un posto
+in un buffer di @tt{n} caratteri, e porta dentro di sé la prova di non
+andare oltre la fine. Una @tt{(Regione n)} è una coppia di posizioni con
+la prova che sono in ordine, e il teorema @tt{ricompone} dice che
+l'inizio più l'ampiezza ridanno la fine. @tt{buffer.rkt} descrive il
+buffer come un record in cui il punto e il segno hanno un tipo che
+dipende dalla taglia: un buffer con il punto fuori dal testo non si può
+nemmeno scrivere. @tt{tasti.rkt} descrive tasti, sequenze e mappe, e una
+mappa porta con sé la prova che nessuna sua sequenza è il principio di
+un'altra; la mappa leader di Scalpello è scritta lì, e la sua prova la
+trova @tt{auto} calcolando.
+
+Il cuore di tutto è @tt{azione.rkt}. Un'azione porta un buffer da una
+taglia a un'altra, e il suo tipo lo dice:
+
+@verbatim|{
+(data Azione : (→ Nat Nat Type)
+  (vai-a     : (∀ ((n Nat)) (→ (Pos n) (Azione n n))))
+  (segna     : (∀ ((n Nat)) (→ (Pos n) (Azione n n))))
+  (inserisci : (∀ ((n Nat)) (Π ((s String)) (Azione n (+ n (string-length s))))))
+  (cancella  : (∀ ((n Nat)) (Π ((r (Regione n))) (Azione n (∸ n (ampiezza n r)))))))
+
+(data Piano : (→ Nat Nat Type)
+  (fatto : (∀ ((n Nat)) (Piano n n)))
+  (poi   : (∀ ((a Nat) (b Nat) (c Nat)) (→ (Azione a b) (Piano b c) (Piano a c)))))
+}|
+
+Un piano è una fila di azioni in cui ognuna comincia dove finisce la
+precedente, e così una posizione usata a metà del piano è una posizione
+del buffer com'è in quel momento, non com'era all'inizio. Il tipo di un
+piano dice quanto sarà lungo il buffer alla fine. Se si scrive che
+inserire @tt{"ciao
+"} in testa a dieci caratteri ne lascia quattordici,
+il kernel risponde:
+
+@verbatim|{
+ciao-in-testa: fatto: expected (Piano 15 14), found (Piano 15 15)
+}|
+
+Un comando è una funzione da un @tt{Buffer} a un esito che parte dalla
+sua taglia: un piano da eseguire, un file da aprire, una parola da dire.
+Verso Emacs il piano diventa una lista di azioni grezze, senza taglie, e
+il teorema @tt{conserva} dice che nel passaggio non se ne perde e non se
+ne inventa nessuna. Il guscio, @tt{lisp/scalpello-emacs.el}, fa le due
+cose che il cuore non può fare: osserva il buffer vero, e i numeri
+diventano posizioni solo se lo sono; poi esegue ciò che il cuore ha
+deciso.
+
+@elisp|{
+(with-temp-buffer
+  (insert "abc def")
+  (scalpello-emacs-intesta "titolo")
+  (buffer-string))
+(with-temp-buffer
+  (insert "abc def")
+  (set-mark 1)
+  (goto-char 4)
+  (scalpello-emacs-cancella-regione)
+  (buffer-string))
+}|
+
+I test di Scalpello controllano anche il passo che lega il modello al
+mondo: per ogni legame della mappa dimostrata coerente in bottega, il
+tasto in Emacs porta davvero a quel comando. Se qualcuno cambiasse
+@tt{scalpello-tasti.el} senza cambiare il modello, o viceversa, il test
+lo direbbe.
+
+Questo è il primo strato: le cose di Emacs e le loro relazioni, con le
+prove. Le astrazioni sopra (comandi che combinano altri comandi, il
+progetto, le finestre) verranno dopo, appoggiate a questi tipi.
+
 @section{Che cosa si lascia}
 
 Portare un pezzo in bottega costa qualcosa, e conviene saperlo prima.

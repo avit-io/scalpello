@@ -15,9 +15,17 @@
       ocra = "${bottega}/ocra/main.rkt";
       # bottega controlla le prove di un cuore e lo compila in Emacs Lisp.
       compila-cuore = modulo: nome: ''
-        export HOME=$TMPDIR PLTCOLLECTS="${bottega}:"
+        export HOME=''${TMPDIR:-/tmp} PLTCOLLECTS="${bottega}:"
         ${pkgs.racket}/bin/racket -l bottega/elisp -- ${modulo} ${nome}
       '';
+      # I moduli in bottega e il file Emacs Lisp che ne viene: il cuore dell'arpione e l'SDK.
+      cuori = [
+        { modulo = "cuore/arpione.rkt"; nome = "scalpello-arpione-cuore"; }
+      ] ++ map (m: { modulo = "emacs/${m}.rkt"; nome = "scalpello-emacs-${m}"; })
+        [ "posizione" "buffer" "tasti" "azione" ];
+      ricompila-tutti = dest: pkgs.lib.concatMapStrings (c: ''
+        ${compila-cuore c.modulo c.nome} > ${dest}/${c.nome}.el
+      '') cuori;
     in
     {
       # Per chi vuole Scalpello nel proprio nixpkgs (NixOS, home-manager…).
@@ -40,11 +48,10 @@
       apps.${system} = {
         default = { type = "app"; program = "${pkgs.scalpello}/bin/scalpello"; };
         sessionizer = { type = "app"; program = "${pkgs.scalpello}/bin/scalpello-sessionizer"; };
-        # nix run .#cuore > lisp/scalpello-arpione-cuore.el → ricontrolla e ricompila il cuore
+        # nix run .#cuore → ricontrolla le prove e ricompila in lisp/ ogni modulo in bottega
         cuore = {
           type = "app";
-          program = toString (pkgs.writeShellScript "scalpello-cuore"
-            (compila-cuore "cuore/arpione.rkt" "scalpello-arpione-cuore"));
+          program = toString (pkgs.writeShellScript "scalpello-cuore" (ricompila-tutti "lisp"));
         };
         ocra = {
           type = "app";
@@ -81,12 +88,14 @@
           touch $out
         '';
 
-        # Il cuore dell'arpione: bottega ne ricontrolla le prove e lo ricompila; il risultato deve
-        # essere quello nel repository.
-        cuore = pkgs.runCommand "scalpello-cuore-allineato" { } ''
+        # I moduli in bottega (cuore/, emacs/): il kernel ne ricontrolla le prove, il backend li
+        # ricompila, e il risultato deve essere quello nel repository.
+        cuore = pkgs.runCommand "scalpello-cuori-allineati" { } ''
           cp -r ${./cuore} cuore
-          ${compila-cuore "cuore/arpione.rkt" "scalpello-arpione-cuore"} > generato.el
-          diff -u ${./lisp/scalpello-arpione-cuore.el} generato.el
+          cp -r ${./emacs} emacs
+          mkdir generati
+          ${ricompila-tutti "generati"}
+          for f in generati/*.el; do diff -u ${./lisp}/$(basename $f) $f; done
           touch $out
         '';
 

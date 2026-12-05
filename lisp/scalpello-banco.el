@@ -61,7 +61,7 @@
                ("il sito"                 "nix build .#site")
                ("rigenera i colori Ocra"  "nix run .#ocra > lisp/scalpello-ocra-colori.eld")
                ("ridisegna il logo"       "make logo")
-               ("ricompila il cuore"      "nix run .#cuore > lisp/scalpello-arpione-cuore.el")
+               ("ricompila i cuori"       "nix run .#cuore")
                ("verifica da zero"        "nix flake check"))))
   "Le botteghe che il banco sa riconoscere.
 Ogni voce è (NOME :segno FILE :lingua LANG :ricette RICETTE).

@@ -1,4 +1,5 @@
 # Prodotti di build
+compiled/
 *.elc
 /result
 /result-*

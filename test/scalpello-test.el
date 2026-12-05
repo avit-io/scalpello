@@ -7,10 +7,13 @@
 ;;; Code:
 
 (require 'ert)
+(require 'cl-lib)
 (require 'scalpello-arpione)
 (require 'scalpello-tmux)
 (require 'scalpello-ocra)
 (require 'scalpello-banco)
+(require 'scalpello-emacs)
+(require 'scalpello-emacs-tasti)
 
 ;;;; Arpione
 
@@ -222,5 +225,65 @@ Dentro CORPO, `radice' è la cartella e i file a.el b.el c.el esistono."
       (should (stringp (nth 0 ricetta)))
       (should (stringp (nth 1 ricetta)))
       (should (memq (nth 2 ricetta) '(nil compila tmux))))))
+
+;;;; L'SDK: Emacs modellato in bottega (emacs/)
+
+(ert-deftest scalpello-emacs-osserva ()
+  "Il buffer vero, visto dal cuore: le posizioni partono da 0."
+  (with-temp-buffer
+    (insert "abc def")
+    (goto-char 4)
+    (let ((b (scalpello-emacs-osserva)))
+      (should (eq (car b) 'buffer))
+      (should (equal (nth 2 b) 7))                ; la taglia
+      ;; il punto: (pos TAGLIA SCARTO PROVA), e la prova di (So (≤? 3 7)) è tt
+      (should (equal (nth 3 b) '(pos 7 3 (tt)))))))
+
+(ert-deftest scalpello-emacs-intesta ()
+  (with-temp-buffer
+    (insert "abc def")
+    (scalpello-emacs-intesta "titolo")
+    (should (equal (buffer-string) "titolo\nabc def"))))
+
+(ert-deftest scalpello-emacs-cancella-regione ()
+  (with-temp-buffer
+    (insert "abc def")
+    (set-mark 1)
+    (goto-char 4)
+    (scalpello-emacs-cancella-regione)
+    (should (equal (buffer-string) " def")))
+  (with-temp-buffer
+    (insert "abc")
+    (let ((messaggi nil))
+      (cl-letf (((symbol-function 'message)
+                 (lambda (fmt &rest args) (push (apply #'format fmt args) messaggi))))
+        (scalpello-emacs-cancella-regione))
+      (should (equal (buffer-string) "abc"))
+      (should (equal messaggi '("Nessuna regione: manca il segno"))))))
+
+(ert-deftest scalpello-emacs-ristretto ()
+  "In un buffer ristretto il cuore vede solo la parte visibile."
+  (with-temp-buffer
+    (insert "uno\ndue\ntre")
+    (narrow-to-region 5 8)
+    (scalpello-emacs-intesta ">")
+    (widen)
+    (should (equal (buffer-string) "uno\n>\ndue\ntre"))))
+
+(ert-deftest scalpello-emacs-la-mappa-dimostrata-e-quella-vera ()
+  "La mappa che bottega dimostra coerente è la mappa che Emacs usa."
+  (unless (fboundp 'which-key-mode)       ; qui which-key non c'è: i tasti sì
+    (defalias 'which-key-mode #'ignore))
+  (let ((use-package-always-ensure nil)
+        (inhibit-message t))
+    (require 'scalpello-tasti))
+  (let ((legami (scalpello-emacs-tasti-Mappa.legami (scalpello-emacs-tasti-scalpello))))
+    (should (> (length legami) 20))
+    (dolist (l legami)
+      (let ((tasti (scalpello-emacs-tasti-descrivi-sequenza
+                    (scalpello-emacs-tasti-Legame.tasti l)))
+            (comando (intern (scalpello-emacs-tasti-Legame.comando l))))
+        (should (equal (cons tasti (keymap-lookup nil tasti))
+                       (cons tasti comando)))))))
 
 ;;; scalpello-test.el ends here

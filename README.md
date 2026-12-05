@@ -61,6 +61,7 @@ mostra da sé che cosa contiene.
 | `tmux/` | il frammento di configurazione per tmux |
 | `doc/` | il sito, in [Scribble](https://docs.racket-lang.org/scribble/) |
 | `cuore/` | i pezzi scritti in bottega, con le loro prove |
+| `emacs/` | l'SDK: Emacs modellato in bottega |
 | `tools/` | i colori presi da Ocra, e il logo, disegnato a puntini |
 | `nix/`, `flake.nix` | il pacchetto, il sito, i controlli |
 
@@ -77,6 +78,12 @@ al file. Il resto dell'arpione, in Emacs Lisp, chiama le funzioni compilate.
 nix run .#cuore > lisp/scalpello-arpione-cuore.el    # ricontrolla le prove e ricompila
 make cuore BOTTEGA=../bottega                         # lo stesso, senza Nix
 ```
+
+Sopra c'è l'inizio di un SDK, in `emacs/`: Emacs modellato in bottega. Posizioni e regioni con la
+prova di stare nel testo, il buffer con il punto che dipende dalla taglia, tasti e mappe con la prova
+di essere coerenti (la mappa leader di Scalpello è dimostrata lì), azioni il cui tipo dice quanto
+sarà lungo il buffer dopo. Il guscio, `lisp/scalpello-emacs.el`, osserva il buffer vero ed esegue
+ciò che il cuore decide.
 
 Il backend è sul ramo `verso-emacs` di bottega.
 

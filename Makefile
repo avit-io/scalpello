@@ -8,7 +8,9 @@ OCRA   ?= ../bottega/ocra/main.rkt
 # bottega, per compilare i cuori scritti in bottega (cuore/*.rkt) in Emacs Lisp.
 BOTTEGA ?= ../bottega
 
-LIBRERIE = lisp/scalpello-arpione-cuore.el lisp/scalpello-arpione.el lisp/scalpello-tmux.el lisp/scalpello-ocra.el lisp/scalpello-banco.el
+CUORI    = lisp/scalpello-arpione-cuore.el lisp/scalpello-emacs-posizione.el lisp/scalpello-emacs-buffer.el \
+           lisp/scalpello-emacs-tasti.el lisp/scalpello-emacs-azione.el
+LIBRERIE = $(CUORI) lisp/scalpello-emacs.el lisp/scalpello-arpione.el lisp/scalpello-tmux.el lisp/scalpello-ocra.el lisp/scalpello-banco.el
 
 .PHONY: test test-lisp test-go compila sito logo ocra cuore pulisci
 
@@ -42,10 +44,15 @@ logo:
 ocra:
 	$(RACKET) tools/ocra-emacs.rkt $(OCRA) > lisp/scalpello-ocra-colori.eld
 
-# Ogni cuore: bottega ne controlla le prove, poi lo compila in Emacs Lisp.
+# Ogni modulo in bottega: il kernel ne controlla le prove, poi diventa Emacs Lisp.
+#   cuore/arpione.rkt  → lisp/scalpello-arpione-cuore.el
+#   emacs/NOME.rkt     → lisp/scalpello-emacs-NOME.el   (l'SDK: Emacs modellato in bottega)
+BOTTEGA_RACKET = PLTCOLLECTS="$(abspath $(BOTTEGA)):" $(RACKET) -l bottega/elisp --
 cuore:
-	PLTCOLLECTS="$(abspath $(BOTTEGA)):" $(RACKET) -l bottega/elisp -- cuore/arpione.rkt scalpello-arpione-cuore \
-	  > lisp/scalpello-arpione-cuore.el
+	$(BOTTEGA_RACKET) cuore/arpione.rkt scalpello-arpione-cuore > lisp/scalpello-arpione-cuore.el
+	for m in posizione buffer tasti azione; do \
+	  $(BOTTEGA_RACKET) emacs/$$m.rkt scalpello-emacs-$$m > lisp/scalpello-emacs-$$m.el || exit 1; \
+	done
 
 pulisci:
 	rm -rf _build lisp/*.elc result
