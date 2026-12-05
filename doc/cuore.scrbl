@@ -1,5 +1,5 @@
 #lang scribble/manual
-@(require racket/file racket/string racket/runtime-path "comune.rkt" "elisp.rkt")
+@(require racket/file racket/string racket/runtime-path "common.rkt" "elisp.rkt")
 @(define-runtime-path sorgente "../core/harpoon.rkt")
 @(define-runtime-path compilato "../lisp/scalpello-harpoon-core.el")
 
@@ -30,14 +30,14 @@ arrivato, perché sono state controllate su quello.
 Il primo pezzo è il cuore dell'arpione: che cosa vuol dire aggiungere un
 file alla lista, e a quale posto si trova un file. È poco, ma è il punto
 in cui un errore si vedrebbe subito, e il punto in cui una proprietà si
-può dire in una riga. Questo è il modulo intero, @tt{cuore/arpione.rkt}:
+può dire in una riga. Questo è il modulo intero, @tt{core/harpoon.rkt}:
 
 @(verbatim (string-trim (file->string sorgente) #:left? #f))
 
-Le prime tre definizioni calcolano: @tt{contiene?}, @tt{aggiungi},
-@tt{posto}. Le altre sono teoremi. @tt{primo-posto} dice che in un
+Le prime tre definizioni calcolano: @tt{contains?}, @tt{add},
+@tt{slot}. Le altre sono teoremi. @tt{first-slot} dice che in un
 arpione vuoto il primo file va al primo posto, e la prova è @tt{refl},
-perché bottega se ne convince calcolando. @tt{al-più-uno} dice una cosa
+perché bottega se ne convince calcolando. @tt{at-most-one} dice una cosa
 più seria: qualunque sia il file e qualunque la lista, l'arpione non
 cresce mai di più di un posto. Questa non si può verificare calcolando,
 perché parla di tutte le liste; la prova va costruita, e si regge su tre
@@ -50,7 +50,7 @@ dove non si sa che cosa scrivere, e bottega risponde con le ipotesi che si
 hanno e l'obiettivo da raggiungere.
 
 @verbatim|{
-al-più-uno-se: arpione.rkt:66:22: TODO
+at-most-one-if: harpoon.rkt:66:22: TODO
   fs : (List String)
   f : String
   c = false : Bool
@@ -65,7 +65,7 @@ della riflessività, e il buco si chiude.
 @section{Lo spolvero}
 
 @verbatim|{
-racket -l bottega/elisp -- cuore/arpione.rkt scalpello-harpoon-core
+racket -l bottega/elisp -- core/harpoon.rkt scalpello-harpoon-core
 }|
 
 Il compilatore passa il modulo al kernel, lo stesso che controlla
@@ -107,26 +107,26 @@ ricompilarlo, il controllo fallirebbe.
 
 Un pezzo alla volta non basta: per scrivere in bottega comandi interi
 serve qualcosa su cui appoggiarsi, che conosca Emacs e faccia la parte
-ripetitiva del lavoro. È l'SDK, nella cartella @tt{emacs/}, e il capitolo
+ripetitiva del lavoro. È l'SDK, nella cartella @tt{sdk/}, e il capitolo
 @secref["comando"] lo insegna scrivendo un comando dall'inizio alla fine.
 Qui basta dire com'è fatto sotto.
 
-@tt{posizione.rkt} è il pavimento. @tt{(Pos n)} è un posto in un buffer di
+@tt{position.rkt} è il pavimento. @tt{(Pos n)} è un posto in un buffer di
 @tt{n} caratteri, e porta dentro di sé la prova di non andare oltre la
-fine; una @tt{(Regione n)} è una coppia di posizioni con la prova che sono
+fine; una @tt{(Region n)} è una coppia di posizioni con la prova che sono
 in ordine. Lì stanno i teoremi fatti una volta per tutte (due posizioni si
 possono sempre ordinare; l'inizio più l'ampiezza ridanno la fine) e gli
-attrezzi che danno una posizione senza chiederne altre, come @tt{entro},
+attrezzi che danno una posizione senza chiederne altre, come @tt{within},
 che porta dentro il testo un numero qualunque.
 
-@tt{comando.rkt} è la superficie: i luoghi con un nome, le modifiche, e
-il lavoro per eseguirle. Ciò che arriva al guscio è un @tt{Piano}, cioè
+@tt{command.rkt} è la superficie: i luoghi con un nome, le modifiche, e
+il lavoro per eseguirle. Ciò che arriva al guscio è un @tt{Plan}, cioè
 una lista di ritocchi con la prova che nessuno tocca il tratto di un
 altro; un comando che non passa quel controllo non arriva a Emacs.
-@tt{prova.rkt} è il buffer finto su cui gli esempi diventano fatti, e
-@tt{tasti.rkt} tiene le mappe, con la prova che i tasti non si urtano.
+@tt{fake-buffer.rkt} è il buffer finto su cui gli esempi diventano fatti, e
+@tt{keys.rkt} tiene le mappe, con la prova che i tasti non si urtano.
 Sopra, @tt{app.rkt} dà la forma di un'applicazione con un buffer suo, e
-@tt{sessione.rkt} il mondo finto in cui farla girare
+@tt{session.rkt} il mondo finto in cui farla girare
 (@secref["applicazione"]).
 
 Chi scrive un comando non vede quasi niente di tutto questo. È la regola
@@ -146,7 +146,7 @@ stessa divisione che Scalpello usava già, con le funzioni pure del banco
 e il piano del sessionizer.
 
 Si perde la modifica dal vivo. Una funzione scritta in Emacs Lisp si
-cambia e si rivaluta con @tasto{C-M-x}; una scritta in bottega si cambia
+cambia e si rivaluta con @key{C-M-x}; una scritta in bottega si cambia
 nel cartone, si ricompila con la ricetta «ricompila i cuori» del banco,
 e si ricarica.
 
@@ -154,7 +154,7 @@ Le stringhe sono opache alla logica. @tt{same?} viene da fuori, e bottega
 non sa dimostrare che un nome di file è uguale a sé stesso: le proprietà
 che parlano dell'uguaglianza dei nomi chiedono un altro modo di
 rappresentarli. Le proprietà che non ne hanno bisogno, come
-@tt{al-più-uno}, si dimostrano senza fatica.
+@tt{at-most-one}, si dimostrano senza fatica.
 
 Emacs Lisp, infine, non garantisce le chiamate in coda, e una ricorsione
 su una lista molto lunga può esaurire lo stack. Per le liste dell'arpione,

@@ -55,13 +55,14 @@ mostra da sé che cosa contiene.
 | | |
 |---|---|
 | `early-init.el`, `init.el` | l'avvio: che cosa si carica e in che ordine |
-| `lisp/` | i moduli: configurazione (`nucleo`, `aspetto`, `ricerca`, `codice`, `tasti`) e librerie di casa (`ocra`, `arpione`, `tmux`, `banco`) |
+| `lisp/` | i moduli: configurazione (`base`, `look`, `search`, `code`, `keys`) e librerie di casa (`ocra`, `harpoon`, `tmux`, `bench`), i gusci dell'SDK (`sdk`, `commands`, `app`, `jira`, `stacks`) |
 | `test/` | i test delle librerie di casa, con ERT |
 | `cmd/scalpello-sessionizer/` | il sessionizer, in Go |
 | `tmux/` | il frammento di configurazione per tmux |
 | `doc/` | il sito, in [Scribble](https://docs.racket-lang.org/scribble/) |
-| `cuore/` | i pezzi scritti in bottega, con le loro prove |
-| `emacs/` | l'SDK: con che cosa si scrive un comando in bottega |
+| `sdk/` | l'SDK, in bottega: con che cosa si scrive un comando o un'applicazione |
+| `core/` | ciò che Scalpello ci scrive sopra, con le sue prove: l'arpione, i comandi, le issue, le opere sui cluster |
+| `roundtrip/` | il giro intero su due cluster kind: dichiarare in git, sincronizzare, osservare, cambiare |
 | `tools/` | i colori presi da Ocra, e il logo, disegnato a puntini |
 | `nix/`, `flake.nix` | il pacchetto, il sito, i controlli |
 
@@ -75,21 +76,21 @@ si cancellano solo gli argomenti di tipo e i teoremi, che restano, con il loro e
 al file. Il resto dell'arpione, in Emacs Lisp, chiama le funzioni compilate.
 
 ```
-nix run .#cuore              # ricontrolla le prove e ricompila tutto in lisp/
-make cuore BOTTEGA=../bottega # lo stesso, senza Nix
+nix run .#core              # ricontrolla le prove e ricompila tutto in lisp/
+make core BOTTEGA=../bottega # lo stesso, senza Nix
 ```
 
-Sopra c'è l'inizio di un SDK, in `emacs/`, per scrivere comandi di Emacs in bottega senza dimostrare
+Sopra c'è l'inizio di un SDK, in `sdk/`, per scrivere comandi di Emacs in bottega senza dimostrare
 niente: un comando è una lista di modifiche, e ogni modifica dice dove con un luogo che ha un nome.
 
 ```racket
-(claim avvolgi Comando)
-(define avvolgi
-  (list (inserisci-a inizio-regione "(")
-        (inserisci-a fine-regione ")")))
+(claim wrap Command)
+(define wrap
+  (list (insert-at region-start "(")
+        (insert-at region-end ")")))
 
-(claim avvolge (≡ (prova avvolgi "ciao |mondo|") "ciao (mondo)"))
-(define avvolge auto)
+(claim wraps (≡ (run-on wrap "hello |world|") "hello (world)"))
+(define wraps auto)
 ```
 
 Le prime righe sono il comando; le ultime due un esempio che il kernel controlla facendo girare il
@@ -98,25 +99,27 @@ lavoro dell'SDK, che le prove le ha fatte una volta. Il tutorial è nel sito, al
 comando».
 
 Un piano più su ci sono le applicazioni, programmi con un buffer loro, nella forma di Elm: un
-modello, dei messaggi, `aggiorna` e `mostra` (`emacs/app.rkt`). La prima è l'elenco delle issue
-(`cuore/jira.rkt`, `C-z i`), per ora con un Jira finto: gli stati e i passaggi ammessi stanno nei
+modello, dei messaggi, `update` e `render` (`sdk/app.rkt`). La prima è l'elenco delle issue
+(`core/jira.rkt`, `C-z i`), per ora con un Jira finto: gli stati e i passaggi ammessi stanno nei
 tipi, e le sessioni intere sono esempi dimostrati. Richieste, schermo e risposte sono dati, e un
 guscio solo li esegue passando a Emacs ciò che Emacs sa già fare (il minibuffer, i messaggi, il
 movimento). Per questo un'applicazione si guida anche da fuori, con tre funzioni:
 
 ```
-emacsclient -e '(scalpello-app-guarda "*issue*")'           ; lo schermo, come dato
-emacsclient -e '(scalpello-app-premi "s" "AV-1" "*issue*")'  ; un tasto, su una riga
-emacsclient -e '(scalpello-app-rispondi "in corso" "*issue*")'
+emacsclient -e '(scalpello-app-look "*issues*")'              ; lo schermo, come dato
+emacsclient -e '(scalpello-app-press "s" "AV-1" "*issues*")'  ; un tasto, su una riga
+emacsclient -e '(scalpello-app-answer "in progress" "*issues*")'
 ```
 
 Il backend è sul ramo `verso-emacs` di bottega.
+
+Il codice è in inglese: nomi, commenti, messaggi. Il sito e questa pagina restano, per ora, in italiano.
 
 ## Il sito
 
 ```
 nix build .#site        # in result/index.html
-make sito               # senza Nix, con Racket ed Emacs
+make site               # senza Nix, con Racket ed Emacs
 ```
 
 Come nel libro di garzoncello, ogni esempio di Emacs Lisp del sito viene valutato da un Emacs vero

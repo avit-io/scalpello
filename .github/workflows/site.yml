@@ -1,6 +1,6 @@
-# Il sito, https://avit-io.github.io/scalpello/: nix build .#site, poi GitHub Pages.
-# Il build è quello di nix flake check: ogni esempio di Emacs Lisp vi è valutato.
-# Parte a ogni push su main, e a mano da Actions → site → Run workflow.
+# The site, https://avit-io.github.io/scalpello/: nix build .#site, then GitHub Pages.
+# The build is the one of nix flake check: every Emacs Lisp example in it is evaluated.
+# It runs at every push on main, and by hand from Actions → site → Run workflow.
 name: site
 
 on:

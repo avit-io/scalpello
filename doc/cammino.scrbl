@@ -1,5 +1,5 @@
 #lang scribble/manual
-@(require "comune.rkt")
+@(require "common.rkt")
 
 @title[#:tag "cammino"]{Cammino}
 
@@ -32,7 +32,7 @@ Alcune mancanze sono già visibili, e per ciascuna c'è almeno un'idea di
 dove andrebbe il rimedio.
 
 
-@tabella['("Lacuna" "Idea" "Dove")
+@headed-table['("Lacuna" "Idea" "Dove")
  (list "Daemon orfani" @elem{@tt{scalpello-sessionizer -l} per elencarli e @tt{-k NOME} per chiuderli} "sessionizer")
  (list "Errori dei comandi lanciati in tmux" @elem{leggere l'output del pannello con @tt{capture-pane} in un buffer @tt{compilation-mode}} @tt{tmux})
  (list "Spostarsi tra finestre Emacs e pannelli tmux" "come vim-tmux-navigator, se si usano i pannelli" @tt{tmux})
@@ -40,13 +40,13 @@ dove andrebbe il rimedio.
  (list "Compilazione anticipata" "byte e native compile della configurazione nel derivato Nix" @tt{nix/})
  (list "Un Jira vero" @elem{i due servizi con la rete e i segreti di Emacs (@tt{url}, @tt{auth-source}), e leggere il JSON che torna} @elem{@tt{jira}, bottega})
  (list "Testi lunghi in un'applicazione" @elem{aprire un buffer normale per scrivere, e riceverne il testo come messaggio} @tt{app})
- (list "Vedere i buchi in Emacs" @elem{un @tt{bottega-mode}: controllare il modulo e leggere l'obiettivo di un @tt{TODO} senza uscire dal buffer} @tt{codice})
- (list "Comandi che guardano il testo" @elem{una vista che porta anche il testo della riga o della regione, per «duplica la riga» e simili} @tt{emacs/})
- (list "Il punto, dopo un comando" @elem{dire dove lasciare il punto, e mostrarlo nel buffer finto} @tt{emacs/})
+ (list "Vedere i buchi in Emacs" @elem{un @tt{bottega-mode}: controllare il modulo e leggere l'obiettivo di un @tt{TODO} senza uscire dal buffer} @tt{code})
+ (list "Comandi che guardano il testo" @elem{una vista che porta anche il testo della riga o della regione, per «duplica la riga» e simili} @tt{sdk/})
+ (list "Il punto, dopo un comando" @elem{dire dove lasciare il punto, e mostrarlo nel buffer finto} @tt{sdk/})
  (list "Ocra per Emacs in bottega" @elem{un'uscita @tt{emacs} in @tt{ocra/main.rkt}, al posto di @tt{tools/ocra-emacs.rkt}} "bottega")
  (list "I colori del terminale" @elem{le 16 tinte ANSI di Ocra per @tt{ansi-color} e i buffer di compilazione} @tt{ocra})
- (list "Le ricette dichiarate dai progetti" @elem{leggere le @tt{apps} del flake di un progetto come ricette} @tt{banco})
- (list "Seguire garzoncello" @elem{dal quaderno, aprire il capitolo di garzoncello che si sta studiando} @tt{banco})]
+ (list "Le ricette dichiarate dai progetti" @elem{leggere le @tt{apps} del flake di un progetto come ricette} @tt{bench})
+ (list "Seguire garzoncello" @elem{dal quaderno, aprire il capitolo di garzoncello che si sta studiando} @tt{bench})]
 
 @section{Domande aperte}
 

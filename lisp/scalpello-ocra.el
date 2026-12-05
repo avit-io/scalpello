@@ -1,78 +1,79 @@
-;;; scalpello-ocra.el --- I colori di Ocra come tema di Emacs  -*- lexical-binding: t; -*-
+;;; scalpello-ocra.el --- The colours of Ocra as an Emacs theme  -*- lexical-binding: t; -*-
 
 ;;; Commentary:
-;; Ocra è il sistema visivo di avit-io: vive in bottega (ocra/main.rkt) e
-;; da lì escono i colori per il sito, Neovim, tmux, i terminali.  Questo
-;; modulo ne fa due temi di Emacs: `ocra' (chiaro) e `ocra-scura'.
+;; Ocra is the visual system of avit-io: it lives in bottega
+;; (ocra/main.rkt), and from there come the colours for the site, Neovim,
+;; tmux, the terminals.  This module makes two Emacs themes out of it:
+;; `ocra' (light) and `ocra-scura' (dark), named as Ocra names them.
 ;;
-;; L'idea di Ocra è che il codice si colora secondo che cosa ne fa il
-;; valutatore, non secondo il tipo di parola: un valore (stringa, numero,
-;; dato citato) è terra verde, ciò che viene applicato è blu di Prussia, le
-;; forme speciali e le macro sono inchiostro in grassetto, le parentesi
-;; sono attenuate.  È il punto di vista di eval/apply, quello di garzoncello.
+;; The idea of Ocra is that code is coloured by what the evaluator does
+;; with it, not by the kind of word: a value (string, number, quoted
+;; datum) is green earth, what gets applied is Prussian blue, special
+;; forms and macros are bold ink, parentheses are muted.  It is the point
+;; of view of eval/apply, that of garzoncello.
 ;;
-;; Per chi comincia — che cosa si impara leggendo questo file:
+;; For beginners -- what reading this file teaches:
 ;;
-;; - Una «face» è il modo in cui Emacs disegna un pezzo di testo: colore,
-;;   sfondo, grassetto.  Ogni cosa a schermo ha la sua: `default' per il
-;;   testo normale, `font-lock-string-face' per le stringhe, `region' per
-;;   la selezione.  M-x describe-face ti dice tutto di una face.
-;; - Un tema è un insieme di impostazioni di face con un nome.  Si accende
-;;   con `enable-theme' e si spegne con `disable-theme'.
-;; - Qui i colori non sono scritti nel codice: si leggono da un file di
-;;   dati (scalpello-ocra-colori.eld) con `read'.  In Lisp un file di dati
-;;   e un file di codice hanno la stessa forma: liste.  È il «codice è
-;;   dato» del capitolo 6 di garzoncello, visto dall'altra parte.
-;; - La tabella `scalpello-ocra-facce' è a sua volta un dato, e una
-;;   funzione la traduce in ciò che Emacs vuole.  Per cambiare un colore si
-;;   cambia una riga della tabella, non il codice.
+;; - A "face" is the way Emacs draws a piece of text: colour, background,
+;;   bold.  Everything on screen has one: `default' for normal text,
+;;   `font-lock-string-face' for strings, `region' for the selection.
+;;   M-x describe-face tells you all about a face.
+;; - A theme is a named set of face settings.  It is turned on with
+;;   `enable-theme' and off with `disable-theme'.
+;; - Here the colours are not written in the code: they are read from a
+;;   data file (scalpello-ocra-colors.eld) with `read'.  In Lisp a data
+;;   file and a code file have the same shape: lists.  It is the "code is
+;;   data" of garzoncello's chapter 6, seen from the other side.
+;; - The table `scalpello-ocra-faces' is data in its turn, and a function
+;;   translates it into what Emacs wants.  To change a colour one changes
+;;   a line of the table, not the code.
 ;;
-;; Libreria: caricarla definisce funzioni e basta; i temi nascono quando
-;; chiami `scalpello-ocra-attiva'.
+;; A library: loading it only defines functions; the themes are born when
+;; you call `scalpello-ocra-activate'.
 
 ;;; Code:
 
-;;;; I colori: un file di dati accanto a questo
+;;;; The colours: a data file next to this one
 
-(defconst scalpello-ocra--cartella
-  ;; `load-file-name' è il file che Emacs sta caricando in questo momento:
-  ;; cioè questo.  Così troviamo i dati accanto al codice, ovunque sia.
+(defconst scalpello-ocra--directory
+  ;; `load-file-name' is the file Emacs is loading right now: this one.
+  ;; So we find the data next to the code, wherever that is.
   (file-name-directory (or load-file-name buffer-file-name))
-  "Cartella di questo modulo.")
+  "Directory of this module.")
 
-(defun scalpello-ocra-leggi (&optional file)
-  "Legge la tavolozza di Ocra da FILE e restituisce una lista.
-Ogni elemento è (NOME CHIARO SCURO), per esempio (ink \"#15130f\" \"#efe0b4\")."
+(defun scalpello-ocra-read (&optional file)
+  "Read the palette of Ocra from FILE and return a list.
+Each element is (NAME LIGHT DARK), for instance (ink \"#15130f\" \"#efe0b4\")."
   (with-temp-buffer
-    ;; Un buffer temporaneo: si riempie col file, si legge, sparisce.
+    ;; A temporary buffer: filled with the file, read, gone.
     (insert-file-contents
-     (or file (expand-file-name "scalpello-ocra-colori.eld" scalpello-ocra--cartella)))
-    ;; `read' trasforma il testo in una lista Lisp: lo stesso lettore che
-    ;; Emacs usa per il codice.
+     (or file (expand-file-name "scalpello-ocra-colors.eld" scalpello-ocra--directory)))
+    ;; `read' turns the text into a Lisp list: the same reader Emacs uses
+    ;; for code.
     (read (current-buffer))))
 
-(defvar scalpello-ocra-colori nil
-  "La tavolozza di Ocra, letta la prima volta che serve.")
+(defvar scalpello-ocra-colors nil
+  "The palette of Ocra, read the first time it is needed.")
 
-(defun scalpello-ocra-colore (nome variante)
-  "Il colore NOME di Ocra nella VARIANTE `chiara' o `scura'."
-  (unless scalpello-ocra-colori
-    (setq scalpello-ocra-colori (scalpello-ocra-leggi)))
-  ;; `assq' cerca in una lista di liste quella che comincia con NOME.
-  (let ((riga (assq nome scalpello-ocra-colori)))
-    (unless riga
-      (error "Ocra non ha un colore `%s'" nome))
-    ;; (NOME CHIARO SCURO): `nth' 1 è il chiaro, `nth' 2 lo scuro.
-    (nth (if (eq variante 'chiara) 1 2) riga)))
+(defun scalpello-ocra-color (name variant)
+  "The colour NAME of Ocra in the VARIANT `light' or `dark'."
+  (unless scalpello-ocra-colors
+    (setq scalpello-ocra-colors (scalpello-ocra-read)))
+  ;; `assq' finds, in a list of lists, the one that starts with NAME.
+  (let ((row (assq name scalpello-ocra-colors)))
+    (unless row
+      (error "Ocra has no colour `%s'" name))
+    ;; (NAME LIGHT DARK): `nth' 1 is the light one, `nth' 2 the dark one.
+    (nth (if (eq variant 'light) 1 2) row)))
 
-;;;; Quale ruolo colora quale face
+;;;; Which role colours which face
 
-(defconst scalpello-ocra-facce
-  ;; (FACE TESTO SFONDO STILI...)
-  ;; TESTO e SFONDO sono nomi di Ocra, oppure nil per «lascia com'è».
-  ;; Gli STILI sono parole: grassetto, corsivo, sottolineato,
-  ;; oppure (onda COLORE) per la sottolineatura ondulata degli errori.
-  '(;; La pagina
+(defconst scalpello-ocra-faces
+  ;; (FACE TEXT BACKGROUND STYLES...)
+  ;; TEXT and BACKGROUND are Ocra names, or nil for "leave as it is".
+  ;; The STYLES are words: bold, italic, underline, or (wave COLOUR) for
+  ;; the wavy underline of errors.
+  '(;; The page
     (default                         ink            surface)
     (cursor                          nil            primary)
     (region                          ink            selection)
@@ -83,145 +84,145 @@ Ogni elemento è (NOME CHIARO SCURO), per esempio (ink \"#15130f\" \"#efe0b4\").
     (fringe                          ink-muted      surface)
     (vertical-border                 syn-paren      nil)
     (line-number                     syn-paren      surface)
-    (line-number-current-line        ink            surface      grassetto)
+    (line-number-current-line        ink            surface      bold)
     (fill-column-indicator           syn-paren      nil)
     (trailing-whitespace             nil            cinabro)
-    (link                            syn-apply      nil          sottolineato)
-    (minibuffer-prompt               syn-keyword    nil          grassetto)
+    (link                            syn-apply      nil          underline)
+    (minibuffer-prompt               syn-keyword    nil          bold)
     (header-line                     ink            surface-lead)
     (mode-line                       ink            surface-raised)
     (mode-line-active                ink            surface-raised)
     (mode-line-inactive              ink-muted      surface)
-    (mode-line-buffer-id             ink            nil          grassetto)
-    ;; Esiti: sempre accompagnati da una parola, mai solo dal colore
-    (error                           cinabro        nil          grassetto)
-    (warning                         syn-special    nil          grassetto)
-    (success                         terraverde     nil          grassetto)
-    ;; Cercare: un campo verde pallido, così ricerca e selezione non si confondono
-    (isearch                         on-primary     primary      grassetto)
+    (mode-line-buffer-id             ink            nil          bold)
+    ;; Outcomes: always with a word next to them, never colour alone
+    (error                           cinabro        nil          bold)
+    (warning                         syn-special    nil          bold)
+    (success                         terraverde     nil          bold)
+    ;; Searching: a pale green field, so search and selection do not blur
+    (isearch                         on-primary     primary      bold)
     (lazy-highlight                  ink            search)
     (match                           ink            search)
-    (show-paren-match                ink            surface-sunken grassetto)
-    (show-paren-mismatch             on-primary     cinabro      grassetto)
-    ;; Il codice, secondo eval/apply
-    (font-lock-comment-face          syn-comment    nil          corsivo)
-    (font-lock-comment-delimiter-face syn-comment   nil          corsivo)
-    (font-lock-doc-face              syn-comment    nil          corsivo)
+    (show-paren-match                ink            surface-sunken bold)
+    (show-paren-mismatch             on-primary     cinabro      bold)
+    ;; Code, according to eval/apply
+    (font-lock-comment-face          syn-comment    nil          italic)
+    (font-lock-comment-delimiter-face syn-comment   nil          italic)
+    (font-lock-doc-face              syn-comment    nil          italic)
     (font-lock-string-face           syn-value      nil)
     (font-lock-constant-face         syn-value      nil)
     (font-lock-number-face           syn-value      nil)
-    (font-lock-keyword-face          syn-keyword    nil          grassetto)
-    (font-lock-builtin-face          syn-keyword    nil          grassetto)
-    (font-lock-function-name-face    syn-apply      nil          grassetto)
+    (font-lock-keyword-face          syn-keyword    nil          bold)
+    (font-lock-builtin-face          syn-keyword    nil          bold)
+    (font-lock-function-name-face    syn-apply      nil          bold)
     (font-lock-function-call-face    syn-apply      nil)
-    (font-lock-variable-name-face    ink            nil          grassetto)
+    (font-lock-variable-name-face    ink            nil          bold)
     (font-lock-variable-use-face     ink            nil)
     (font-lock-property-name-face    syn-member     nil)
     (font-lock-property-use-face     syn-member     nil)
-    (font-lock-type-face             syn-type       nil          corsivo)
-    (font-lock-warning-face          syn-special    nil          grassetto)
+    (font-lock-type-face             syn-type       nil          italic)
+    (font-lock-warning-face          syn-special    nil          bold)
     (font-lock-preprocessor-face     syn-special    nil)
     (font-lock-escape-face           syn-special    nil)
     (font-lock-negation-char-face    syn-special    nil)
     (font-lock-bracket-face          syn-paren      nil)
     (font-lock-delimiter-face        syn-paren      nil)
     (font-lock-punctuation-face      syn-paren      nil)
-    ;; Completamento (il posto di Telescope)
-    (completions-common-part         syn-apply      nil          grassetto)
-    (completions-first-difference    syn-special    nil          grassetto)
+    ;; Completion (the place of Telescope)
+    (completions-common-part         syn-apply      nil          bold)
+    (completions-first-difference    syn-special    nil          bold)
     (vertico-current                 on-primary     primary)
-    (orderless-match-face-0          syn-apply      nil          grassetto)
-    (orderless-match-face-1          syn-type       nil          grassetto)
-    (orderless-match-face-2          syn-special    nil          grassetto)
-    (orderless-match-face-3          terraverde     nil          grassetto)
-    (marginalia-documentation        ink-muted      nil          corsivo)
-    (which-key-key-face              syn-apply      nil          grassetto)
-    ;; Diagnostica, differenze, git
-    (flymake-error                   nil            nil          (onda cinabro))
-    (flymake-warning                 nil            nil          (onda syn-special))
-    (flymake-note                    nil            nil          (onda ink-muted))
-    (eglot-highlight-symbol-face     nil            surface-sunken grassetto)
+    (orderless-match-face-0          syn-apply      nil          bold)
+    (orderless-match-face-1          syn-type       nil          bold)
+    (orderless-match-face-2          syn-special    nil          bold)
+    (orderless-match-face-3          terraverde     nil          bold)
+    (marginalia-documentation        ink-muted      nil          italic)
+    (which-key-key-face              syn-apply      nil          bold)
+    ;; Diagnostics, diffs, git
+    (flymake-error                   nil            nil          (wave cinabro))
+    (flymake-warning                 nil            nil          (wave syn-special))
+    (flymake-note                    nil            nil          (wave ink-muted))
+    (eglot-highlight-symbol-face     nil            surface-sunken bold)
     (diff-added                      terraverde     nil)
     (diff-removed                    cinabro        nil)
     (diff-changed                    syn-special    nil)
     (magit-section-highlight         nil            surface-raised)
-    (dired-directory                 ink            nil          grassetto))
-  "Per ogni face di Emacs, i ruoli di Ocra che la colorano.
-È la stessa tabella che Ocra tiene per Neovim (nvim-groups), con i nomi
-delle face di Emacs.")
+    (dired-directory                 ink            nil          bold))
+  "For each Emacs face, the roles of Ocra that colour it.
+It is the same table Ocra keeps for Neovim (nvim-groups), with the names
+of Emacs's faces.")
 
-;;;; Dalla tabella alle specifiche di Emacs
+;;;; From the table to Emacs's specs
 
-(defun scalpello-ocra--attributi (riga variante)
-  "Traduce una RIGA della tabella in attributi di face per VARIANTE.
-Restituisce una plist, per esempio (:foreground \"#15130f\" :weight bold)."
-  ;; `pcase-let' smonta la riga nei suoi pezzi, come un `match' di Racket:
-  ;; il primo elemento lo ignoriamo (_), poi testo, sfondo e il resto.
-  (pcase-let ((`(,_ ,testo ,sfondo . ,stili) riga))
-    (let ((colore (lambda (nome) (scalpello-ocra-colore nome variante))))
-      ;; `append' incolla le liste; un pezzo nil sparisce.
+(defun scalpello-ocra--attributes (row variant)
+  "Translate a ROW of the table into face attributes for VARIANT.
+Return a plist, for instance (:foreground \"#15130f\" :weight bold)."
+  ;; `pcase-let' takes the row apart, like a Racket `match': the first
+  ;; element is ignored (_), then text, background and the rest.
+  (pcase-let ((`(,_ ,text ,background . ,styles) row))
+    (let ((color (lambda (name) (scalpello-ocra-color name variant))))
+      ;; `append' glues lists together; a nil piece disappears.
       (append
-       (and testo  (list :foreground (funcall colore testo)))
-       (and sfondo (list :background (funcall colore sfondo)))
-       ;; `mapcan' applica la funzione a ogni stile e incolla i risultati.
-       (mapcan (lambda (stile)
-                 (pcase stile
-                   ('grassetto    (list :weight 'bold))
-                   ('corsivo      (list :slant 'italic))
-                   ('sottolineato (list :underline t))
-                   (`(onda ,nome) (list :underline
+       (and text       (list :foreground (funcall color text)))
+       (and background (list :background (funcall color background)))
+       ;; `mapcan' applies the function to each style and glues the results.
+       (mapcan (lambda (style)
+                 (pcase style
+                   ('bold      (list :weight 'bold))
+                   ('italic    (list :slant 'italic))
+                   ('underline (list :underline t))
+                   (`(wave ,name) (list :underline
                                         (list :style 'wave
-                                              :color (funcall colore nome))))
-                   (_ (error "Stile sconosciuto: %S" stile))))
-               stili)))))
+                                              :color (funcall color name))))
+                   (_ (error "Unknown style: %S" style))))
+               styles)))))
 
-(defun scalpello-ocra-specifiche (variante)
-  "Tutte le specifiche di face del tema nella VARIANTE `chiara' o `scura'.
-Il risultato è nella forma che vuole `custom-theme-set-faces':
-\((FACE ((t ATTRIBUTI))) ...)."
-  (mapcar (lambda (riga)
-            ;; Il backquote (`) costruisce una lista con dei buchi;
-            ;; ,x riempie un buco con il valore di x.
-            `(,(car riga) ((t ,@(scalpello-ocra--attributi riga variante)))))
-          scalpello-ocra-facce))
+(defun scalpello-ocra-specs (variant)
+  "Every face spec of the theme in the VARIANT `light' or `dark'.
+The result has the shape `custom-theme-set-faces' wants:
+\((FACE ((t ATTRIBUTES))) ...)."
+  (mapcar (lambda (row)
+            ;; The backquote (`) builds a list with holes; ,x fills a
+            ;; hole with the value of x.
+            `(,(car row) ((t ,@(scalpello-ocra--attributes row variant)))))
+          scalpello-ocra-faces))
 
-;;;; I due temi
+;;;; The two themes
 
-(defconst scalpello-ocra-temi
-  '((chiara . ocra) (scura . ocra-scura))
-  "Variante → nome del tema, come li chiama Ocra.")
+(defconst scalpello-ocra-themes
+  '((light . ocra) (dark . ocra-scura))
+  "Variant → name of the theme, as Ocra names them.")
 
-(defun scalpello-ocra--definisci (variante)
-  "Crea (o ricrea) il tema della VARIANTE e restituisce il suo nome."
-  (let ((tema (alist-get variante scalpello-ocra-temi)))
-    ;; Queste tre chiamate sono ciò che la macro `deftheme' fa per noi
-    ;; quando il nome è scritto nel codice; qui il nome è un valore.
-    (custom-declare-theme tema (custom-make-theme-feature tema)
-                          (format "Ocra %s, da bottega/ocra." variante))
-    ;; `apply' chiama la funzione con gli elementi della lista come
-    ;; argomenti: (f tema s1 s2 ...) invece di (f tema (s1 s2 ...)).
-    (apply #'custom-theme-set-faces tema (scalpello-ocra-specifiche variante))
-    (provide-theme tema)
-    tema))
+(defun scalpello-ocra--define (variant)
+  "Create (or recreate) the theme of VARIANT and return its name."
+  (let ((theme (alist-get variant scalpello-ocra-themes)))
+    ;; These three calls are what the `deftheme' macro does for us when
+    ;; the name is written in the code; here the name is a value.
+    (custom-declare-theme theme (custom-make-theme-feature theme)
+                          (format "Ocra %s, from bottega/ocra." variant))
+    ;; `apply' calls the function with the elements of the list as
+    ;; arguments: (f theme s1 s2 ...) instead of (f theme (s1 s2 ...)).
+    (apply #'custom-theme-set-faces theme (scalpello-ocra-specs variant))
+    (provide-theme theme)
+    theme))
 
-(defvar scalpello-ocra-variante nil
-  "La variante accesa: `chiara', `scura' o nil.")
+(defvar scalpello-ocra-variant nil
+  "The variant turned on: `light', `dark' or nil.")
 
 ;;;###autoload
-(defun scalpello-ocra-attiva (variante)
-  "Accende il tema Ocra nella VARIANTE `chiara' o `scura'.
-Spegne prima gli altri temi, perché i temi in Emacs si sommano."
+(defun scalpello-ocra-activate (variant)
+  "Turn on the Ocra theme in the VARIANT `light' or `dark'.
+Turn the other themes off first, because themes in Emacs add up."
   (interactive
-   (list (intern (completing-read "Ocra: " '("scura" "chiara") nil t))))
+   (list (intern (completing-read "Ocra: " '("dark" "light") nil t))))
   (mapc #'disable-theme custom-enabled-themes)
-  (enable-theme (scalpello-ocra--definisci variante))
-  (setq scalpello-ocra-variante variante))
+  (enable-theme (scalpello-ocra--define variant))
+  (setq scalpello-ocra-variant variant))
 
 ;;;###autoload
-(defun scalpello-ocra-alterna ()
-  "Passa da Ocra scura a Ocra chiara e viceversa."
+(defun scalpello-ocra-toggle ()
+  "Switch from dark Ocra to light Ocra and back."
   (interactive)
-  (scalpello-ocra-attiva (if (eq scalpello-ocra-variante 'scura) 'chiara 'scura)))
+  (scalpello-ocra-activate (if (eq scalpello-ocra-variant 'dark) 'light 'dark)))
 
 (provide 'scalpello-ocra)
 ;;; scalpello-ocra.el ends here

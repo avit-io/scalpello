@@ -1,12 +1,12 @@
 #lang bottega
 (require bottega/lib/text "../sdk/position.rkt" "../sdk/app.rkt" "../sdk/session.rkt")
-; Le issue, da Emacs: la prima applicazione scritta sul piano di emacs/app.rkt.
-; Un elenco di issue; RET ne apre una, s la sposta in un altro stato, g ricarica.
-; Qui non c'è la rete: il guscio offre due servizi, "jira/elenco" e "jira/sposta", e chi li
-; risponde (un Jira vero, o uno finto) da qui non si vede.
+; The issues, from Emacs: the first application written on the layer of sdk/app.rkt.
+; A list of issues; RET opens one, s moves it to another status, g reloads.
+; There is no network here: the shell offers two services, "jira/list" and "jira/move", and
+; who answers them (a real Jira, or a fake one) cannot be seen from here.
 
-; §stati
-; Gli stati di una issue, e i passaggi che il flusso di lavoro ammette.
+; §statuses
+; The statuses of an issue, and the transitions the workflow allows.
 (data Status
   (to-do)
   (in-progress)
@@ -23,8 +23,8 @@
     ((in-review in-progress) true)
     ((_ _) false)))
 
-; Una transizione porta con sé la prova di essere ammessa. Al mondo si può chiedere solo una
-; transizione: un passaggio vietato non arriva nemmeno a essere una richiesta.
+; A transition carries the proof that it is allowed. Only a transition can be asked of the
+; world: a forbidden move does not even get to be a request.
 (record Transition
   (from Status)
   (to Status)
@@ -60,7 +60,7 @@
 (claim status-from (→ String (Maybe Status)))
 (define (status-from name) (find-status name all-statuses))
 
-; --- le issue, e come arrivano dal mondo ---
+; --- the issues, and how they arrive from the world ---
 
 (record Issue
   (id String)
@@ -68,8 +68,8 @@
   (status Status)
   (description String))
 
-; Dal mondo arriva un dato qualunque; diventa una issue solo se ne ha la forma, e uno stato che
-; conosciamo. Al confine si controlla: dentro, una Issue è sempre una issue.
+; From the world comes any datum; it becomes an issue only if it has the shape, and a status we
+; know. The check is at the boundary: inside, an Issue is always an issue.
 (claim issue-with (→ String String String (Maybe Status) (Maybe Issue)))
 (define (issue-with k t d s)
   (match s
@@ -102,20 +102,20 @@
     (nil nothing)
     ((:: i rest) (if (same? k (Issue.id i)) (just i) (find k rest)))))
 
-; §modello
-; Ciò che l'applicazione sa, e ciò che può accadere.
+; §model
+; What the application knows, and what can happen.
 (record Model
   (items (List Issue))
-  (opened (Maybe String))          ; la issue di cui si vede la descrizione
-  (moving (Maybe String)))      ; la issue per cui si è chiesto «in quale stato?»
+  (opened (Maybe String))          ; the issue whose description is shown
+  (moving (Maybe String)))      ; the issue for which «to which status?» was asked
 
 (data Message
-  (arrived (List Issue))          ; il mondo ha risposto con l'elenco
-  (not-understood String)              ; il mondo ha risposto qualcosa che non ha la forma attesa
-  (open String)                    ; RET su una issue
-  (move String)                  ; s su una issue
-  (chosen String)                  ; la risposta a «in quale stato?»
-  (moved String String)         ; il mondo conferma: la issue, lo stato nuovo
+  (arrived (List Issue))          ; the world answered with the list
+  (not-understood String)              ; the world answered something that does not have the expected shape
+  (open String)                    ; RET on an issue
+  (move String)                  ; s on an issue
+  (chosen String)                  ; the answer to «to which status?»
+  (moved String String)         ; the world confirms: the issue, the new status
   (reload))                      ; g
 ; §
 
@@ -147,7 +147,7 @@
               (from-moved d)
               (not-understood label)))))
 
-; --- aggiornare ---
+; --- updating ---
 
 (claim resting (→ Model (Step Model)))
 (define (resting m) (step m nil))
@@ -164,7 +164,7 @@
 (claim quoted (→ Status String))
 (define (quoted s) (concat "«" (concat (name-of s) "»")))
 
-; s su una issue: si chiede in quale stato, offrendo solo quelli a cui il flusso permette di andare.
+; s on an issue: ask to which status, offering only those the workflow allows going to.
 (claim ask-where (→ Model Issue (List Status) (Step Model)))
 (define (ask-where m i locate)
   (match locate
@@ -176,8 +176,8 @@
                            (concat "Move " (concat (Issue.id i) " to"))
                            (map name-of (:: s rest))))))))
 
-; §sposta
-; Al mondo si chiede solo con una Transizione in mano.
+; §move
+; The world is asked only with a Transition in hand.
 (claim ask-to-move (→ Issue Transition Request))
 (define (ask-to-move i t)
   (call "moved" "jira/move" (list (Issue.id i) (name-of (Transition.to t)))))
@@ -231,7 +231,7 @@
      (step (model (map (with-status k s) (Model.items m)) (Model.opened m) nothing)
             (list (say (concat k (concat ": now " (quoted s)))))))))
 
-; §aggiorna
+; §update
 (claim update (→ Model Message (Step Model)))
 (define (update m msg)
   (match msg
@@ -244,9 +244,9 @@
     (reload         (step m (list (call "list" "jira/list" nil))))))
 ; §
 
-; --- mostrare ---
+; --- rendering ---
 
-(claim pad (→ String Nat String))            ; s, e spazi fino a n caratteri
+(claim pad (→ String Nat String))            ; s, and spaces up to n characters
 (define (pad s n) (concat s (substring "                    " 0 (∸ n (string-length s)))))
 
 (claim rows-of-issue (→ Issue (Maybe String) (List (Row Message))))
@@ -270,7 +270,7 @@
     (nil nil)
     ((:: i rest) (++ (rows-of-issue i opened) (rows-of rest opened)))))
 
-; §mostra
+; §render
 (claim render (→ Model (Screen Message)))
 (define (render m)
   (screen "My issues"
@@ -285,7 +285,7 @@
        from-world))
 ; §
 
-; --- un mondo finto, e le sessioni come esempi ---
+; --- a fake world, and sessions as examples ---
 
 (claim entry (→ String String String String Datum))
 (define (entry k t s d)
@@ -310,8 +310,8 @@
     (nil nothing)
     ((:: s _) (just (text s)))))
 
-; §mondo
-; Un Jira finto: ha tre issue, conferma ogni spostamento, e alle domande risponde la prima scelta.
+; §world
+; A fake Jira: it has three issues, confirms every move, and answers questions with the first choice.
 (claim fake-jira World)
 (define (fake-jira r)
   (match r
@@ -322,7 +322,7 @@
     ((ask _ _ choices) (first-choice choices))
     ((say _) nothing)))
 
-; Lo stesso, ma alle domande risponde sempre «fatta», che sia fra le scelte o no.
+; The same, but it always answers questions with «done», whether it is among the choices or not.
 (claim stubborn-jira World)
 (define (stubborn-jira r)
   (match r
@@ -330,34 +330,34 @@
     (_ (fake-jira r))))
 ; §
 
-; §esempi
-; All'avvio l'applicazione chiede l'elenco, e lo mostra.
+; §examples
+; At start the application asks for the list, and shows it.
 (claim at-start-up
   (≡ (session jira fake-jira nil)
      "My issues\nAV-1  to do         The site does not build\nAV-2  in progress   The logo is crooked\nAV-3  done          Write the README"))
 (define at-start-up auto)
 
-; RET su una issue ne mostra la descrizione.
+; RET on an issue shows its description.
 (claim one-opened
   (≡ (session jira fake-jira (list (open "AV-2")))
      "My issues\nAV-1  to do         The site does not build\nAV-2  in progress   The logo is crooked\n      The sphere sticks out of the block.\nAV-3  done          Write the README"))
 (define one-opened auto)
 
-; s la sposta: si chiede dove, il mondo conferma, l'elenco cambia e lo si dice.
+; s moves it: it asks where, the world confirms, the list changes and it says so.
 (claim one-moved
   (≡ (session jira fake-jira (list (move "AV-1")))
      "My issues\nAV-1  in progress   The site does not build\nAV-2  in progress   The logo is crooked\nAV-3  done          Write the README\n» AV-1: now «in progress»"))
 (define one-moved auto)
 ; §
 
-; §rifiuti
-; Se la risposta è uno stato a cui non si può andare, al mondo non si chiede niente.
+; §refusals
+; If the answer is a status one cannot go to, nothing is asked of the world.
 (claim no-skipping
   (≡ (session jira stubborn-jira (list (move "AV-1")))
      "My issues\nAV-1  to do         The site does not build\nAV-2  in progress   The logo is crooked\nAV-3  done          Write the README\n» from «to do» one cannot go to «done»"))
 (define no-skipping auto)
 
-; Una issue fatta non offre nessuno stato: non si fa nemmeno la domanda.
+; An issue that is done offers no status: the question is not even asked.
 (claim done-stays-done
   (≡ (session jira fake-jira (list (move "AV-3")))
      "My issues\nAV-1  to do         The site does not build\nAV-2  in progress   The logo is crooked\nAV-3  done          Write the README\n» AV-3 is «done»: it does not move any more"))

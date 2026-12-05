@@ -1,20 +1,21 @@
-// Comando scalpello-sessionizer: il tmux-sessionizer di Primeagen, con Emacs.
+// Command scalpello-sessionizer: Primeagen's tmux-sessionizer, with Emacs.
 //
-// Sceglie un progetto con fzf (o lo riceve come argomento) e porta il
-// terminale nella sua sessione tmux, creandola se serve. Una sessione nuova
-// ha due finestre:
+// It picks a project with fzf (or takes it as an argument) and brings the
+// terminal into its tmux session, creating it if needed. A new session has
+// two windows:
 //
-//	editor  emacsclient collegato al daemon con lo stesso nome della sessione
-//	shell   una shell nella radice del progetto
+//	editor  emacsclient connected to the daemon named like the session
+//	shell   a shell at the project root
 //
-// Il daemon si chiama come la sessione: chiudere la finestra non perde i
-// buffer, e ogni progetto ha il suo Emacs, come ogni progetto ha il suo nvim.
+// The daemon is named like the session: closing the window does not lose the
+// buffers, and every project has its own Emacs, as every project has its own
+// nvim.
 //
-// Configurazione da ambiente:
+// Configuration from the environment:
 //
-//	SCALPELLO_PROGETTI  radici separate da ":" (predefinito ~/progetti:~/lavoro)
-//	SCALPELLO_EDITOR    comando della finestra editor; {sessione} viene
-//	                    sostituito (predefinito: emacsclient -s {sessione} -t -a '' .)
+//	SCALPELLO_PROJECTS  roots separated by ":" (default ~/projects:~/work)
+//	SCALPELLO_EDITOR    command of the editor window; {session} is
+//	                    replaced (default: emacsclient -s {session} -t -a '' .)
 package main
 
 import (
@@ -28,129 +29,130 @@ import (
 )
 
 const (
-	radiciPredefinite = "~/progetti:~/lavoro"
-	editorPredefinito = "emacsclient -s {sessione} -t -a '' ."
+	defaultRoots  = "~/projects:~/work"
+	defaultEditor = "emacsclient -s {session} -t -a '' ."
 )
 
 func main() {
-	if err := esegui(os.Args[1:]); err != nil {
+	if err := run(os.Args[1:]); err != nil {
 		fmt.Fprintln(os.Stderr, "scalpello-sessionizer:", err)
 		os.Exit(1)
 	}
 }
 
-func esegui(argomenti []string) error {
+func run(args []string) error {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return err
 	}
 
-	var cartella string
-	if len(argomenti) > 0 {
-		cartella, err = filepath.Abs(espandi(argomenti[0], home))
+	var dir string
+	if len(args) > 0 {
+		dir, err = filepath.Abs(expand(args[0], home))
 		if err != nil {
 			return err
 		}
 	} else {
-		candidati := progetti(radici(os.Getenv("SCALPELLO_PROGETTI"), home))
-		if len(candidati) == 0 {
-			return errors.New("nessun progetto trovato: imposta SCALPELLO_PROGETTI")
+		candidates := projects(roots(os.Getenv("SCALPELLO_PROJECTS"), home))
+		if len(candidates) == 0 {
+			return errors.New("no project found: set SCALPELLO_PROJECTS")
 		}
-		cartella, err = scegli(candidati)
-		if err != nil || cartella == "" {
-			return err // annullato in fzf: si esce in silenzio
+		dir, err = choose(candidates)
+		if err != nil || dir == "" {
+			return err // cancelled in fzf: leave quietly
 		}
 	}
 
-	nome := nomeSessione(cartella)
-	stato := Stato{
-		DentroTmux: os.Getenv("TMUX") != "",
-		Esiste:     exec.Command("tmux", "has-session", "-t="+nome).Run() == nil,
+	name := sessionName(dir)
+	state := State{
+		InsideTmux: os.Getenv("TMUX") != "",
+		Exists:     exec.Command("tmux", "has-session", "-t="+name).Run() == nil,
 	}
 	editor := os.Getenv("SCALPELLO_EDITOR")
 	if editor == "" {
-		editor = editorPredefinito
+		editor = defaultEditor
 	}
 
-	for _, passo := range Piano(stato, nome, cartella, editor) {
-		cmd := exec.Command("tmux", passo...)
+	for _, step := range Plan(state, name, dir, editor) {
+		cmd := exec.Command("tmux", step...)
 		cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 		if err := cmd.Run(); err != nil {
-			return fmt.Errorf("tmux %s: %w", strings.Join(passo, " "), err)
+			return fmt.Errorf("tmux %s: %w", strings.Join(step, " "), err)
 		}
 	}
 	return nil
 }
 
-// Stato è ciò che serve sapere di tmux per decidere cosa fare.
-type Stato struct {
-	DentroTmux bool // il comando gira dentro un client tmux
-	Esiste     bool // la sessione del progetto c'è già
+// State is what must be known of tmux to decide what to do.
+type State struct {
+	InsideTmux bool // the command runs inside a tmux client
+	Exists     bool // the project's session is already there
 }
 
-// Piano restituisce le invocazioni di tmux, in ordine. È una funzione pura:
-// tutta la logica sta qui ed è testata senza tmux.
-func Piano(s Stato, nome, cartella, editor string) [][]string {
-	var passi [][]string
-	if !s.Esiste {
-		comandoEditor := strings.ReplaceAll(editor, "{sessione}", nome) +
-			`; exec "${SHELL:-sh}"` // chiuso Emacs, resta una shell
-		passi = append(passi,
-			[]string{"new-session", "-d", "-s", nome, "-c", cartella, "-n", "editor", comandoEditor},
-			[]string{"new-window", "-d", "-t", nome + ":", "-n", "shell", "-c", cartella},
+// Plan returns the tmux invocations, in order. It is a pure function: all the
+// logic is here, and is tested without tmux.
+func Plan(s State, name, dir, editor string) [][]string {
+	var steps [][]string
+	if !s.Exists {
+		editorCommand := strings.ReplaceAll(editor, "{session}", name) +
+			`; exec "${SHELL:-sh}"` // once Emacs is closed, a shell remains
+		steps = append(steps,
+			[]string{"new-session", "-d", "-s", name, "-c", dir, "-n", "editor", editorCommand},
+			[]string{"new-window", "-d", "-t", name + ":", "-n", "shell", "-c", dir},
 		)
 	}
-	if s.DentroTmux {
-		passi = append(passi, []string{"switch-client", "-t", nome})
+	if s.InsideTmux {
+		steps = append(steps, []string{"switch-client", "-t", name})
 	} else {
-		passi = append(passi, []string{"attach-session", "-t", nome})
+		steps = append(steps, []string{"attach-session", "-t", name})
 	}
-	return passi
+	return steps
 }
 
-// nomeSessione ricava il nome della sessione (e del daemon) dalla cartella.
-// tmux non accetta "." e ":" nei nomi; li usiamo come separatori.
-func nomeSessione(cartella string) string {
-	base := filepath.Base(filepath.Clean(cartella))
+// sessionName derives the name of the session (and of the daemon) from the
+// directory. tmux does not accept "." and ":" in names; it uses them as
+// separators.
+func sessionName(dir string) string {
+	base := filepath.Base(filepath.Clean(dir))
 	return strings.NewReplacer(".", "_", ":", "_").Replace(base)
 }
 
-// radici divide la variabile d'ambiente ed espande "~".
-func radici(valore, home string) []string {
-	if strings.TrimSpace(valore) == "" {
-		valore = radiciPredefinite
+// roots splits the environment variable and expands "~".
+func roots(value, home string) []string {
+	if strings.TrimSpace(value) == "" {
+		value = defaultRoots
 	}
 	var out []string
-	for _, r := range strings.Split(valore, ":") {
+	for _, r := range strings.Split(value, ":") {
 		if r = strings.TrimSpace(r); r != "" {
-			out = append(out, espandi(r, home))
+			out = append(out, expand(r, home))
 		}
 	}
 	return out
 }
 
-func espandi(percorso, home string) string {
-	if percorso == "~" {
+func expand(path, home string) string {
+	if path == "~" {
 		return home
 	}
-	if strings.HasPrefix(percorso, "~/") {
-		return filepath.Join(home, percorso[2:])
+	if strings.HasPrefix(path, "~/") {
+		return filepath.Join(home, path[2:])
 	}
-	return percorso
+	return path
 }
 
-// progetti elenca le sottocartelle dirette (non nascoste) di ogni radice.
-// Le radici che non esistono vengono saltate.
-func progetti(radici []string) []string {
+// projects lists the direct (non-hidden) subdirectories of every root.
+// Roots that do not exist are skipped.
+func projects(roots []string) []string {
 	var out []string
-	for _, r := range radici {
-		voci, err := os.ReadDir(r)
+	for _, r := range roots {
+		entries, err := os.ReadDir(r)
 		if err != nil {
 			continue
 		}
-		for _, v := range voci {
-			if v.IsDir() && !strings.HasPrefix(v.Name(), ".") {
-				out = append(out, filepath.Join(r, v.Name()))
+		for _, e := range entries {
+			if e.IsDir() && !strings.HasPrefix(e.Name(), ".") {
+				out = append(out, filepath.Join(r, e.Name()))
 			}
 		}
 	}
@@ -158,18 +160,18 @@ func progetti(radici []string) []string {
 	return out
 }
 
-// scegli passa i candidati a fzf e restituisce la riga scelta.
-func scegli(candidati []string) (string, error) {
+// choose hands the candidates to fzf and returns the chosen line.
+func choose(candidates []string) (string, error) {
 	if _, err := exec.LookPath("fzf"); err != nil {
-		return "", errors.New("serve fzf nel PATH (oppure passa la cartella come argomento)")
+		return "", errors.New("fzf must be on the PATH (or pass the directory as an argument)")
 	}
-	cmd := exec.Command("fzf", "--prompt", "progetto> ", "--height", "100%", "--reverse")
-	cmd.Stdin = strings.NewReader(strings.Join(candidati, "\n"))
+	cmd := exec.Command("fzf", "--prompt", "project> ", "--height", "100%", "--reverse")
+	cmd.Stdin = strings.NewReader(strings.Join(candidates, "\n"))
 	cmd.Stderr = os.Stderr
 	out, err := cmd.Output()
-	var uscita *exec.ExitError
-	if errors.As(err, &uscita) && (uscita.ExitCode() == 1 || uscita.ExitCode() == 130) {
-		return "", nil // nessuna scelta o Esc
+	var exit *exec.ExitError
+	if errors.As(err, &exit) && (exit.ExitCode() == 1 || exit.ExitCode() == 130) {
+		return "", nil // no choice, or Esc
 	}
 	return strings.TrimSpace(string(out)), err
 }

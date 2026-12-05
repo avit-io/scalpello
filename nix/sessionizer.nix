@@ -1,5 +1,5 @@
-# Il binario Go, senza dipendenze esterne.  I test girano nella checkPhase.
-# fzf ed emacsclient li aggiunge al PATH il wrapper in nix/scalpello.nix.
+# The Go binary, with no external dependencies.  The tests run in the checkPhase.
+# fzf and emacsclient are added to the PATH by the wrapper in nix/scalpello.nix.
 { lib, buildGoModule }:
 
 buildGoModule {
@@ -15,7 +15,7 @@ buildGoModule {
   subPackages = [ "cmd/scalpello-sessionizer" ];
 
   meta = {
-    description = "Sceglie un progetto e apre la sua sessione tmux con Emacs";
+    description = "Picks a project and opens its tmux session with Emacs";
     mainProgram = "scalpello-sessionizer";
     platforms = lib.platforms.unix;
   };

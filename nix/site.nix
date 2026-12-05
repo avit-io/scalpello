@@ -1,6 +1,6 @@
-# Il sito: la documentazione (Scribble) in HTML, nei colori di Ocra come il libro di garzoncello.
-# Gli esempi di Emacs Lisp sono valutati mentre il sito si costruisce (doc/elisp.rkt): per questo
-# servono Emacs e lisp/, e un esempio rotto rompe il build.
+# The site: the documentation (Scribble) as HTML, in the colours of Ocra like garzoncello's book.
+# The Emacs Lisp examples are evaluated while the site is built (doc/elisp.rkt): that is why Emacs
+# and lisp/ are needed, and a broken example breaks the build.
 { lib, runCommand, racket, emacs-nox, ocra }:
 
 runCommand "scalpello-site"
@@ -14,7 +14,7 @@ runCommand "scalpello-site"
   export HOME=$TMPDIR
   cp -r $src/. . && chmod -R u+w .
   racket ${ocra} css > ocra.css
-  raco scribble --htmls ++style ocra.css ++style doc/stile.css \
+  raco scribble --htmls ++style ocra.css ++style doc/style.css \
     --dest out doc/scalpello.scrbl
   cp -r out/scalpello $out
 ''

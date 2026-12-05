@@ -7,55 +7,55 @@ import (
 	"testing"
 )
 
-func TestNomeSessione(t *testing.T) {
-	casi := map[string]string{
-		"/home/a/progetti/scalpello": "scalpello",
-		"/home/a/progetti/avit.io/":  "avit_io",
-		"/home/a/strano:nome":        "strano_nome",
+func TestSessionName(t *testing.T) {
+	cases := map[string]string{
+		"/home/a/projects/scalpello": "scalpello",
+		"/home/a/projects/avit.io/":  "avit_io",
+		"/home/a/odd:name":           "odd_name",
 		"/home/a/.config":            "_config",
 	}
-	for in, atteso := range casi {
-		if got := nomeSessione(in); got != atteso {
-			t.Errorf("nomeSessione(%q) = %q, atteso %q", in, got, atteso)
+	for in, want := range cases {
+		if got := sessionName(in); got != want {
+			t.Errorf("sessionName(%q) = %q, want %q", in, got, want)
 		}
 	}
 }
 
-func TestPianoSessioneNuovaDaFuori(t *testing.T) {
-	got := Piano(Stato{}, "scalpello", "/p/scalpello", "emacsclient -s {sessione} -t -a '' .")
-	atteso := [][]string{
+func TestPlanNewSessionFromOutside(t *testing.T) {
+	got := Plan(State{}, "scalpello", "/p/scalpello", "emacsclient -s {session} -t -a '' .")
+	want := [][]string{
 		{"new-session", "-d", "-s", "scalpello", "-c", "/p/scalpello", "-n", "editor",
 			`emacsclient -s scalpello -t -a '' .; exec "${SHELL:-sh}"`},
 		{"new-window", "-d", "-t", "scalpello:", "-n", "shell", "-c", "/p/scalpello"},
 		{"attach-session", "-t", "scalpello"},
 	}
-	if !reflect.DeepEqual(got, atteso) {
-		t.Fatalf("piano:\n%q\natteso:\n%q", got, atteso)
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("plan:\n%q\nwant:\n%q", got, want)
 	}
 }
 
-func TestPianoSessioneEsistenteDaDentro(t *testing.T) {
-	got := Piano(Stato{DentroTmux: true, Esiste: true}, "x", "/p/x", "ed")
-	atteso := [][]string{{"switch-client", "-t", "x"}}
-	if !reflect.DeepEqual(got, atteso) {
-		t.Fatalf("piano %q, atteso %q", got, atteso)
+func TestPlanExistingSessionFromInside(t *testing.T) {
+	got := Plan(State{InsideTmux: true, Exists: true}, "x", "/p/x", "ed")
+	want := [][]string{{"switch-client", "-t", "x"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("plan %q, want %q", got, want)
 	}
 }
 
-func TestRadici(t *testing.T) {
-	got := radici(" ~/a : /b ::", "/home/u")
-	if atteso := []string{"/home/u/a", "/b"}; !reflect.DeepEqual(got, atteso) {
-		t.Fatalf("radici = %q, atteso %q", got, atteso)
+func TestRoots(t *testing.T) {
+	got := roots(" ~/a : /b ::", "/home/u")
+	if want := []string{"/home/u/a", "/b"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("roots = %q, want %q", got, want)
 	}
-	got = radici("", "/home/u")
-	if atteso := []string{"/home/u/progetti", "/home/u/lavoro"}; !reflect.DeepEqual(got, atteso) {
-		t.Fatalf("radici predefinite = %q, atteso %q", got, atteso)
+	got = roots("", "/home/u")
+	if want := []string{"/home/u/projects", "/home/u/work"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("default roots = %q, want %q", got, want)
 	}
 }
 
-func TestProgetti(t *testing.T) {
+func TestProjects(t *testing.T) {
 	r := t.TempDir()
-	for _, d := range []string{"b", "a", ".nascosta"} {
+	for _, d := range []string{"b", "a", ".hidden"} {
 		if err := os.Mkdir(filepath.Join(r, d), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -63,9 +63,9 @@ func TestProgetti(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(r, "file"), nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	got := progetti([]string{r, filepath.Join(r, "non-esiste")})
-	atteso := []string{filepath.Join(r, "a"), filepath.Join(r, "b")}
-	if !reflect.DeepEqual(got, atteso) {
-		t.Fatalf("progetti = %q, atteso %q", got, atteso)
+	got := projects([]string{r, filepath.Join(r, "does-not-exist")})
+	want := []string{filepath.Join(r, "a"), filepath.Join(r, "b")}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("projects = %q, want %q", got, want)
 	}
 }

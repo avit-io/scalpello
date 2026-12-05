@@ -1,7 +1,7 @@
 ;;; fake-cluster.el --- A pretend kubectl, to run the loop without a cluster  -*- lexical-binding: t; -*-
 
 ;;; Commentary:
-;; Stands in for kubectl in `scalpello-opere-kubectl-funzione'.  It knows two
+;; Stands in for kubectl in `scalpello-stacks-kubectl-function'.  It knows two
 ;; verbs, the two the loop uses:
 ;;
 ;;   apply -f DIR   takes the manifests of DIR as the new requested state
@@ -14,7 +14,7 @@
 ;;; Code:
 
 (require 'cl-lib)
-(require 'scalpello-opere)
+(require 'scalpello-stacks)
 
 (defvar fake-cluster--state (make-hash-table :test 'equal)
   "Context name → hash table from Deployment name to its object.")
@@ -28,18 +28,18 @@
       (puthash context (make-hash-table :test 'equal) fake-cluster--state)))
 
 (defun fake-cluster--number (object &rest path)
-  (let ((n (apply #'scalpello-opere--in object path)))
+  (let ((n (apply #'scalpello-stacks--in object path)))
     (if (integerp n) n 0)))
 
 (defun fake-cluster--apply (context dir)
   "Take the manifests in DIR as what CONTEXT is asked for."
   (let ((deployments (fake-cluster--deployments context)))
     (dolist (file (directory-files dir t "\\.json\\'"))
-      (let* ((new (scalpello-opere--leggi-file file))
-             (name (scalpello-opere--nome new))
+      (let* ((new (scalpello-stacks--read-file file))
+             (name (scalpello-stacks--name new))
              (old (gethash name deployments))
-             (changed (not (and old (equal (scalpello-opere--chiesto old)
-                                           (scalpello-opere--chiesto new))))))
+             (changed (not (and old (equal (scalpello-stacks--requested old)
+                                           (scalpello-stacks--requested new))))))
         ;; the cluster keeps what it observed, and counts the generations of the spec
         (puthash "status" (if old (gethash "status" old) (make-hash-table :test 'equal)) new)
         (puthash "generation"

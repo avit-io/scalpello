@@ -1,5 +1,5 @@
 #lang scribble/manual
-@(require racket/runtime-path "comune.rkt" "elisp.rkt")
+@(require racket/runtime-path "common.rkt" "elisp.rkt")
 @(define-runtime-path jira "../core/jira.rkt")
 
 @title[#:tag "applicazione"]{La prima applicazione}
@@ -15,7 +15,7 @@ c'erano un foglio all'andata e una risposta al ritorno.
 
 Un'applicazione di Scalpello è fatta così. È un programma che ha un
 buffer suo, come l'elenco delle issue di questo capitolo, ed è scritta in
-@bottega[] sul piano più alto dell'SDK, @tt{emacs/app.rkt}. Non esce mai
+@bottega[] sul piano più alto dell'SDK, @tt{sdk/app.rkt}. Non esce mai
 dalla bottega: quando le serve qualcosa dal mondo scrive una richiesta,
 che è un dato, e il guscio in Emacs fa da garzone. La forma è quella che
 chi conosce Elm chiama la sua architettura, e che qui torna utile per la
@@ -29,39 +29,39 @@ Un'applicazione è un modello, dei messaggi, e tre funzioni. Il
 @emph{messaggi} sono le cose che possono accadere: un tasto premuto, una
 risposta arrivata.
 
-@(brano jira "modello")
+@(excerpt jira "model")
 
-@tt{aggiorna} dice come un messaggio cambia il modello, e che cosa
+@tt{update} dice come un messaggio cambia il modello, e che cosa
 chiedere al mondo dopo. Restituisce un @emph{passo}: il modello nuovo e
 una lista di richieste. Il kernel controlla che ogni messaggio abbia il
 suo caso: aggiungerne uno e dimenticare di trattarlo non si può.
 
-@(brano jira "aggiorna")
+@(excerpt jira "update")
 
-@tt{mostra} dice come il modello appare: uno @emph{schermo}, cioè un
+@tt{render} dice come il modello appare: uno @emph{schermo}, cioè un
 titolo, delle righe, e per ogni riga i tasti che lì valgono, ciascuno con
 il messaggio che manda. Il messaggio è un dato scritto nello schermo
 stesso, e quindi un tasto mostrato ha sempre chi lo ascolta. Ogni riga ha
 anche una chiave, con cui il guscio la riconosce da uno schermo al
 successivo e rimette il punto dov'era.
 
-@(brano jira "mostra")
+@(excerpt jira "render")
 
 @section{Che cosa resta a Emacs}
 
 L'SDK non rifà Emacs: gli passa le cose. Le richieste sono tre, e ognuna
 è un modo di chiedere a Emacs qualcosa che sa già fare.
 
-@tabella['("Richiesta" "Chi la esegue")
- (list @tt{(di parola)} @elem{la riga dei messaggi, con @tt{message}})
- (list @tt{(domanda etichetta che-cosa scelte)} @elem{il minibuffer, con @tt{completing-read}: il completamento, e solo le scelte offerte})
- (list @tt{(chiama etichetta servizio argomenti)} @elem{una funzione di Emacs Lisp registrata con quel nome: la rete, un processo, un file})]
+@headed-table['("Richiesta" "Chi la esegue")
+ (list @tt{(say word)} @elem{la riga dei messaggi, con @tt{message}})
+ (list @tt{(ask label what choices)} @elem{il minibuffer, con @tt{completing-read}: il completamento, e solo le scelte offerte})
+ (list @tt{(call label service arguments)} @elem{una funzione di Emacs Lisp registrata con quel nome: la rete, un processo, un file})]
 
 Una richiesta che aspetta risposta porta un'etichetta, e la risposta
-torna con quella; @tt{dal-mondo} la trasforma in un messaggio. E ci sono
+torna con quella; @tt{from-world} la trasforma in un messaggio. E ci sono
 le cose che l'applicazione non chiede nemmeno, perché nel suo buffer
-valgono da sé: muoversi con @tasto{C-n} e @tasto{C-p}, cercare con
-@tasto{C-s}, chiudere la finestra con @tasto{q}, dividere lo schermo,
+valgono da sé: muoversi con @key{C-n} e @key{C-p}, cercare con
+@key{C-s}, chiudere la finestra con @key{q}, dividere lo schermo,
 tornare al buffer di prima. I segreti, come un token, restano nel guscio
 e nel cuore non entrano.
 
@@ -70,37 +70,37 @@ e nel cuore non entrano.
 Una issue passa da uno stato all'altro secondo delle regole, e qui i
 tipi dipendenti fanno un lavoro che altrove tocca alla disciplina.
 
-@(brano jira "stati")
+@(excerpt jira "statuses")
 
-Una @tt{Transizione} porta con sé la prova di essere ammessa, e la
+Una @tt{Transition} porta con sé la prova di essere ammessa, e la
 funzione che scrive la richiesta per il mondo ne vuole una:
 
-@(brano jira "sposta")
+@(excerpt jira "move")
 
 Così un passaggio vietato non arriva a essere una richiesta. Chi scrive
-l'applicazione non dimostra niente nemmeno qui: @tt{transizione?} fa il
+l'applicazione non dimostra niente nemmeno qui: @tt{legal?} fa il
 controllo e, quando riesce, consegna la prova insieme alla risposta.
-Quando si preme @tasto{s} su una issue, poi, la domanda offre soltanto
+Quando si preme @key{s} su una issue, poi, la domanda offre soltanto
 gli stati a cui si può andare; il controllo sulla risposta resta, perché
 il mondo può sempre rispondere altro.
 
 @section{Sessioni come esempi}
 
-Un'applicazione si prova senza Emacs e senza rete. @tt{sessione} la
+Un'applicazione si prova senza Emacs e senza rete. @tt{session} la
 avvia, le manda dei messaggi uno dopo l'altro, e a ogni richiesta fa
 rispondere un mondo scritto a mano.
 
-@(brano jira "mondo")
+@(excerpt jira "world")
 
-Ciò che @tt{sessione} restituisce è quello che alla fine si vedrebbe: lo
+Ciò che @tt{session} restituisce è quello che alla fine si vedrebbe: lo
 schermo e, dopo un », le parole dette nella riga dei messaggi. Una
 sessione intera diventa così un fatto che il kernel controlla.
 
-@(brano jira "esempi")
+@(excerpt jira "examples")
 
 Anche i rifiuti si dimostrano.
 
-@(brano jira "rifiuti")
+@(excerpt jira "refusals")
 
 @section{In Emacs, dalla gabbia}
 
@@ -108,12 +108,12 @@ Il guscio, @tt{lisp/scalpello-app.el}, è uno per tutte le applicazioni:
 dà loro un buffer, disegna lo schermo, fa dei tasti dei messaggi, esegue
 le richieste. Per le issue, @tt{lisp/scalpello-jira.el} aggiunge soltanto
 i due servizi che l'applicazione chiama; per ora risponde un Jira finto,
-che tiene tre issue in una variabile. @tasto{C-z i} apre l'elenco.
+che tiene tre issue in una variabile. @key{C-z i} apre l'elenco.
 
 Poiché tutto ciò che passa fra il cuore e il guscio è un dato,
 un'applicazione si può guidare anche senza tastiera, con tre funzioni:
-@tt{scalpello-app-guarda} restituisce ciò che si vede, @tt{scalpello-app-premi}
-preme un tasto su una riga, @tt{scalpello-app-rispondi} risponde a una
+@tt{scalpello-app-look} restituisce ciò che si vede, @tt{scalpello-app-press}
+preme un tasto su una riga, @tt{scalpello-app-answer} risponde a una
 domanda. Chi ha solo queste tre è come un criceto in gabbia: vede lo
 schermo così come il cuore l'ha descritto, sa quali tasti valgono su
 ogni riga, e non può fare niente che una persona non potrebbe. Se prova
@@ -122,19 +122,19 @@ minibuffer.
 
 @elisp|{
 (progn (scalpello-jira)
-       (mapcar #'cadr (plist-get (scalpello-app-guarda "*issue*") :righe)))
-(nth 2 (car (plist-get (scalpello-app-guarda "*issue*") :righe)))
-(plist-get (scalpello-app-premi "s" "AV-1" "*issue*") :domanda)
-(condition-case e (scalpello-app-rispondi "done" "*issue*") (user-error (cadr e)))
-(plist-get (scalpello-app-rispondi "in progress" "*issue*") :detto)
-(mapcar #'cadr (plist-get (scalpello-app-premi "RET" "AV-2" "*issue*") :righe))
+       (mapcar #'cadr (plist-get (scalpello-app-look "*issues*") :rows)))
+(nth 2 (car (plist-get (scalpello-app-look "*issues*") :rows)))
+(plist-get (scalpello-app-press "s" "AV-1" "*issues*") :question)
+(condition-case e (scalpello-app-answer "done" "*issues*") (user-error (cadr e)))
+(plist-get (scalpello-app-answer "in progress" "*issues*") :said)
+(mapcar #'cadr (plist-get (scalpello-app-press "RET" "AV-2" "*issues*") :rows))
 }|
 
 I tasti passano dalla mappa vera del buffer, e quindi anche quelli di
-Emacs restano al loro posto: dalla gabbia @tasto{C-n} scende di una riga
+Emacs restano al loro posto: dalla gabbia @key{C-n} scende di una riga
 come per chiunque. I test di Scalpello usano queste stesse funzioni per
 controllare che una sessione, tasto per tasto, dia in Emacs lo stesso
-racconto che @tt{sessione} dà nel mondo finto.
+racconto che @tt{session} dà nel mondo finto.
 
 @section{Che cosa non c'è ancora}
 
@@ -151,21 +151,21 @@ di Emacs.
 @section{Esercizi}
 
 @itemlist[#:style 'ordered
-  @item{Si aggiunga al flusso uno stato @tt{bloccata}, a cui si arriva da
-        @tt{in-corso} e da cui si torna a @tt{in-corso}. Quali funzioni
+  @item{Si aggiunga al flusso uno stato @tt{blocked}, a cui si arriva da
+        @tt{in-progress} e da cui si torna a @tt{in-progress}. Quali funzioni
         il kernel chiede di completare? Si scriva la sessione che lo
         mostra.}
 
-  @item{Si aggiunga un tasto @tasto{c} che mostra, nella riga dei
+  @item{Si aggiunga un tasto @key{c} che mostra, nella riga dei
         messaggi, quante issue ci sono in ogni stato. Serve un messaggio
         nuovo: dove va aggiunto, e che cosa succede se lo si dimentica in
-        @tt{aggiorna}?}
+        @tt{update}?}
 
-  @item{Si scriva un terzo mondo finto, che a @tt{"jira/elenco"} risponde
+  @item{Si scriva un terzo mondo finto, che a @tt{"jira/list"} risponde
         con un dato che non ha la forma di un elenco, e la sessione
         corrispondente. Che cosa si vede? Dove è stato deciso?}
 
-  @item{Dalla gabbia: usando solo @tt{scalpello-app-guarda},
-        @tt{scalpello-app-premi} e @tt{scalpello-app-rispondi}, si porti
-        @tt{AV-1} fino a @tt{fatta}. Quanti tasti servono, e perché non
+  @item{Dalla gabbia: usando solo @tt{scalpello-app-look},
+        @tt{scalpello-app-press} e @tt{scalpello-app-answer}, si porti
+        @tt{AV-1} fino a @tt{done}. Quanti tasti servono, e perché non
         meno?}]

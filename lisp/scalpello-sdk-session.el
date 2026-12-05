@@ -84,12 +84,12 @@
       (list 'run (scalpello-sdk-session--Step.model s_76) s_75)
       (scalpello-sdk-session--Step.requests s_76))))
 
-(defun scalpello-sdk-session-prosegui (a_77 a_78 a_79 a_80)
+(defun scalpello-sdk-session-carry-on (a_77 a_78 a_79 a_80)
   (cond
     ((null a_80) (let* ((s_85 a_79)) s_85))
     ((consp a_80)
       (let* ((s_88 a_77) (s_89 a_78) (s_90 a_79) (s_91 (car a_80)) (s_92 (cdr a_80)))
-        (scalpello-sdk-session-prosegui
+        (scalpello-sdk-session-carry-on
           s_88
           s_89
           (scalpello-sdk-session-after-step
@@ -101,7 +101,7 @@
               (scalpello-sdk-session-Run.model s_90)
               s_91))
           s_92)))
-    (t (error "bottega: prosegui has no case for these arguments"))))
+    (t (error "bottega: carry-on has no case for these arguments"))))
 
 (defun scalpello-sdk-session-lined-up (a_93)
   (cond
@@ -124,7 +124,7 @@
   (let* ((s_107 a_102) (s_108 a_103) (s_109 a_104))
     (scalpello-sdk-session-account
       s_107
-      (scalpello-sdk-session-prosegui
+      (scalpello-sdk-session-carry-on
         s_107
         s_108
         (scalpello-sdk-session-after-step

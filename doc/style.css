@@ -1,5 +1,5 @@
-/* La documentazione di Scalpello in Ocra, come il libro di garzoncello: ogni colore e carattere
-   è un token di ocra.css (di bottega), che viene prima. Qui si dice solo dove vanno le cose. */
+/* Scalpello's documentation in Ocra, like garzoncello's book: every colour and typeface is a
+   token of ocra.css (from bottega), which comes first. Here we only say where things go. */
 body, .maincolumn, .main, .tocset, .tocview, .tocsub, .versionbox, .navsettop, .navsetbottom {
   background: var(--surface); color: var(--ink); font-family: var(--font-serif);
 }
@@ -14,13 +14,13 @@ a, a:visited, .tocviewlink, .tocsubseclink { color: var(--syn-apply); }
 }
 .versionbox { display: none; }
 
-/* I blocchi di codice e gli schemi: la superficie del prompt. */
+/* Code blocks and diagrams: the surface of the prompt. */
 .SVerbatim, .SCodeFlow {
   background: var(--surface-sunken); color: var(--ink); line-height: 24px;
   padding: var(--space-4) var(--space-6); overflow-x: auto; border: none;
 }
 
-/* Le tabelle: la prima riga guida, con il secondo colore di Ocra. */
+/* Tables: the first row leads, with Ocra's second colour. */
 .boxed { background: var(--surface-raised); border: none; }
 .boxed td { padding: var(--space-1) var(--space-2); vertical-align: top; }
 .boxed tr:first-child td { background: var(--surface-lead); }

@@ -1,474 +1,475 @@
-;;; scalpello-test.el --- Test delle librerie di casa  -*- lexical-binding: t; -*-
+;;; scalpello-test.el --- Tests of the house libraries  -*- lexical-binding: t; -*-
 
 ;;; Commentary:
-;; Si eseguono senza pacchetti esterni e senza tmux:
-;;   emacs --batch -L lisp -l test/scalpello-test.el -f ert-run-tests-batch-and-exit
+;; They run with no external packages and without tmux:
+;;   emacs --batch -L lisp -L roundtrip -l test/scalpello-test.el -f ert-run-tests-batch-and-exit
 
 ;;; Code:
 
 (require 'ert)
 (require 'cl-lib)
-(require 'scalpello-arpione)
+(require 'scalpello-harpoon)
 (require 'scalpello-tmux)
 (require 'scalpello-ocra)
-(require 'scalpello-banco)
-(require 'scalpello-emacs)
+(require 'scalpello-bench)
+(require 'scalpello-sdk)
 (require 'scalpello-sdk-fake-buffer)
-(require 'scalpello-comandi)
+(require 'scalpello-commands)
 (require 'scalpello-jira)
-(require 'scalpello-opere)
-(require 'giro)
+(require 'scalpello-stacks)
+(require 'roundtrip)
 (require 'scalpello-sdk-session)
 (require 'scalpello-sdk-keys)
 
-;;;; Arpione
+;;;; Harpoon
 
-(defmacro scalpello-test--con-progetto (&rest corpo)
-  "Esegue CORPO con un progetto finto in una cartella temporanea.
-Dentro CORPO, `radice' è la cartella e i file a.el b.el c.el esistono."
+(defmacro scalpello-test--with-project (&rest body)
+  "Run BODY with a fake project in a temporary directory.
+Inside BODY, `root' is the directory and the files a.el b.el c.el exist."
   (declare (indent 0))
-  `(let* ((radice (file-name-as-directory (make-temp-file "scalpello-" t)))
-          (scalpello-arpione-file (expand-file-name "stato/arpione.eld" radice))
-          (scalpello-arpione-radice-funzione (lambda () radice))
-          (scalpello-arpione--liste nil)
-          (scalpello-arpione--caricato nil))
+  `(let* ((root (file-name-as-directory (make-temp-file "scalpello-" t)))
+          (scalpello-harpoon-file (expand-file-name "state/harpoon.eld" root))
+          (scalpello-harpoon-root-function (lambda () root))
+          (scalpello-harpoon--lists nil)
+          (scalpello-harpoon--loaded nil))
      (dolist (f '("a.el" "b.el" "c.el"))
-       (write-region "" nil (expand-file-name f radice)))
+       (write-region "" nil (expand-file-name f root)))
      (unwind-protect
-         (progn ,@corpo)
+         (progn ,@body)
        (dolist (b (buffer-list))
          (when (and (buffer-file-name b)
-                    (string-prefix-p radice (buffer-file-name b)))
+                    (string-prefix-p root (buffer-file-name b)))
            (kill-buffer b)))
-       (delete-directory radice t))))
+       (delete-directory root t))))
 
-(defun scalpello-test--visita (radice file)
-  "Visita FILE sotto RADICE e restituisce il buffer."
-  (find-file-noselect (expand-file-name file radice)))
+(defun scalpello-test--visit (root file)
+  "Visit FILE under ROOT and return the buffer."
+  (find-file-noselect (expand-file-name file root)))
 
-(defun scalpello-test--aggiungi (radice file)
-  "Aggiunge FILE all'arpione come farebbe l'utente."
-  (with-current-buffer (scalpello-test--visita radice file)
-    (scalpello-arpione-aggiungi)))
+(defun scalpello-test--add (root file)
+  "Add FILE to the harpoon as the user would."
+  (with-current-buffer (scalpello-test--visit root file)
+    (scalpello-harpoon-add)))
 
-(ert-deftest scalpello-arpione-aggiunge-in-ordine-senza-doppioni ()
-  (scalpello-test--con-progetto
-    (scalpello-test--aggiungi radice "a.el")
-    (scalpello-test--aggiungi radice "b.el")
-    (scalpello-test--aggiungi radice "a.el")
-    (should (equal (scalpello-arpione-lista radice) '("a.el" "b.el")))))
+(ert-deftest scalpello-harpoon-adds-in-order-without-duplicates ()
+  (scalpello-test--with-project
+    (scalpello-test--add root "a.el")
+    (scalpello-test--add root "b.el")
+    (scalpello-test--add root "a.el")
+    (should (equal (scalpello-harpoon-list root) '("a.el" "b.el")))))
 
-(ert-deftest scalpello-arpione-salta-al-posto ()
-  (scalpello-test--con-progetto
-    (scalpello-test--aggiungi radice "a.el")
-    (scalpello-test--aggiungi radice "c.el")
-    (with-current-buffer (scalpello-test--visita radice "b.el")
-      (scalpello-arpione-vai-2)
+(ert-deftest scalpello-harpoon-jumps-to-the-slot ()
+  (scalpello-test--with-project
+    (scalpello-test--add root "a.el")
+    (scalpello-test--add root "c.el")
+    (with-current-buffer (scalpello-test--visit root "b.el")
+      (scalpello-harpoon-go-2)
       (should (equal (file-name-nondirectory buffer-file-name) "c.el")))
-    (with-current-buffer (scalpello-test--visita radice "b.el")
-      (should-error (scalpello-arpione-vai 3) :type 'user-error))))
+    (with-current-buffer (scalpello-test--visit root "b.el")
+      (should-error (scalpello-harpoon-go 3) :type 'user-error))))
 
-(ert-deftest scalpello-arpione-sopravvive-al-riavvio ()
-  (scalpello-test--con-progetto
-    (scalpello-test--aggiungi radice "b.el")
-    (should (file-exists-p scalpello-arpione-file))
-    ;; Come se Emacs ripartisse: stato in memoria azzerato.
-    (setq scalpello-arpione--liste nil
-          scalpello-arpione--caricato nil)
-    (should (equal (scalpello-arpione-lista radice) '("b.el")))))
+(ert-deftest scalpello-harpoon-survives-a-restart ()
+  (scalpello-test--with-project
+    (scalpello-test--add root "b.el")
+    (should (file-exists-p scalpello-harpoon-file))
+    ;; As if Emacs started again: the state in memory is wiped.
+    (setq scalpello-harpoon--lists nil
+          scalpello-harpoon--loaded nil)
+    (should (equal (scalpello-harpoon-list root) '("b.el")))))
 
-(ert-deftest scalpello-arpione-menu-riordina-e-cancella ()
-  (scalpello-test--con-progetto
+(ert-deftest scalpello-harpoon-menu-reorders-and-deletes ()
+  (scalpello-test--with-project
     (dolist (f '("a.el" "b.el" "c.el"))
-      (scalpello-test--aggiungi radice f))
-    (with-current-buffer (scalpello-test--visita radice "a.el")
-      (scalpello-arpione-menu))
-    (with-current-buffer "*arpione*"
+      (scalpello-test--add root f))
+    (with-current-buffer (scalpello-test--visit root "a.el")
+      (scalpello-harpoon-menu))
+    (with-current-buffer "*harpoon*"
       (should (equal (buffer-string) "a.el\nb.el\nc.el\n"))
       (erase-buffer)
       (insert "c.el\n\n  a.el  \nc.el\n")
-      (scalpello-arpione-menu-conferma))
-    (should (equal (scalpello-arpione-lista radice) '("c.el" "a.el")))))
+      (scalpello-harpoon-menu-confirm))
+    (should (equal (scalpello-harpoon-list root) '("c.el" "a.el")))))
 
-(ert-deftest scalpello-arpione-indicatore-in-mode-line ()
-  (scalpello-test--con-progetto
-    (scalpello-test--aggiungi radice "a.el")
-    (scalpello-test--aggiungi radice "b.el")
-    (with-current-buffer (scalpello-test--visita radice "b.el")
-      (should (equal (scalpello-arpione-indicatore) "⚓2")))
-    (with-current-buffer (scalpello-test--visita radice "c.el")
-      (should-not (scalpello-arpione-indicatore)))))
+(ert-deftest scalpello-harpoon-indicator-in-the-mode-line ()
+  (scalpello-test--with-project
+    (scalpello-test--add root "a.el")
+    (scalpello-test--add root "b.el")
+    (with-current-buffer (scalpello-test--visit root "b.el")
+      (should (equal (scalpello-harpoon-indicator) "⚓2")))
+    (with-current-buffer (scalpello-test--visit root "c.el")
+      (should-not (scalpello-harpoon-indicator)))))
 
-;;;; Il cuore dell'arpione, compilato da bottega
+;;;; The core of the harpoon, compiled from bottega
 
 (ert-deftest scalpello-harpoon-core ()
-  "Le funzioni compilate parlano liste e numeri di Emacs."
+  "The compiled functions speak Emacs's lists and numbers."
   (should (equal (scalpello-harpoon-core-add "b.el" '("a.el")) '("a.el" "b.el")))
   (should (equal (scalpello-harpoon-core-add "a.el" '("a.el" "b.el")) '("a.el" "b.el")))
-  (should (equal (scalpello-harpoon-core-add "a.el" nil) '("a.el")))   ; primo-posto
+  (should (equal (scalpello-harpoon-core-add "a.el" nil) '("a.el")))
   (should (equal (scalpello-harpoon-core-slot "b.el" '("a.el" "b.el")) '(2)))
   (should-not (scalpello-harpoon-core-slot "c.el" '("a.el" "b.el"))))
 
 ;;;; tmux
 
-(ert-deftest scalpello-tmux-argomenti ()
+(ert-deftest scalpello-tmux-arguments ()
   (let ((scalpello-tmux-popup '("-w" "80%"))
         (scalpello-tmux-sessionizer "s"))
-    (should (equal (scalpello-tmux--argomenti-sessionizer)
+    (should (equal (scalpello-tmux--sessionizer-arguments)
                    '("display-popup" "-E" "-w" "80%" "s"))))
-  (should (equal (scalpello-tmux--argomenti-finestra "/p/" "go test ./...")
+  (should (equal (scalpello-tmux--window-arguments "/p/" "go test ./...")
                  '("new-window" "-c" "/p/" "go test ./...")))
-  (should (equal (scalpello-tmux--argomenti-finestra "/p/")
+  (should (equal (scalpello-tmux--window-arguments "/p/")
                  '("new-window" "-c" "/p/")))
-  (should (equal (scalpello-tmux--bersaglio-completo ":2" "scalpello")
+  (should (equal (scalpello-tmux--full-target ":2" "scalpello")
                  "scalpello:2"))
-  (should (equal (scalpello-tmux--bersaglio-completo "%7" "scalpello") "%7"))
-  (should (equal (scalpello-tmux--argomenti-invia "x:2" "make")
+  (should (equal (scalpello-tmux--full-target "%7" "scalpello") "%7"))
+  (should (equal (scalpello-tmux--send-arguments "x:2" "make")
                  '(("send-keys" "-t" "x:2" "-l" "make")
                    ("send-keys" "-t" "x:2" "Enter")))))
 
-(ert-deftest scalpello-tmux-invia-riga-corrente ()
-  (let ((chiamate nil)
-        (process-environment (cons "TMUX=/tmp/finto,1,0" process-environment)))
-    (let ((scalpello-tmux-esegui-funzione
-           (lambda (argomenti &optional _)
-             (push argomenti chiamate)
-             (when (equal (car argomenti) "display-message") "lavoro"))))
+(ert-deftest scalpello-tmux-sends-the-current-line ()
+  (let ((calls nil)
+        (process-environment (cons "TMUX=/tmp/fake,1,0" process-environment)))
+    (let ((scalpello-tmux-run-function
+           (lambda (arguments &optional _)
+             (push arguments calls)
+             (when (equal (car arguments) "display-message") "work"))))
       (with-temp-buffer
-        (insert "prima\n(+ 1 2)   \nultima")
+        (insert "first\n(+ 1 2)   \nlast")
         (goto-char (point-min))
         (forward-line 1)
-        (scalpello-tmux-invia ":2")))
-    (should (member '("send-keys" "-t" "lavoro:2" "-l" "(+ 1 2)") chiamate))
-    (should (member '("send-keys" "-t" "lavoro:2" "Enter") chiamate))))
+        (scalpello-tmux-send ":2")))
+    (should (member '("send-keys" "-t" "work:2" "-l" "(+ 1 2)") calls))
+    (should (member '("send-keys" "-t" "work:2" "Enter") calls))))
 
 (ert-deftest scalpello-tmux-osc52 ()
   (should (equal (scalpello-tmux--osc52 "ciao") "\e]52;c;Y2lhbw==\a"))
   (should (equal (scalpello-tmux--osc52 "è") "\e]52;c;w6g=\a")))
 
-(ert-deftest scalpello-tmux-appunti-mode-reversibile ()
+(ert-deftest scalpello-tmux-clipboard-mode-is-reversible ()
   (let ((interprogram-cut-function #'ignore)
-        (scalpello-tmux--taglio-precedente nil))
-    (scalpello-tmux-appunti-mode 1)
-    (scalpello-tmux-appunti-mode 1)     ; due volte: nessuna ricorsione
-    (should (eq interprogram-cut-function #'scalpello-tmux-copia))
-    (should (eq scalpello-tmux--taglio-precedente #'ignore))
-    (scalpello-tmux-appunti-mode -1)
+        (scalpello-tmux--previous-cut nil))
+    (scalpello-tmux-clipboard-mode 1)
+    (scalpello-tmux-clipboard-mode 1)     ; twice: no recursion
+    (should (eq interprogram-cut-function #'scalpello-tmux-copy))
+    (should (eq scalpello-tmux--previous-cut #'ignore))
+    (scalpello-tmux-clipboard-mode -1)
     (should (eq interprogram-cut-function #'ignore))))
 
 ;;;; Ocra
 
-(ert-deftest scalpello-ocra-tavolozza-completa ()
-  "Ogni ruolo usato dalla tabella delle face esiste in Ocra."
-  (let ((nomi (mapcar #'car (scalpello-ocra-leggi))))
-    (dolist (riga scalpello-ocra-facce)
-      (dolist (ruolo (list (nth 1 riga) (nth 2 riga)))
-        (when ruolo
-          (should (memq ruolo nomi)))))))
+(ert-deftest scalpello-ocra-palette-is-complete ()
+  "Every role the table of faces uses exists in Ocra."
+  (let ((names (mapcar #'car (scalpello-ocra-read))))
+    (dolist (row scalpello-ocra-faces)
+      (dolist (role (list (nth 1 row) (nth 2 row)))
+        (when role
+          (should (memq role names)))))))
 
-(ert-deftest scalpello-ocra-attributi ()
-  (should (equal (scalpello-ocra--attributi '(x ink surface grassetto corsivo) 'chiara)
+(ert-deftest scalpello-ocra-attributes ()
+  (should (equal (scalpello-ocra--attributes '(x ink surface bold italic) 'light)
                  '(:foreground "#15130f" :background "#efe0b4"
                    :weight bold :slant italic)))
-  (should (equal (scalpello-ocra--attributi '(x nil nil (onda cinabro)) 'scura)
+  (should (equal (scalpello-ocra--attributes '(x nil nil (wave cinabro)) 'dark)
                  '(:underline (:style wave :color "#ee8f78"))))
-  (should-error (scalpello-ocra--attributi '(x nil nil luccicante) 'scura)))
+  (should-error (scalpello-ocra--attributes '(x nil nil sparkling) 'dark)))
 
-(ert-deftest scalpello-ocra-temi-si-alternano ()
+(ert-deftest scalpello-ocra-themes-toggle ()
   (let ((custom-enabled-themes custom-enabled-themes))
-    (scalpello-ocra-attiva 'scura)
+    (scalpello-ocra-activate 'dark)
     (should (equal custom-enabled-themes '(ocra-scura)))
     (should (equal (face-background 'default) "#2a2418"))
-    (scalpello-ocra-alterna)
+    (scalpello-ocra-toggle)
     (should (equal custom-enabled-themes '(ocra)))
     (should (equal (face-foreground 'font-lock-string-face) "#38641f"))
     (disable-theme 'ocra)))
 
-;;;; Banco
+;;;; Bench
 
-(defconst scalpello-test--botteghe
-  '((garzoncello :segno "libro/garzoncello.scrbl")
-    (bottega     :segno "bottega/core/kernel.rkt")))
+(defconst scalpello-test--workshops
+  '((garzoncello :marker "libro/garzoncello.scrbl")
+    (bottega     :marker "bottega/core/kernel.rkt")))
 
-(ert-deftest scalpello-banco-riconosce-la-bottega ()
-  (let ((radice (file-name-as-directory (make-temp-file "banco-" t))))
+(ert-deftest scalpello-bench-recognizes-the-workshop ()
+  (let ((root (file-name-as-directory (make-temp-file "bench-" t))))
     (unwind-protect
         (progn
-          (should-not (scalpello-banco--riconosci radice scalpello-test--botteghe))
-          (make-directory (expand-file-name "bottega/core" radice) t)
-          (write-region "" nil (expand-file-name "bottega/core/kernel.rkt" radice))
-          (should (eq (car (scalpello-banco--riconosci radice scalpello-test--botteghe))
+          (should-not (scalpello-bench--recognize root scalpello-test--workshops))
+          (make-directory (expand-file-name "bottega/core" root) t)
+          (write-region "" nil (expand-file-name "bottega/core/kernel.rkt" root))
+          (should (eq (car (scalpello-bench--recognize root scalpello-test--workshops))
                       'bottega)))
-      (delete-directory radice t))))
+      (delete-directory root t))))
 
-(ert-deftest scalpello-banco-comando ()
-  (should (equal (scalpello-banco--comando '("t" "make test") nil "/p/")
+(ert-deftest scalpello-bench-command ()
+  (should (equal (scalpello-bench--command '("t" "make test") nil "/p/")
                  "make test"))
-  (should (equal (scalpello-banco--comando '("c" "raco make -v %f") "/p/book/a b.rkt" "/p/")
+  (should (equal (scalpello-bench--command '("c" "raco make -v %f") "/p/book/a b.rkt" "/p/")
                  "raco make -v book/a\\ b.rkt"))
-  (should-error (scalpello-banco--comando '("c" "raco make %f") nil "/p/")
+  (should-error (scalpello-bench--command '("c" "raco make %f") nil "/p/")
                 :type 'user-error)
-  (should (equal (scalpello-banco--comando '("t" "raco test tests/") nil "/p/"
+  (should (equal (scalpello-bench--command '("t" "raco test tests/") nil "/p/"
                                            "nix develop --command sh -c %s")
                  "nix develop --command sh -c raco\\ test\\ tests/")))
 
-(ert-deftest scalpello-banco-serve-nix ()
-  (let ((radice (file-name-as-directory (make-temp-file "banco-" t))))
+(ert-deftest scalpello-bench-needs-nix ()
+  (let ((root (file-name-as-directory (make-temp-file "bench-" t))))
     (unwind-protect
         (progn
-          (should-not (scalpello-banco--serve-nix-p radice nil))
-          (write-region "" nil (expand-file-name "flake.nix" radice))
-          (should (scalpello-banco--serve-nix-p radice '("HOME=/h")))
-          (should-not (scalpello-banco--serve-nix-p radice '("IN_NIX_SHELL=impure"))))
-      (delete-directory radice t))))
+          (should-not (scalpello-bench--needs-nix-p root nil))
+          (write-region "" nil (expand-file-name "flake.nix" root))
+          (should (scalpello-bench--needs-nix-p root '("HOME=/h")))
+          (should-not (scalpello-bench--needs-nix-p root '("IN_NIX_SHELL=impure"))))
+      (delete-directory root t))))
 
-(ert-deftest scalpello-banco-le-botteghe-di-avit-io ()
-  "Le ricette predefinite sono ben formate."
-  (dolist (voce scalpello-banco-botteghe)
-    (should (stringp (plist-get (cdr voce) :segno)))
-    (should (stringp (plist-get (cdr voce) :lingua)))
-    (dolist (ricetta (plist-get (cdr voce) :ricette))
-      (should (stringp (nth 0 ricetta)))
-      (should (stringp (nth 1 ricetta)))
-      (should (memq (nth 2 ricetta) '(nil compila tmux))))))
+(ert-deftest scalpello-bench-the-workshops-of-avit-io ()
+  "The default recipes are well formed."
+  (dolist (entry scalpello-bench-workshops)
+    (should (stringp (plist-get (cdr entry) :marker)))
+    (should (stringp (plist-get (cdr entry) :lang)))
+    (dolist (recipe (plist-get (cdr entry) :recipes))
+      (should (stringp (nth 0 recipe)))
+      (should (stringp (nth 1 recipe)))
+      (should (memq (nth 2 recipe) '(nil compile tmux))))))
 
-;;;; L'SDK (emacs/) e i comandi scritti sopra (cuore/comandi.rkt)
+;;;; The SDK (sdk/) and the commands written on it (core/commands.rkt)
 
-(defun scalpello-test--sul-vero (segnato comando)
-  "Esegue COMANDO in un buffer vero preparato da SEGNATO, come il buffer finto.
-In SEGNATO un | è il punto; due | sono il segno e il punto.  Restituisce il
-testo che resta, o \"rifiutato: …\" se il comando si rifiuta."
-  (let ((pezzi (split-string segnato (regexp-quote "|"))))
+(defun scalpello-test--on-the-real-one (marked command)
+  "Run COMMAND in a real buffer set up from MARKED, like the fake buffer.
+In MARKED one | is point; two | are mark and point.  Return the text
+that remains, or \"refused: ...\" if the command refuses."
+  (let ((pieces (split-string marked (regexp-quote "|"))))
     (with-temp-buffer
-      (insert (apply #'concat pezzi))
-      (pcase (length pezzi)
-        (2 (goto-char (1+ (length (nth 0 pezzi)))))
-        (3 (set-mark (1+ (length (nth 0 pezzi))))
-           (goto-char (+ 1 (length (nth 0 pezzi)) (length (nth 1 pezzi)))))
+      (insert (apply #'concat pieces))
+      (pcase (length pieces)
+        (2 (goto-char (1+ (length (nth 0 pieces)))))
+        (3 (set-mark (1+ (length (nth 0 pieces))))
+           (goto-char (+ 1 (length (nth 0 pieces)) (length (nth 1 pieces)))))
         (_ (goto-char (point-min))))
-      (condition-case errore
-          (progn (scalpello-sdk-command comando) (buffer-string))
-        (user-error (concat "refused: " (downcase (cadr errore))))))))
+      (condition-case err
+          (progn (scalpello-sdk-run command) (buffer-string))
+        (user-error (concat "refused: " (downcase (cadr err))))))))
 
-(ert-deftest scalpello-emacs-finto-e-vero-sono-d-accordo ()
-  "Ciò che bottega dimostra sul buffer finto è ciò che accade in Emacs.
-Per ogni caso: `prova', compilata da bottega, e il comando eseguito dal
-guscio su un buffer vero devono dare lo stesso testo."
-  (let ((casi
+(ert-deftest scalpello-sdk-fake-and-real-agree ()
+  "What bottega proves on the fake buffer is what happens in Emacs.
+For each case: `run-on', compiled from bottega, and the command run by
+the shell on a real buffer must give the same text."
+  (let ((cases
          `((,(scalpello-commands-core-wrap) "hello |world|" "hello (world)")
            (,(scalpello-commands-core-wrap) "|world| hello" "(world) hello")
            (,(scalpello-commands-core-wrap) "hello |world"
             "refused: no mark: there is no region")
-           (,(scalpello-commands-core-head-with "title") "uno\nd|ue" "title\nuno\ndue")
-           (,(scalpello-commands-core-comment-line) "(uno)\n(d|ue)\n(tre)" "(uno)\n;; (due)\n(tre)")
+           (,(scalpello-commands-core-head-with "title") "one\nt|wo" "title\none\ntwo")
+           (,(scalpello-commands-core-comment-line) "(one)\n(t|wo)\n(three)" "(one)\n;; (two)\n(three)")
            (,(scalpello-commands-core-comment-line) "|" ";; ")
            (,(scalpello-commands-core-delete-region) "ab|cd|ef" "abef")
            (,(scalpello-commands-core-delete-backward) "abc|def" "abdef")
            (,(scalpello-commands-core-delete-backward) "|abc" "abc")
-           ;; due inserimenti nello stesso posto: nell'ordine in cui sono scritti
+           ;; two insertions at the same place: in the order they are written
            (((insert-at (here) "1") (insert-at (here) "2")) "a|b" "a12b")
-           ;; togliere un tratto e scrivere al suo inizio: prima si toglie
-           (((delete-between (line-start) (line-end)) (insert-at (line-start) "x")) "uno\nd|ue" "uno\nx")
-           ;; un inserimento dentro un tratto che si cancella: rifiutato, e il testo non cambia
+           ;; removing a span and writing at its start: the removal comes first
+           (((delete-between (line-start) (line-end)) (insert-at (line-start) "x")) "one\nt|wo" "one\nx")
+           ;; an insertion inside a span being deleted: refused, and the text does not change
            (((delete-between (line-start) (line-end)) (insert-at (here) "x")) "ab|cd"
             "refused: two edits touch the same span"))))
-    (dolist (caso casi)
-      (pcase-let ((`(,comando ,segnato ,atteso) caso))
-        (should (equal (list segnato (scalpello-sdk-fake-buffer-run-on comando segnato))
-                       (list segnato atteso)))
-        (should (equal (list segnato (scalpello-test--sul-vero segnato comando))
-                       (list segnato atteso)))))))
+    (dolist (case cases)
+      (pcase-let ((`(,command ,marked ,expected) case))
+        (should (equal (list marked (scalpello-sdk-fake-buffer-run-on command marked))
+                       (list marked expected)))
+        (should (equal (list marked (scalpello-test--on-the-real-one marked command))
+                       (list marked expected)))))))
 
-(ert-deftest scalpello-emacs-il-punto-resta-al-suo-posto ()
+(ert-deftest scalpello-sdk-point-stays-in-its-place ()
   (with-temp-buffer
     (insert "abc def")
     (goto-char 5)
-    (scalpello-intesta "title")
+    (scalpello-head-with "title")
     (should (equal (buffer-string) "title\nabc def"))
     (should (looking-at "def"))))
 
-(ert-deftest scalpello-emacs-un-solo-annulla ()
-  "Le modifiche di un comando si annullano tutte insieme."
+(ert-deftest scalpello-sdk-one-undo ()
+  "The edits of a command are undone all together."
   (with-temp-buffer
     (buffer-enable-undo)
     (insert "hello world")
     (undo-boundary)
     (set-mark 7) (goto-char 12)
-    (scalpello-avvolgi)
+    (scalpello-wrap)
     (should (equal (buffer-string) "hello (world)"))
-    ;; un passo solo di annullamento le toglie tutte e due
+    ;; a single step of undo removes both
     (primitive-undo 1 buffer-undo-list)
     (should (equal (buffer-string) "hello world"))))
 
-(ert-deftest scalpello-emacs-ristretto ()
-  "In un buffer ristretto l'SDK vede solo la parte visibile."
+(ert-deftest scalpello-sdk-narrowed ()
+  "In a narrowed buffer the SDK sees only the visible part."
   (with-temp-buffer
-    (insert "uno\ndue\ntre")
+    (insert "one\ntwo\nthree")
     (narrow-to-region 5 8)
-    (scalpello-intesta ">")
+    (scalpello-head-with ">")
     (widen)
-    (should (equal (buffer-string) "uno\n>\ndue\ntre"))))
+    (should (equal (buffer-string) "one\n>\ntwo\nthree"))))
 
-(ert-deftest scalpello-emacs-buffer-grande ()
-  "Le prove non si ricalcolano a run-time: un buffer grande non costa."
+(ert-deftest scalpello-sdk-large-buffer ()
+  "Proofs are not recomputed at run time: a large buffer costs nothing."
   (with-temp-buffer
-    (dotimes (_ 20000) (insert "una riga di testo qualunque\n"))
+    (dotimes (_ 20000) (insert "some line of text or other\n"))
     (goto-char (point-max))
-    (scalpello-intesta "title")
+    (scalpello-head-with "title")
     (goto-char (point-min))
     (should (looking-at "title\n"))))
 
-(ert-deftest scalpello-emacs-la-mappa-dimostrata-e-quella-vera ()
-  "La mappa che bottega dimostra coerente è la mappa che Emacs usa."
-  (unless (fboundp 'which-key-mode)       ; qui which-key non c'è: i tasti sì
+(ert-deftest scalpello-sdk-the-proved-keymap-is-the-real-one ()
+  "The keymap bottega proves coherent is the keymap Emacs uses."
+  (unless (fboundp 'which-key-mode)       ; no which-key here: the keys, yes
     (defalias 'which-key-mode #'ignore))
   (let ((use-package-always-ensure nil)
         (inhibit-message t))
-    (require 'scalpello-tasti))
-  (let ((legami (scalpello-sdk-keys-Keymap.bindings (scalpello-sdk-keys-scalpello))))
-    (should (> (length legami) 20))
-    (dolist (l legami)
-      (let ((tasti (scalpello-sdk-keys-describe-sequence
-                    (scalpello-sdk-keys-Binding.keys l)))
-            (comando (intern (scalpello-sdk-keys-Binding.command l))))
-        (should (equal (cons tasti (keymap-lookup nil tasti))
-                       (cons tasti comando)))))))
+    (require 'scalpello-keys))
+  (let ((bindings (scalpello-sdk-keys-Keymap.bindings (scalpello-sdk-keys-scalpello))))
+    (should (> (length bindings) 20))
+    (dolist (b bindings)
+      (let ((keys (scalpello-sdk-keys-describe-sequence
+                   (scalpello-sdk-keys-Binding.keys b)))
+            (command (intern (scalpello-sdk-keys-Binding.command b))))
+        (should (equal (cons keys (keymap-lookup nil keys))
+                       (cons keys command)))))))
 
-;;;; Le applicazioni (emacs/app.rkt) e la prima, le issue (cuore/jira.rkt)
+;;;; The applications (sdk/app.rkt) and the first one, the issues (core/jira.rkt)
 
-(defmacro scalpello-test--con-le-issue (&rest corpo)
-  "Esegue CORPO nel buffer dell'applicazione, con un Jira finto appena nato."
+(defmacro scalpello-test--with-the-issues (&rest body)
+  "Run BODY in the application's buffer, with a newborn fake Jira."
   (declare (indent 0))
-  `(let ((scalpello-jira-finto
+  `(let ((scalpello-jira-fake
           (list (list "AV-1" "The site does not build" "to do" "The flake.lock is missing.")
                 (list "AV-2" "The logo is crooked" "in progress" "The sphere sticks out of the block.")
                 (list "AV-3" "Write the README" "done" "Done in December.")))
          (inhibit-message t))
      (save-window-excursion
        (with-current-buffer (scalpello-jira)
-         (unwind-protect (progn ,@corpo)
+         (unwind-protect (progn ,@body)
            (kill-buffer))))))
 
-(defun scalpello-test--racconto ()
-  "Ciò che si vede, come lo racconta `sessione' in bottega: lo schermo, poi i detti."
+(defun scalpello-test--account ()
+  "What is seen, as `session' tells it in bottega: the screen, then what was said."
   (concat (buffer-substring-no-properties (point-min) (point-max))
-          (mapconcat (lambda (s) (concat "\n» " s)) (reverse scalpello-app--detti) "")))
+          (mapconcat (lambda (s) (concat "\n» " s)) (reverse scalpello-app--said) "")))
 
-(ert-deftest scalpello-app-finta-e-vera-sono-d-accordo ()
-  "La sessione che bottega dimostra nel mondo finto è quella che accade in Emacs.
-Ogni caso: i tasti da premere (con la riga, e la risposta se segue una
-domanda), e i messaggi corrispondenti per `sessione' nel mondo finto."
-  (let ((casi
+(ert-deftest scalpello-app-fake-and-real-agree ()
+  "The session bottega proves in the fake world is the one that happens in Emacs.
+Each case: the keys to press (with the row, and the answer if a question
+follows), and the matching messages for `session' in the fake world."
+  (let ((cases
          '((() ())
            ((("RET" "AV-2")) ((open "AV-2")))
            ((("s" "AV-1" "in progress")) ((move "AV-1")))
            ((("s" "AV-3")) ((move "AV-3")))
            ((("RET" "AV-2") ("RET" "AV-2") ("s" "AV-2" "to do") ("s" "AV-2" "in progress"))
             ((open "AV-2") (open "AV-2") (move "AV-2") (move "AV-2"))))))
-    (dolist (caso casi)
-      (pcase-let ((`(,tasti ,messaggi) caso))
-        (scalpello-test--con-le-issue
-          (dolist (tasto tasti)
-            (scalpello-app-premi (nth 0 tasto) (nth 1 tasto))
-            (when (nth 2 tasto)
-              (scalpello-app-rispondi (nth 2 tasto))))
-          (should (equal (scalpello-test--racconto)
+    (dolist (case cases)
+      (pcase-let ((`(,keys ,messages) case))
+        (scalpello-test--with-the-issues
+          (dolist (key keys)
+            (scalpello-app-press (nth 0 key) (nth 1 key))
+            (when (nth 2 key)
+              (scalpello-app-answer (nth 2 key))))
+          (should (equal (scalpello-test--account)
                          (scalpello-sdk-session-session
-                          (scalpello-jira-core-jira) #'scalpello-jira-core-fake-jira messaggi))))))))
+                          (scalpello-jira-core-jira) #'scalpello-jira-core-fake-jira messages))))))))
 
-(ert-deftest scalpello-app-la-domanda-in-sospeso ()
-  "Guidata da fuori, una domanda aspetta: la si vede, e vale solo una delle sue scelte."
-  (scalpello-test--con-le-issue
-    (let ((visto (scalpello-app-premi "s" "AV-1")))
-      (should (equal (plist-get visto :domanda) '("Move AV-1 to" ("in progress")))))
-    ;; finché aspetta non si premono altri tasti, come con il minibuffer aperto
-    (should-error (scalpello-app-premi "RET" "AV-2") :type 'user-error)
-    ;; «fatta» da «da fare» non è offerta: la risposta non passa
-    (should-error (scalpello-app-rispondi "done") :type 'user-error)
-    (let ((visto (scalpello-app-rispondi "in progress")))
-      (should-not (plist-get visto :domanda))
-      (should (equal (plist-get visto :detto) "AV-1: now «in progress»")))
-    (should-error (scalpello-app-rispondi "in progress") :type 'user-error)))
+(ert-deftest scalpello-app-the-pending-question ()
+  "Driven from outside, a question waits: it is seen, and only one of its choices is accepted."
+  (scalpello-test--with-the-issues
+    (let ((seen (scalpello-app-press "s" "AV-1")))
+      (should (equal (plist-get seen :question) '("Move AV-1 to" ("in progress")))))
+    ;; while it waits no other key is pressed, as with the minibuffer open
+    (should-error (scalpello-app-press "RET" "AV-2") :type 'user-error)
+    ;; "done" from "to do" is not offered: the answer does not pass
+    (should-error (scalpello-app-answer "done") :type 'user-error)
+    (let ((seen (scalpello-app-answer "in progress")))
+      (should-not (plist-get seen :question))
+      (should (equal (plist-get seen :said) "AV-1: now «in progress»")))
+    (should-error (scalpello-app-answer "in progress") :type 'user-error)))
 
-(ert-deftest scalpello-app-guarda-e-premi ()
-  "Chi può solo guardare e premere vede lo schermo come dato, e i tasti di ogni riga."
-  (scalpello-test--con-le-issue
-    (let ((visto (scalpello-app-guarda)))
-      (should (equal (plist-get visto :titolo) "My issues"))
-      (should (equal (mapcar #'car (plist-get visto :righe)) '("AV-1" "AV-2" "AV-3")))
-      (should (equal (nth 2 (car (plist-get visto :righe))) '(("RET" . "open") ("s" . "move"))))
-      (should (equal (plist-get visto :ovunque) '(("g" . "reload")))))
-    ;; i tasti di Emacs restano di Emacs: C-n scende di una riga
-    (should (equal (plist-get (scalpello-app-premi "C-n" "AV-1") :punto) "AV-2"))
-    ;; una riga che non c'è, e un tasto che lì non vale
-    (should-error (scalpello-app-premi "RET" "AV-9") :type 'user-error)
-    (scalpello-app-premi "RET" "AV-2")
-    (should-error (scalpello-app-premi "s" "AV-2/descrizione") :type 'user-error)))
+(ert-deftest scalpello-app-look-and-press ()
+  "Whoever can only look and press sees the screen as data, and the keys of every row."
+  (scalpello-test--with-the-issues
+    (let ((seen (scalpello-app-look)))
+      (should (equal (plist-get seen :title) "My issues"))
+      (should (equal (mapcar #'car (plist-get seen :rows)) '("AV-1" "AV-2" "AV-3")))
+      (should (equal (nth 2 (car (plist-get seen :rows))) '(("RET" . "open") ("s" . "move"))))
+      (should (equal (plist-get seen :anywhere) '(("g" . "reload")))))
+    ;; Emacs's keys remain Emacs's: C-n goes down one row
+    (should (equal (plist-get (scalpello-app-press "C-n" "AV-1") :point) "AV-2"))
+    ;; a row that is not there, and a key that does not hold there
+    (should-error (scalpello-app-press "RET" "AV-9") :type 'user-error)
+    (let ((seen (scalpello-app-press "RET" "AV-2")))
+      (should (member "AV-2/description" (mapcar #'car (plist-get seen :rows)))))
+    (should-error (scalpello-app-press "s" "AV-2/description") :type 'user-error)))
 
-(ert-deftest scalpello-app-il-punto-resta-sulla-sua-riga ()
-  "Dopo che lo schermo è stato ridisegnato il punto è ancora sulla stessa issue."
-  (scalpello-test--con-le-issue
-    (scalpello-app-premi "RET" "AV-1")           ; si apre AV-1: sotto compare una riga in più
-    (scalpello-app--vai-alla-riga "AV-3")
-    (scalpello-app-premi "RET" "AV-1")           ; si richiude: le righe sotto risalgono
-    (should (equal (plist-get (scalpello-app-guarda) :punto) "AV-1"))
-    (scalpello-app--vai-alla-riga "AV-3")
-    (scalpello-app-tasto "g")                    ; ricarica: tutto lo schermo è riscritto
+(ert-deftest scalpello-app-point-stays-on-its-row ()
+  "After the screen has been redrawn point is still on the same issue."
+  (scalpello-test--with-the-issues
+    (scalpello-app-press "RET" "AV-1")           ; AV-1 opens: one more row appears below
+    (scalpello-app--go-to-row "AV-3")
+    (scalpello-app-press "RET" "AV-1")           ; it closes again: the rows below move up
+    (should (equal (plist-get (scalpello-app-look) :point) "AV-1"))
+    (scalpello-app--go-to-row "AV-3")
+    (scalpello-app-key "g")                      ; reload: the whole screen is rewritten
     (should (looking-at "AV-3"))))
 
-(ert-deftest scalpello-app-la-domanda-e-di-emacs ()
-  "Senza risposte pronte, a chiedere è il minibuffer di Emacs, con le sole scelte ammesse."
-  (scalpello-test--con-le-issue
-    (let (chiesto)
+(ert-deftest scalpello-app-the-question-is-emacs-s ()
+  "With no prepared answers, the asking is done by Emacs's minibuffer, with only the allowed choices."
+  (scalpello-test--with-the-issues
+    (let (asked)
       (cl-letf (((symbol-function 'completing-read)
-                 (lambda (domanda scelte &rest _)
-                   (setq chiesto (list domanda scelte))
+                 (lambda (question choices &rest _)
+                   (setq asked (list question choices))
                    "in review")))
-        (scalpello-app--vai-alla-riga "AV-2")
-        (scalpello-app-tasto "s"))               ; come dalla tastiera
-      (should (equal chiesto '("Move AV-2 to: " ("to do" "in review"))))
-      (should (equal (nth 2 (assoc "AV-2" scalpello-jira-finto)) "in review")))))
+        (scalpello-app--go-to-row "AV-2")
+        (scalpello-app-key "s"))                 ; as from the keyboard
+      (should (equal asked '("Move AV-2 to: " ("to do" "in review"))))
+      (should (equal (nth 2 (assoc "AV-2" scalpello-jira-fake)) "in review")))))
 
-;;;; Works on clusters (cuore/opere.rkt): the loop, on pretend clusters
+;;;; Stacks on clusters (core/stacks.rkt): the loop, on pretend clusters
 
-(ert-deftest scalpello-opere-the-loop-closes ()
-  "Declare in git, sync, observe, change, refuse: every step of giro/giro.el."
+(ert-deftest scalpello-stacks-the-loop-closes ()
+  "Declare in git, sync, observe, change, refuse: every step of roundtrip/roundtrip.el."
   (let ((inhibit-message t))
-    (should (zerop (giro-run-fake)))))
+    (should (zerop (roundtrip-run-fake)))))
 
-(ert-deftest scalpello-opere-an-adapter-is-not-believed ()
+(ert-deftest scalpello-stacks-an-adapter-is-not-believed ()
   "What was written is read back: an adapter that writes something else is caught."
   (require 'fake-cluster)
   (fake-cluster-reset)
   (let* ((inhibit-message t)
-         (scalpello-opere-kubectl-funzione #'fake-cluster-kubectl)
-         (repo (giro--make-repo))
-         (cluster (car giro-clusters))
-         (file (scalpello-opere--file repo cluster "api"))
+         (scalpello-stacks-kubectl-function #'fake-cluster-kubectl)
+         (repo (roundtrip--make-repo))
+         (cluster (car roundtrip-clusters))
+         (file (scalpello-stacks--file repo cluster "api"))
          (before (with-temp-buffer (insert-file-contents file) (buffer-string)))
-         (honest (symbol-function 'scalpello-opere--scrivi)))
+         (honest (symbol-function 'scalpello-stacks--write)))
     ;; an adapter that always writes one replica less than it was asked
-    (cl-letf (((symbol-function 'scalpello-opere--scrivi)
+    (cl-letf (((symbol-function 'scalpello-stacks--write)
                (lambda (file new) (funcall honest file (list (nth 0 new) (1- (nth 1 new)))))))
-      (should-error (scalpello-opere-cambia repo cluster "api" (list giro-image 4)) :type 'error))
+      (should-error (scalpello-stacks-change repo cluster "api" (list roundtrip-image 4)) :type 'error))
     ;; nothing was committed, and the file is as it was
-    (should (equal (scalpello-opere--git repo "rev-list" "--count" "HEAD") "1"))
+    (should (equal (scalpello-stacks--git repo "rev-list" "--count" "HEAD") "1"))
     (should (equal (with-temp-buffer (insert-file-contents file) (buffer-string)) before))))
 
-(ert-deftest scalpello-opere-reads-what-kubectl-says ()
+(ert-deftest scalpello-stacks-reads-what-kubectl-says ()
   "A Deployment as a real cluster prints it, mid-rollout and settled."
   (let* ((deployment
           (lambda (ready updated observed)
-            (scalpello-opere--json
+            (scalpello-stacks--json
              (format "{\"metadata\":{\"name\":\"api\",\"generation\":4},
                        \"spec\":{\"replicas\":3,\"template\":{\"spec\":{\"containers\":[{\"image\":\"api:1.4.2\"}]}}},
                        \"status\":{\"observedGeneration\":%d,\"updatedReplicas\":%d%s}}"
                      observed updated (if ready (format ",\"readyReplicas\":%d" ready) ""))))))
-    (should (equal (scalpello-opere--chiesto (funcall deployment 3 3 4)) '("api:1.4.2" 3)))
-    (should (equal (scalpello-opere--osservato (funcall deployment 3 3 4)) '(3 "api:1.4.2")))
+    (should (equal (scalpello-stacks--requested (funcall deployment 3 3 4)) '("api:1.4.2" 3)))
+    (should (equal (scalpello-stacks--observed (funcall deployment 3 3 4)) '(3 "api:1.4.2")))
     ;; no readyReplicas at all means none; an old generation or a rollout under way hides the image
-    (should (equal (scalpello-opere--osservato (funcall deployment nil 3 4)) '(0 "api:1.4.2")))
-    (should (equal (scalpello-opere--osservato (funcall deployment 3 3 3)) '(3 "(updating)")))
-    (should (equal (scalpello-opere--osservato (funcall deployment 2 1 4)) '(2 "(updating)")))))
+    (should (equal (scalpello-stacks--observed (funcall deployment nil 3 4)) '(0 "api:1.4.2")))
+    (should (equal (scalpello-stacks--observed (funcall deployment 3 3 3)) '(3 "(updating)")))
+    (should (equal (scalpello-stacks--observed (funcall deployment 2 1 4)) '(2 "(updating)")))))
 
 ;;; scalpello-test.el ends here

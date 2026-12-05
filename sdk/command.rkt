@@ -1,27 +1,27 @@
 #lang bottega
 (require bottega/lib/text "position.rkt")
-; La superficie dell'SDK: con che cosa si scrive un comando.
+; The surface of the SDK: what a command is written with.
 ;
-; Un comando è un dato: una lista di modifiche, e ogni modifica dice dove con un luogo che ha un
-; nome (qui, inizio-riga, fine-regione…). Niente numeri e niente prove: a trovare i posti, a
-; metterli in ordine e a controllare che le modifiche non si pestino pensa l'SDK, in questo modulo.
+; A command is data: a list of edits, and each edit says where with a place that has a name
+; (here, line-start, region-end...). No numbers and no proofs: finding the places, putting them
+; in order and checking that the edits do not step on each other is the SDK's job, in this module.
 ;
-; Tutti i luoghi di un comando parlano del buffer com'era quando è stato osservato. Per questo le
-; modifiche non si spostano l'una con l'altra: l'SDK le ordina dal fondo verso la testa, e il guscio
-; le esegue così.
+; All the places of a command speak of the buffer as it was when observed. That is why the
+; edits do not shift one another: the SDK orders them from the bottom towards the top, and the
+; shell carries them out that way.
 
-; --- ciò che il guscio osserva ---
+; --- what the shell observes ---
 
-; Quello che di un buffer serve sapere per trovare i luoghi. Lo riempie il guscio, da Emacs; i
-; posti hanno un tipo che dipende dalla taglia, quindi una vista con il punto fuori dal testo non
-; esiste.
+; What must be known of a buffer to find the places. The shell fills it in, from Emacs; the
+; positions have a type that depends on the size, so a view with point outside the text does
+; not exist.
 (record View
   (size Nat)
   (point (Pos size))
   (mark (Maybe (Pos size)))
-  (line (Region size)))          ; la riga del punto, senza il suo a capo
+  (line (Region size)))          ; the line of point, without its newline
 
-; Dai numeri di Emacs (scarti da 0) a una vista. Non rifiuta mai: ogni numero è portato dentro.
+; From Emacs's numbers (offsets from 0) to a view. It never refuses: every number is brought within.
 (claim observe (→ Nat Nat (Maybe Nat) Nat Nat View))
 (define (observe n point mark line-from line-to)
   (view n
@@ -31,23 +31,23 @@
            ((just s) (just (within n s))))
          (region-between n (within n line-from) (within n line-to))))
 
-; --- i luoghi ---
+; --- the places ---
 
 (data Place
-  (here)                    ; il punto
-  (at-top)               ; l'inizio del buffer
-  (at-bottom)               ; la fine
-  (line-start)            ; della riga del punto
+  (here)                    ; point
+  (at-top)               ; the start of the buffer
+  (at-bottom)               ; the end
+  (line-start)            ; of the line of point
   (line-end)
-  (region-start)         ; la regione va dal segno al punto: questi sono i suoi due capi, in ordine
+  (region-start)         ; the region goes from mark to point: these are its two ends, in order
   (region-end)
-  (before Nat Place)        ; k caratteri prima di un luogo; all'inizio del buffer ci si ferma
-  (after Nat Place)         ; k caratteri dopo; alla fine ci si ferma
-  ; Un luogo che l'SDK non conosce. Qui l'SDK chiede aiuto: vuole una posizione di quel buffer, cioè
-  ; uno scarto e la prova che sta nel testo. Con (scelto (λ (v) TODO)) bottega mostra che cosa manca.
+  (before Nat Place)        ; k characters before a place; at the start of the buffer it stops
+  (after Nat Place)         ; k characters after; at the end it stops
+  ; A place the SDK does not know. Here the SDK asks for help: it wants a position of that buffer,
+  ; that is an offset and the proof that it lies in the text. With (chosen (λ (v) TODO)) bottega shows what is missing.
   (chosen (Π ((v View)) (Pos (View.size v)))))
 
-; Dove sta un luogo in una vista. nothing solo se il luogo è un capo della regione e il segno manca.
+; Where a place lies in a view. nothing only if the place is an end of the region and the mark is missing.
 (claim locate (Π ((v View) (l Place)) (Maybe (Pos (View.size v)))))
 (define (locate v l)
   (match l
@@ -74,20 +74,20 @@
        ((just p) (just (forward (View.size v) k p)))))
     ((chosen f) (just (f v)))))
 
-; --- le modifiche, e i comandi ---
+; --- the edits, and the commands ---
 
 (data Edit
   (insert-at Place String)
-  (delete-between Place Place)               ; i due luoghi in qualunque ordine
+  (delete-between Place Place)               ; the two places in any order
   (replace-between Place Place String))
 
 (claim Command Type)
 (define Command (List Edit))
 
-; --- dal comando a ciò che il guscio esegue ---
+; --- from the command to what the shell carries out ---
 
-; Un ritocco: un tratto del buffer osservato, e il testo che ne prende il posto. Inserire è
-; ritoccare un tratto vuoto; cancellare è mettere al suo posto il testo vuoto.
+; A touch: a span of the observed buffer, and the text that takes its place. Inserting is
+; touching an empty span; deleting is putting the empty text in its place.
 (record (Touch (n Nat))
   (span (Region n))
   (new String))
@@ -113,7 +113,7 @@
     ((delete-between l1 l2) (between v l1 l2 ""))
     ((replace-between l1 l2 s) (between v l1 l2 s))))
 
-; Tutti, o nessuno: se un luogo non si trova, il comando non si esegue a metà.
+; All, or none: if a place cannot be found, the command is not carried out halfway.
 (claim and-then (Π ((n Nat)) (→ (Maybe (Touch n)) (Maybe (List (Touch n))) (Maybe (List (Touch n))))))
 (define (and-then n r rs)
   (match* (r rs)
@@ -126,10 +126,10 @@
     (nil (just nil))
     ((:: m rest) (and-then (View.size v) (touch-of v m) (touches-of v rest)))))
 
-; L'ordine in cui eseguire: dal fondo verso la testa, così un ritocco non sposta quelli che restano.
-; x va prima di e se comincia più avanti; a pari inizio, prima chi toglie un tratto e poi chi
-; inserisce, e fra due inserimenti nello stesso posto prima quello scritto dopo (così nel testo
-; compaiono nell'ordine in cui sono scritti).
+; The order of execution: from the bottom towards the top, so a touch does not shift those that remain.
+; x goes before e if it starts further on; at the same start, first whoever removes a span and
+; then whoever inserts, and between two insertions at the same place first the one written later
+; (so in the text they appear in the order they are written).
 (claim goes-first? (Π ((n Nat)) (→ (Touch n) (Touch n) Bool)))
 (define (goes-first? n x e)
   (or (<? (start-of n e) (start-of n x))
@@ -148,8 +148,8 @@
     (nil so-far)
     ((:: x rest) (sort-touches n (insert-touch n x so-far) rest))))
 
-; Nessun ritocco tocca il tratto di un altro: ognuno finisce prima che cominci quello eseguito
-; prima di lui.
+; No touch touches the span of another: each one ends before the one carried out before it
+; begins.
 (claim apart-from? (Π ((n Nat)) (→ (Touch n) (List (Touch n)) Bool)))
 (define (apart-from? n r rs)
   (match rs
@@ -162,8 +162,8 @@
     (nil true)
     ((:: r rest) (apart-from? n r rest))))
 
-; Un piano: ritocchi nell'ordine di esecuzione, con la prova che non si pestano. Al guscio arrivano
-; solo piani.
+; A plan: touches in order of execution, with the proof that they do not step on each other.
+; Only plans reach the shell.
 (record (Plan (n Nat))
   (touches (List (Touch n)))
   (in-order (So (apart? n touches))))
@@ -174,7 +174,7 @@
           (λ (ok) (just (plan (sort-touches n nil rs) ok)))
           (λ (_) nothing)))
 
-; Ciò che il guscio sa fare: ritoccare un tratto, dire una parola.
+; What the shell can do: retouch a span, say a word.
 (data Raw
   (retouch Nat Nat String)
   (message String))
@@ -185,7 +185,7 @@
     (nil nil)
     ((:: r rest) (:: (retouch (start-of n r) (end-of n r) (Touch.new r)) (raws n rest)))))
 
-; Il comando, su quella vista: i ritocchi da eseguire, o la ragione per cui non si può.
+; The command, on that view: the retouches to carry out, or the reason why it cannot be done.
 (claim execute (→ Command View (List Raw)))
 (define (execute c v)
   (match (touches-of v c)

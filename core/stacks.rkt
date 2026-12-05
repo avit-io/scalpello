@@ -1,27 +1,27 @@
 #lang bottega
 (require bottega/lib/text "../sdk/position.rkt" "../sdk/app.rkt")
-; Il modello di ciò che gira sui cluster. È una proposta da discutere: per ora ci sono solo i tipi
-; e le regole, non l'applicazione che li mostra, e niente di qui è ancora compilato per Emacs.
+; The model of what runs on the clusters: the types and the rules. What touches the world (the
+; cluster reader, the repository adapter) is in lisp/scalpello-stacks.el, and calls this module.
 ;
-; Le parole. Un'OPERA è ciò che si consegna intero: quello che ArgoCD chiama Application. È fatta di
-; COMPONENTI, e ogni componente ha un GENERE, che dice che cosa vuol dire per lui «stare bene»:
+; The words. A STACK is what gets delivered whole: what ArgoCD calls an Application. It is made
+; of COMPONENTS, and every component has a KIND, which says what «being well» means for it:
 ;
-;   servizio   gira sempre e risponde a qualcuno
-;   worker     gira sempre e lavora per conto suo (consuma una coda, per esempio)
-;   job        parte, finisce, e conta com'è finito
+;   service    always runs and answers someone
+;   worker     always runs and works on its own (it consumes a queue, for instance)
+;   job        starts, ends, and what counts is how it ended
 ;
-; Gli stati sono due, e hanno tipi diversi. Il DICHIARATO è ciò che sta scritto in git: è l'unica
-; cosa che si cambia, con un commit, e ArgoCD lo porta sui cluster. L'OSSERVATO è ciò che i cluster
-; dicono di sé: si legge soltanto. Da qui non si tocca mai un cluster.
+; There are two states, and they have different types. The DECLARED is what is written in git: it
+; is the only thing one changes, with a commit, and ArgoCD brings it to the clusters. The OBSERVED
+; is what the clusters say of themselves: it is only read. A cluster is never touched from here.
 ;
-; Ciò che è vietato non si può scrivere (un'immagine «latest», meno copie del minimo senza una
-; pausa dichiarata). Ciò che è rischioso si può scrivere, ma l'opera avvisa: se un cambio toglie
-; una capacità che l'opera promette, lo dice prima.
+; What is forbidden cannot be written (a «latest» image, fewer replicas than the minimum without
+; a declared pause). What is risky can be written, but the stack warns: if a change removes
+; something the stack pledges, it says so beforehand.
 
-; §immagini
-; Un'immagine dichiarata ha un nome e una versione vera: né vuota né «latest». Non c'è modo di
-; costruirne una che non lo sia. Ciò che si osserva, invece, è un testo qualunque: su un cluster
-; può girare di tutto, ed è bene poterlo vedere.
+; §images
+; A declared image has a name and a real version: neither empty nor «latest». There is no way to
+; build one that is not so. What is observed, instead, is any text: anything may be running on a
+; cluster, and it is good to be able to see it.
 (claim real-version? (→ String Bool))
 (define (real-version? v) (and (not (same? v "")) (not (same? v "latest"))))
 
@@ -33,7 +33,7 @@
 (claim image-text (→ Image String))
 (define (image-text i) (concat (Image.name i) (concat ":" (Image.version i))))
 
-; Dal testo "nome:versione", se è un'immagine che si può dichiarare.
+; From the text "name:version", if it is an image that can be declared.
 (claim with-version (→ String String (Maybe Image)))
 (define (with-version n v)
   (decide (real-version? v)
@@ -50,13 +50,13 @@
 (define (image-from source) (image-from-parts (split source ":")))
 ; §
 
-; §generi
+; §kinds
 (data Kind
   (service)
   (worker)
   (job))
 
-; Chi gira sempre o ha delle copie attive, o è in pausa: e la pausa si dichiara, con la sua ragione.
+; What always runs either has active replicas, or is paused: and a pause is declared, with its reason.
 (data Presence
   (active Nat)
   (paused String))
@@ -65,12 +65,12 @@
   (image Image)
   (presence Presence))
 
-; Chi parte e finisce: quale immagine, e la pausa, se è dichiarata.
+; What starts and ends: which image, and the pause, if declared.
 (record OneShot
   (image Image)
   (pause (Maybe String)))
 
-; Il dichiarato dipende dal genere: di un job non si possono nemmeno scrivere le copie.
+; The declared state depends on the kind: for a job the replicas cannot even be written.
 (claim Declared (→ Kind Type))
 (define (Declared g)
   (match g
@@ -79,9 +79,9 @@
     (job OneShot)))
 ; §
 
-; §osservato
+; §observed
 (record Live
-  (ready Nat)            ; le copie che rispondono adesso
+  (ready Nat)            ; the replicas answering now
   (image String))
 
 (data Outcome
@@ -91,7 +91,7 @@
   (failed))
 
 (record LastRun
-  (outcome Outcome)           ; com'è finita l'ultima volta
+  (outcome Outcome)           ; how it ended last time
   (image String))
 
 (claim Observed (→ Kind Type))
@@ -105,17 +105,17 @@
   (name String)
   (kind Kind)
   (declared (Declared kind))
-  (synced Bool)                  ; ArgoCD ha già portato sul cluster ciò che git dichiara
+  (synced Bool)                  ; ArgoCD has already brought to the cluster what git declares
   (observed (Observed kind)))
 ; §
 
-; §salute
-; La distanza fra ciò che è dichiarato e ciò che c'è, in una parola.
+; §health
+; The distance between what is declared and what is there, in one word.
 (data Health
   (aligned)
-  (resting)                 ; in pausa, come dichiarato
-  (unsynced)      ; git è cambiato, il cluster non l'ha ancora ricevuto
-  (converging)        ; il cluster l'ha ricevuto e ci sta arrivando
+  (resting)                 ; paused, as declared
+  (unsynced)      ; git has changed, the cluster has not received it yet
+  (converging)        ; the cluster has received it and is getting there
   (broken))
 
 (claim health-steady (→ Steady Live Health))
@@ -151,8 +151,8 @@
       unsynced))
 ; §
 
-; §regole
-; Un cluster ha un ambiente, e il minimo di copie dipende da quello e dal genere.
+; §rules
+; A cluster has an environment, and the minimum of replicas depends on it and on the kind.
 (data Environment
   (production)
   (staging))
@@ -164,7 +164,7 @@
     ((production worker) 1)
     ((_ _) 0)))
 
-; Sotto il minimo si scende in un modo solo: dichiarando la pausa, e dicendo perché.
+; There is one way only to go below the minimum: declaring the pause, and saying why.
 (claim presence-allowed? (→ Nat Presence Bool))
 (define (presence-allowed? m p)
   (match p
@@ -178,8 +178,8 @@
     (worker (presence-allowed? (minimum a worker) (Steady.presence d)))
     (job true)))
 
-; Un cambio è un dichiarato nuovo con la prova che le regole lo ammettono. In git si può scrivere
-; solo un cambio: uno stato vietato non arriva a essere un commit.
+; A change is a new declared state with the proof that the rules allow it. Only a change can be
+; written to git: a forbidden state does not get to be a commit.
 (record (Change (a Environment) (g Kind))
   (new (Declared g))
   (allowed (So (allowed? a g new))))
@@ -190,7 +190,7 @@
           (λ (yes) (just (change d yes)))
           (λ (_) nothing)))
 
-; Quando un cambio non passa, la regola si dice a parole.
+; When a change does not pass, the rule is said in words.
 (claim rule (→ Environment Kind String))
 (define (rule a g)
   (concat "at least "
@@ -198,14 +198,14 @@
                   " replicas are needed here; to go below, declare a pause, with its reason")))
 ; §
 
-; §opere
-; Un'opera vive su più cluster, e su ognuno ha i suoi componenti: è la vista federata.
+; §stacks
+; A stack lives on several clusters, and on each it has its components: this is the federated view.
 (record Placement
   (cluster String)
   (environment Environment)
   (components (List Component)))
 
-; Una capacità è ciò che l'opera promette a chi la usa, e i componenti senza i quali non la dà.
+; A pledge is what the stack undertakes for those who use it, and the components without which it does not deliver.
 (record Pledge
   (name String)
   (requires (List String)))
@@ -216,8 +216,8 @@
   (placements (List Placement)))
 ; §
 
-; §capacità
-; Un componente «c'è» in due sensi: perché è dichiarato attivo, o perché adesso risponde.
+; §pledges
+; A component «is there» in two senses: because it is declared active, or because it answers now.
 (claim declared-active? (Π ((g Kind)) (→ (Declared g) Bool)))
 (define (declared-active? g d)
   (match g
@@ -238,7 +238,7 @@
 (claim kept? (→ Component Bool))
 (define (kept? c) (observed-alive? (Component.kind c) (Component.observed c)))
 
-; Fra questi componenti ce n'è uno con quel nome che supera la prova?
+; Among these components, is there one with that name that passes the test?
 (claim among-these? (→ (→ Component Bool) String (List Component) Bool))
 (define (among-these? p name cs)
   (match cs
@@ -248,7 +248,7 @@
 (claim production? (→ Environment Bool))
 (define (production? a) (match a (production true) (staging false)))
 
-; Basta un cluster di produzione: è ciò che la federazione dà in più.
+; One production cluster is enough: that is what federation adds.
 (claim somewhere? (→ (→ Component Bool) String (List Placement) Bool))
 (define (somewhere? p name ds)
   (match ds
@@ -261,7 +261,7 @@
 (claim keeping (→ Bool String (List String) (List String)))
 (define (keeping c x xs) (match c (true (:: x xs)) (false xs)))
 
-; I componenti richiesti che non superano la prova su nessun cluster di produzione.
+; The required components that pass the test on no production cluster.
 (claim missing (→ (→ Component Bool) (List String) (List Placement) (List String)))
 (define (missing p names ds)
   (match names
@@ -275,8 +275,8 @@
     ((:: n nil) n)
     ((:: n rest) (concat n (concat ", " (enumerate rest))))))
 
-; L'avviso su una capacità. Prima ciò che è dichiarato: se la promessa manca già lì, il resto non
-; conta. Poi ciò che si osserva.
+; The warning about a pledge. First what is declared: if the pledge already fails there, the rest
+; does not count. Then what is observed.
 (claim warning-from (→ String (List String) (List String) (List String)))
 (define (warning-from name paused-ones silent)
   (match* (paused-ones silent)
@@ -294,17 +294,17 @@
                     (missing kept? (Pledge.requires c) ds))
          (warnings-of rest ds)))))
 
-; Che cosa l'opera, così com'è, non garantisce. Si calcola anche sull'opera come sarebbe dopo un
-; cambio: è così che il tempo di fermo si vede prima di causarlo.
+; What the stack, as it is, does not guarantee. It is computed on the stack as it would be after
+; a change too: that is how downtime is seen before it is caused.
 (claim warnings (→ Stack (List String)))
 (define (warnings o) (warnings-of (Stack.pledges o) (Stack.placements o)))
 ; §
 
-; §adattatore
-; Il repository che ArgoCD legge si può scrivere, ma la sua forma non la si decide: valori di Helm,
-; Kustomize, YAML di un altro gruppo. Fra il modello e quel repository sta un ADATTATORE, e da qui
-; è opaco: non si dimostra niente di come scrive. Ciò che dichiara sono le sue FACOLTÀ: quali
-; aspetti del modello sa esprimere in quel repository, genere per genere.
+; §adapter
+; The repository ArgoCD reads can be written, but its shape is not ours to decide: Helm values,
+; Kustomize, another team's YAML. Between the model and that repository stands an ADAPTER, and
+; from here it is opaque: nothing is proved about how it writes. What it declares are its
+; CAPABILITIES: which aspects of the model it can express in that repository, kind by kind.
 (data Aspect
   (the-image)
   (the-replicas)
@@ -337,7 +337,7 @@
     (worker (Capabilities.of-worker f))
     (job (Capabilities.of-job f))))
 
-; Quali aspetti cambiano fra un dichiarato e l'altro.
+; Which aspects change between one declared state and another.
 (claim add-if (→ Bool Aspect (List Aspect) (List Aspect)))
 (define (add-if c x xs) (match c (true (:: x xs)) (false xs)))
 
@@ -384,7 +384,7 @@
     (nil false)
     ((:: y rest) (or (same-aspect? x y) (among-aspects? x rest)))))
 
-; Gli aspetti che il cambio tocca e che quell'adattatore non sa scrivere.
+; The aspects the change touches and that adapter cannot write.
 (claim beyond-capabilities (Π ((f Capabilities) (g Kind)) (→ (Declared g) (Declared g) (List Aspect))))
 (define (beyond-capabilities f g v n)
   (filter (λ (x) (not (among-aspects? x (writable f g)))) (touched g v n)))
@@ -395,14 +395,14 @@
 (claim expressible? (Π ((f Capabilities) (g Kind)) (→ (Declared g) (Declared g) Bool)))
 (define (expressible? f g v n) (empty? (beyond-capabilities f g v n)))
 
-; Una scrittura è ciò che si può chiedere a un adattatore: un cambio ammesso dalle regole, con la
-; prova che tocca solo ciò che quell'adattatore sa esprimere. Il tipo ricorda di quale adattatore,
-; di quale ambiente e a partire da quale stato si parla.
+; A write is what can be asked of an adapter: a change the rules allow, with the proof that it
+; touches only what that adapter can express. The type remembers which adapter, which
+; environment and which starting state are meant.
 (record (Write (f Capabilities) (a Environment) (g Kind) (old (Declared g)))
   (change (Change a g))
   (expressible (So (expressible? f g old (Change.new change)))))
 
-; Il giudizio su un cambio, a parole: così un rifiuto dice quale regola, o quale aspetto.
+; The verdict on a change, in words: so a refusal says which rule, or which aspect.
 (data Verdict
   (permitted)
   (forbidden String)
@@ -428,15 +428,15 @@
   (verdict-on (allowed? a g n) (rule a g) (beyond-capabilities f g v n)))
 ; §
 
-; §confine
-; Dal mondo arrivano dati, non componenti. Chi li porta (il lettore dei cluster, l'adattatore del
-; repository) li dà in una forma semplice, e qui diventano valori del modello solo se ne hanno la
-; forma; altrimenti si dice che cosa non va.
+; §boundary
+; From the world come data, not components. Whoever brings them (the cluster reader, the
+; repository adapter) gives them in a simple shape, and here they become values of the model
+; only if they have the shape; otherwise we say what is wrong.
 ;
-;   dichiarato di chi gira sempre   ("immagine:versione" 3)  oppure  ("immagine:versione" "ragione della pausa")
-;   dichiarato di un job            ("immagine:versione")    oppure  ("immagine:versione" "ragione della pausa")
-;   osservato di chi gira sempre    (2 "immagine:versione")           le copie pronte, e che cosa gira
-;   osservato di un job             ("riuscito" "immagine:versione")
+;   declared, for what always runs   ("image:version" 3)  or  ("image:version" "reason of the pause")
+;   declared, for a job              ("image:version")    or  ("image:version" "reason of the pause")
+;   observed, for what always runs   (2 "image:version")           the ready replicas, and what runs
+;   observed, for a job              ("succeeded" "image:version")
 (data Read : (→ Type Type)
   (read : (→ A (Read A)))
   (unreadable : (→ String (Read A))))
@@ -512,8 +512,8 @@
           (if (same? s "job") (read job)
               (unreadable (concat "«" (concat s "» is not a kind: service, worker or job")))))))
 
-; Un componente è sincronizzato quando ciò che git dichiara e ciò che al cluster è stato chiesto
-; non differiscono in nessun aspetto: è lo stesso confronto che dice che cosa tocca un cambio.
+; A component is synced when what git declares and what the cluster was asked for differ in no
+; aspect: it is the same comparison that says what a change touches.
 (claim component-read (Π ((name String) (g Kind))
                            (→ (Read (Declared g)) (Read (Declared g)) (Read (Observed g)) (Read Component))))
 (define (component-read name g declared asked observed)
@@ -529,7 +529,7 @@
     ((unreadable why) (unreadable (concat name (concat ": " why))))
     ((read x) (component-read name x (declared-from x declared) (declared-from x asked) (observed-from x observed)))))
 
-; Ciò che il guscio chiama: il nome, il genere a parole, e i tre dati.
+; What the shell calls: the name, the kind in words, and the three data.
 (claim read-component (→ String String Datum Datum Datum (Read Component)))
 (define (read-component name kind declared asked observed)
   (of-kind name (kind-from kind) declared asked observed))
@@ -555,8 +555,8 @@
 (claim stack-of (→ String (List Pledge) (List Placement) Stack))
 (define (stack-of name pledges placements) (stack name pledges placements))
 
-; Un adattatore dichiara le sue facoltà a parole: "immagine", "copie", "pausa", genere per genere.
-; ponytail: una parola che non è un aspetto viene lasciata cadere in silenzio; dirlo, quando morde.
+; An adapter declares its capabilities in words: "image", "replicas", "pause", kind by kind.
+; ponytail: a word that is not an aspect is dropped silently; say so, when it bites.
 (claim aspect-from (→ String (List Aspect)))
 (define (aspect-from n)
   (if (same? n "image") (list the-image)
@@ -573,8 +573,8 @@
 (define (capabilities-of of-service of-worker of-job)
   (capabilities (aspects-from of-service) (aspects-from of-worker) (aspects-from of-job)))
 
-; Il giudizio su un cambio, a partire dai dati: se il nuovo non si legge (un'immagine «latest»),
-; è vietato, e la ragione è quella della lettura.
+; The verdict on a change, starting from the data: if the new one cannot be read (a «latest»
+; image), it is forbidden, and the reason is that of the reading.
 (claim verdict-read (Π ((f Capabilities) (a Environment) (g Kind)) (→ (Read (Declared g)) (Read (Declared g)) Verdict)))
 (define (verdict-read f a g old new)
   (match* (old new)
@@ -593,7 +593,7 @@
   (verdict-of-kind f (environment-from environment) (kind-from kind) old new))
 ; §
 
-; --- un'opera di esempio, e i fatti ---
+; --- an example stack, and the facts ---
 
 (claim api-142 Image)
 (define api-142 (image "api" "1.4.2" auto))
@@ -605,7 +605,7 @@
 (claim checkout-on (→ Presence Nat Component))
 (define (checkout-on p ready) (component "checkout" service (steady checkout-20 p) true (live ready "checkout:2.0")))
 
-; Un negozio su due cluster di produzione. Promette di «vendere», per cui servono api e cassa.
+; A shop on two production clusters. It pledges to «sell», which needs api and checkout.
 (claim shop (→ Presence Nat Presence Nat Stack))
 (define (shop checkout-eu ready-eu checkout-us ready-us)
   (stack "shop"
@@ -613,58 +613,58 @@
          (list (placement "prod-eu" production (list (api-on (active 3) 3) (checkout-on checkout-eu ready-eu)))
                (placement "prod-us" production (list (api-on (active 3) 3) (checkout-on checkout-us ready-us))))))
 
-; §fatti
-; Un'immagine senza versione, o «latest», non si può dichiarare.
+; §facts
+; An image with no version, or «latest», cannot be declared.
 (claim no-latest (≡ (image-from "api:latest") nothing))
 (define no-latest auto)
 (claim no-missing-version (≡ (image-from "api") nothing))
 (define no-missing-version auto)
 
-; In produzione un servizio non scende sotto due copie…
+; In production a service does not go below two replicas...
 (claim below-minimum (≡ (allowed? production service (steady api-142 (active 1))) false))
 (define below-minimum auto)
-; …a meno di dichiarare una pausa, dicendo perché.
+; ...unless a pause is declared, saying why.
 (claim with-a-pause (≡ (allowed? production service (steady api-142 (paused "database migration"))) true))
 (define with-a-pause auto)
 (claim not-without-reason (≡ (allowed? production service (steady api-142 (paused ""))) false))
 (define not-without-reason auto)
 
-; Tutto attivo: nessun avviso.
+; Everything active: no warning.
 (claim all-well (≡ (warnings (shop (active 2) 2 (active 2) 2)) nil))
 (define all-well auto)
-; La cassa in pausa su un cluster solo: l'altro regge, e la promessa tiene.
+; The checkout paused on one cluster only: the other holds, and the pledge stands.
 (claim the-other-holds (≡ (warnings (shop (paused "maintenance") 0 (active 2) 2)) nil))
 (define the-other-holds auto)
-; In pausa su tutti e due: il cambio è ammesso, ma l'opera avvisa che non si vende più.
+; Paused on both: the change is allowed, but the stack warns that nothing is sold any more.
 (claim downtime
   (≡ (warnings (shop (paused "maintenance") 0 (paused "maintenance") 0))
      (list "does not undertake «sell»: paused checkout")))
 (define downtime auto)
-; Dichiarata attiva ovunque, ma non risponde da nessuna parte: la promessa c'è, e non è mantenuta.
+; Declared active everywhere, but answering nowhere: the pledge is there, and is not kept.
 (claim not-answering
   (≡ (warnings (shop (active 2) 0 (active 2) 0))
      (list "does not deliver «sell»: not answering checkout")))
 (define not-answering auto)
 ; §
 
-; §adattatori-di-esempio
-; Un repository di valori Helm come se ne trovano: si scrivono immagine e copie, la pausa no.
+; §example-adapters
+; A repository of Helm values such as one finds: image and replicas can be written, the pause cannot.
 (claim plain-helm Capabilities)
 (define plain-helm
   (capabilities (list the-image the-replicas) (list the-image the-replicas) (list the-image)))
 
-; Un repository le cui dichiarazioni sono fatte per questo modello: si scrive tutto.
+; A repository whose declarations are made for this model: everything can be written.
 (claim in-house Capabilities)
 (define in-house
   (capabilities (list the-image the-replicas the-pause) (list the-image the-replicas the-pause) (list the-image the-pause)))
 
-; Da tre a quattro copie: lo sanno scrivere tutti e due.
+; From three to four replicas: both can write it.
 (claim scaling-is-fine
   (≡ (judge plain-helm production service (steady api-142 (active 3)) (steady api-142 (active 4)))
      permitted))
 (define scaling-is-fine auto)
 
-; La pausa: le regole la ammettono, ma quel repository non ha dove scriverla.
+; The pause: the rules allow it, but that repository has nowhere to write it.
 (claim pause-with-helm
   (≡ (judge plain-helm production service
               (steady api-142 (active 3)) (steady api-142 (paused "maintenance")))
@@ -677,14 +677,14 @@
      permitted))
 (define pause-in-house auto)
 
-; Sotto il minimo: vietato dalle regole, qualunque sia l'adattatore.
+; Below the minimum: forbidden by the rules, whatever the adapter.
 (claim only-one-replica
   (≡ (judge in-house production service (steady api-142 (active 3)) (steady api-142 (active 1)))
      (forbidden "at least 2 replicas are needed here; to go below, declare a pause, with its reason")))
 (define only-one-replica auto)
 ; §
 
-; §fatti-al-confine
+; §facts-at-the-boundary
 (claim three-replicas Datum)
 (define three-replicas (cell (text "api:1.4.2") (cell (number 3) none)))
 (claim one-replica Datum)
@@ -692,7 +692,7 @@
 (claim with-latest Datum)
 (define with-latest (cell (text "api:latest") (cell (number 3) none)))
 
-; «latest» non arriva nemmeno a essere un cambio: il rifiuto dice perché.
+; «latest» does not even get to be a change: the refusal says why.
 (claim latest-from-world
   (≡ (judge-data in-house "production" "service" three-replicas with-latest)
      (forbidden "«api:latest» cannot be declared: an image needs a real version, not «latest»")))
@@ -703,6 +703,6 @@
      (forbidden "at least 2 replicas are needed here; to go below, declare a pause, with its reason")))
 (define one-replica-from-world auto)
 
-(claim staging-allows-one (≡ (judge-data in-house "prova" "service" three-replicas one-replica) permitted))
+(claim staging-allows-one (≡ (judge-data in-house "staging" "service" three-replicas one-replica) permitted))
 (define staging-allows-one auto)
 ; §

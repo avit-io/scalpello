@@ -1,9 +1,9 @@
 #lang bottega
 (require bottega/lib/text)
 
-; Il cuore dell'arpione: pochi file per progetto, senza doppioni, nell'ordine in cui sono arrivati.
-; Qui c'è solo ciò che si calcola; aprire i file e salvare le liste resta a Emacs Lisp
-; (lisp/scalpello-arpione.el), che chiama queste funzioni compilate.
+; The core of the harpoon: a few files per project, no duplicates, in the order they arrived.
+; Here is only what gets computed; opening files and saving the lists is left to Emacs Lisp
+; (lisp/scalpello-harpoon.el), which calls these compiled functions.
 
 (claim contains? (→ String (List String) Bool))
 (define (contains? f fs)
@@ -11,12 +11,12 @@
     (nil false)
     ((:: g gs) (or (same? f g) (contains? f gs)))))
 
-; Aggiungere: in coda, e solo se non c'è già.
+; Adding: at the end, and only if not there already.
 (claim add (→ String (List String) (List String)))
 (define (add f fs)
   (if (contains? f fs) fs (++ fs (:: f nil))))
 
-; Il posto di un file, contando da 1 come i tasti M-1…M-4; nothing se non c'è.
+; The slot of a file, counting from 1 like the keys M-1...M-4; nothing if it is not there.
 (claim slot (→ String (List String) (Maybe Nat)))
 (define (slot f fs)
   (match fs
@@ -27,13 +27,13 @@
                      (nothing nothing)
                      ((just n) (just (add1 n))))))))
 
-; --- che cosa è dimostrato ---
+; --- what is proved ---
 
-; In un arpione vuoto, il primo file va al primo posto.
+; In an empty harpoon, the first file goes to the first slot.
 (claim first-slot (Π ((f String)) (≡ (add f nil) (:: f nil))))
 (define (first-slot f) refl)
 
-; L'arpione non cresce mai di più di un posto, qualunque sia il file e qualunque la lista.
+; The harpoon never grows by more than one slot, whatever the file and whatever the list.
 (claim ≤?-reflexive (Π ((n Nat)) (So (≤? n n))))
 (define (≤?-reflexive n)
   (match n
@@ -52,7 +52,7 @@
     (nil refl)
     ((:: _ ys) (cong add1 (appended ys f)))))
 
-; Il motivo del trasporto: «z non va oltre m».
+; The motive of the transport: «z does not go past m».
 (claim not-beyond (→ Nat Nat Type))
 (define (not-beyond m z) (So (≤? z m)))
 
@@ -69,7 +69,7 @@
                      (So (≤? (length (add f fs)) (add1 (length fs))))))
 (define (at-most-one f fs) (at-most-one-if (contains? f fs) fs f))
 
-; Un fatto, controllato calcolando.
+; A fact, checked by computing.
 (claim already-there (≡ (add "init.el" (:: "init.el" (:: "lisp/a.el" nil)))
                   (:: "init.el" (:: "lisp/a.el" nil))))
 (define already-there auto)

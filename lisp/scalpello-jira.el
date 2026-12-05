@@ -1,53 +1,54 @@
-;;; scalpello-jira.el --- Le issue, da Emacs  -*- lexical-binding: t; -*-
+;;; scalpello-jira.el --- The issues, from Emacs  -*- lexical-binding: t; -*-
 
 ;;; Commentary:
-;; L'applicazione è in cuore/jira.rkt, in bottega: gli stati e i
-;; passaggi ammessi, il modello, come si aggiorna e come si mostra, con
-;; le sue sessioni dimostrate.  Qui c'è solo ciò che tocca il mondo: i
-;; due servizi che l'applicazione chiama, "jira/list" e "jira/move".
+;; The application is in core/jira.rkt, in bottega: the statuses and the
+;; allowed transitions, the model, how it updates and how it is shown,
+;; with its proved sessions.  Here is only what touches the world: the
+;; two services the application calls, "jira/list" and "jira/move".
 ;;
-;; Per ora risponde un Jira finto, che tiene le issue in una variabile:
-;; serve a vedere l'applicazione in azione senza rete e senza segreti.
-;; Un Jira vero prenderà il suo posto cambiando queste due funzioni (la
-;; rete con `url', il token con `auth-source', che Emacs ha già); il
-;; cuore non se ne accorgerà.
+;; For now a fake Jira answers, keeping the issues in a variable: it
+;; lets us see the application at work with no network and no secrets.
+;; A real Jira will take its place by changing these two functions (the
+;; network with `url', the token with `auth-source', both already in
+;; Emacs); the core will not notice.
 ;;
-;; Per chi comincia: un servizio è una funzione di due argomenti, la
-;; lista degli argomenti e una funzione RISPONDI da chiamare con la
-;; risposta.  Chiamare RISPONDI invece di restituire un valore permette
-;; a un servizio vero di rispondere più tardi, quando la rete ha finito.
+;; For beginners: a service is a function of two arguments, the list of
+;; arguments and a function REPLY to call with the answer.  Calling
+;; REPLY instead of returning a value lets a real service answer later,
+;; when the network is done.
 ;;
-;; Libreria: caricarla definisce e basta; il tasto è in scalpello-tasti.el.
+;; A library: loading it only defines; the key is in scalpello-keys.el.
 
 ;;; Code:
 
 (require 'scalpello-app)
 (require 'scalpello-jira-core)
 
-(defvar scalpello-jira-finto
+(defvar scalpello-jira-fake
   (list (list "AV-1" "The site does not build" "to do" "The flake.lock is missing.")
         (list "AV-2" "The logo is crooked" "in progress" "The sphere sticks out of the block.")
         (list "AV-3" "Write the README" "done" "Done in December."))
-  "Le issue del Jira finto: CHIAVE, TITOLO, STATO, DESCRIZIONE.")
+  "The issues of the fake Jira: KEY, TITLE, STATUS, DESCRIPTION.")
 
-(defun scalpello-jira--elenco (_argomenti rispondi)
-  "Il servizio \"jira/elenco\": tutte le issue."
-  (funcall rispondi (copy-tree scalpello-jira-finto)))
+(defun scalpello-jira--list (_arguments reply)
+  "The service \"jira/list\": every issue, handed to REPLY."
+  (funcall reply (copy-tree scalpello-jira-fake)))
 
-(defun scalpello-jira--sposta (argomenti rispondi)
-  "Il servizio \"jira/sposta\": ARGOMENTI sono la chiave e lo stato nuovo."
-  (pcase-let ((`(,chiave ,stato) argomenti))
-    (setf (nth 2 (assoc chiave scalpello-jira-finto)) stato)
-    (funcall rispondi (list chiave stato))))
+(defun scalpello-jira--move (arguments reply)
+  "The service \"jira/move\": ARGUMENTS are the key and the new status.
+REPLY receives them back once the move is done."
+  (pcase-let ((`(,key ,status) arguments))
+    (setf (nth 2 (assoc key scalpello-jira-fake)) status)
+    (funcall reply (list key status))))
 
 ;;;###autoload
 (defun scalpello-jira ()
-  "Apre l'elenco delle issue."
+  "Open the list of issues."
   (interactive)
-  (scalpello-app-avvia "*issue*"
+  (scalpello-app-start "*issues*"
                        (scalpello-jira-core-jira)
-                       `(("jira/list" . scalpello-jira--elenco)
-                         ("jira/move" . scalpello-jira--sposta))))
+                       `(("jira/list" . scalpello-jira--list)
+                         ("jira/move" . scalpello-jira--move))))
 
 (provide 'scalpello-jira)
 ;;; scalpello-jira.el ends here

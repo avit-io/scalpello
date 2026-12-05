@@ -1,15 +1,15 @@
-# Emacs con i pacchetti già dentro e la configurazione di Scalpello.
+# Emacs with the packages already inside and Scalpello's configuration.
 #
-# Il pacchetto espone:
-#   bin/scalpello              → Emacs configurato (alias di bin/emacs)
-#   bin/emacs                  → lo stesso, così `emacsclient -a ''` avvia questo
-#   bin/emacsclient            → trova il bin/emacs qui sopra
-#   bin/scalpello-sessionizer  → con fzf e questo emacsclient nel PATH
+# The package exposes:
+#   bin/scalpello              → the configured Emacs (alias of bin/emacs)
+#   bin/emacs                  → the same, so `emacsclient -a ''` starts this one
+#   bin/emacsclient            → finds the bin/emacs above
+#   bin/scalpello-sessionizer  → with fzf and this emacsclient on the PATH
 #   share/scalpello/           → early-init.el, init.el, lisp/, tmux/
-#   share/scalpello/tmux/ocra.conf → i colori di Ocra per tmux, da bottega
+#   share/scalpello/tmux/ocra.conf → the colours of Ocra for tmux, from bottega
 #
-# La configurazione è nel Nix store (sola lettura): lo stato va in
-# $XDG_STATE_HOME/scalpello, come stabilito in early-init.el.
+# The configuration is in the Nix store (read-only): the state goes to
+# $XDG_STATE_HOME/scalpello, as set in early-init.el.
 { lib
 , stdenvNoCC
 , makeWrapper
@@ -19,17 +19,17 @@
 , fzf
 , direnv
 , scalpello-sessionizer
-, ocra # percorso di ocra/main.rkt, da bottega
+, ocra # path of ocra/main.rkt, from bottega
 }:
 
 let
-  emacsConPacchetti = emacs.pkgs.withPackages (epkgs: with epkgs; [
-    # ricerca
+  emacsWithPackages = emacs.pkgs.withPackages (epkgs: with epkgs; [
+    # search
     vertico
     orderless
     marginalia
     consult
-    # codice
+    # code
     envrc
     racket-mode
     magit
@@ -39,7 +39,7 @@ let
     nix-mode
     gleam-ts-mode
     treesit-grammars.with-all-grammars
-    # tasti
+    # keys
     which-key
   ]);
 in
@@ -64,16 +64,16 @@ stdenvNoCC.mkDerivation {
 
     export HOME=$TMPDIR
     racket ${ocra} tmux > $config/tmux/ocra.conf
-    racket ${ocra} tmux-light > $config/tmux/ocra-chiara.conf
+    racket ${ocra} tmux-light > $config/tmux/ocra-light.conf
 
-    # Racket resta nel PATH: racket-mode ha bisogno di `racket' per il prompt e il controllo.
-    makeWrapper ${emacsConPacchetti}/bin/emacs $out/bin/emacs \
+    # Racket stays on the PATH: racket-mode needs `racket' for the prompt and the checking.
+    makeWrapper ${emacsWithPackages}/bin/emacs $out/bin/emacs \
       --add-flags "--init-directory=$config" \
       --suffix PATH : "${lib.makeBinPath [ racket ripgrep direnv ]}" \
       --prefix PATH : "$out/bin"
     ln -s emacs $out/bin/scalpello
 
-    makeWrapper ${emacsConPacchetti}/bin/emacsclient $out/bin/emacsclient \
+    makeWrapper ${emacsWithPackages}/bin/emacsclient $out/bin/emacsclient \
       --prefix PATH : "$out/bin"
 
     makeWrapper ${lib.getExe scalpello-sessionizer} $out/bin/scalpello-sessionizer \
@@ -82,10 +82,10 @@ stdenvNoCC.mkDerivation {
     runHook postInstall
   '';
 
-  passthru = { inherit emacsConPacchetti; };
+  passthru = { inherit emacsWithPackages; };
 
   meta = {
-    description = "Emacs già configurato, il banco di lavoro di garzoncello e bottega";
+    description = "A pre-configured Emacs, the workbench of garzoncello and bottega";
     homepage = "https://github.com/avit-io/scalpello";
     mainProgram = "scalpello";
     platforms = lib.platforms.unix;

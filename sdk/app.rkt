@@ -1,47 +1,47 @@
 #lang bottega
 (require bottega/lib/text)
-; Il piano delle applicazioni: la forma di un programma che ha un buffer suo.
+; The application layer: the shape of a program that has a buffer of its own.
 ;
-; È l'architettura di Elm. Un'applicazione ha un modello (ciò che sa), dei messaggi (ciò che può
-; accadere), e tre funzioni: da dove si comincia, come un messaggio cambia il modello, come il
-; modello si mostra. Non tocca il mondo: quando le serve qualcosa restituisce delle richieste, che
-; sono dati, e il guscio in Emacs le esegue e le riporta la risposta come un altro messaggio.
+; It is the Elm architecture. An application has a model (what it knows), messages (what can
+; happen), and three functions: where to start, how a message changes the model, how the model
+; is shown. It does not touch the world: when it needs something it returns requests, which are
+; data, and the shell in Emacs carries them out and brings back the answer as another message.
 ;
-; Tutto ciò che passa fra il cuore e il guscio è un dato che si può leggere, stampare e rifare:
-; le richieste, lo schermo, le risposte. Non c'è un'altra strada per uscire.
+; Everything that passes between core and shell is data one can read, print and redo: the
+; requests, the screen, the answers. There is no other way out.
 ;
-; Che cosa resta a Emacs, e qui non si rifà: muoversi e cercare nel buffer, chiudere la finestra,
-; scegliere fra più risposte (il minibuffer), la riga dei messaggi, la rete e i segreti.
+; What is left to Emacs, and not remade here: moving and searching in the buffer, closing the
+; window, choosing among several answers (the minibuffer), the echo area, network and secrets.
 
-; --- ciò che il mondo risponde ---
+; --- what the world answers ---
 
-; Un'espressione simbolica, come quelle di Lisp: niente, un testo, un numero, o una coppia. Una
-; lista è una catena di coppie che finisce in niente. Il guscio traduce così ciò che riceve.
+; A symbolic expression, like Lisp's: nothing, a text, a number, or a cell. A list is a chain
+; of cells that ends in nothing. The shell translates what it receives this way.
 (data Datum
   (none)
   (text String)
   (number Nat)
   (cell Datum Datum))
 
-; --- ciò che si chiede al mondo ---
+; --- what is asked of the world ---
 
-; Ogni richiesta che aspetta una risposta porta un'etichetta: la risposta torna con quella.
+; Every request that awaits an answer carries a label: the answer comes back with it.
 (data Request
-  (call String String (List String))     ; etichetta, servizio, argomenti: un servizio del guscio
-  (ask String String (List String))    ; etichetta, che cosa si chiede, le scelte: il minibuffer
-  (say String))                             ; una parola nella riga dei messaggi
+  (call String String (List String))     ; label, service, arguments: a service of the shell
+  (ask String String (List String))    ; label, what is asked, the choices: the minibuffer
+  (say String))                             ; a word in the echo area
 
-; --- ciò che si mostra ---
+; --- what is shown ---
 
-; Un tasto, come lo scrive Emacs ("RET", "s", "g"), il suo nome per chi guarda, e il messaggio che
-; manda. Il messaggio è un dato: un tasto mostrato ha sempre chi lo ascolta.
+; A key, as Emacs writes it ("RET", "s", "g"), its name for whoever looks, and the message it
+; sends. The message is data: a key that is shown always has someone listening.
 (record (Action Msg)
   (key String)
   (name String)
   (sends Msg))
 
-; Una riga ha una chiave, che la riconosce da uno schermo al successivo (il guscio la usa per
-; rimettere il punto dov'era), il suo testo, e i tasti che valgono quando il punto è lì.
+; A row has an id, which recognizes it from one screen to the next (the shell uses it to put
+; point back where it was), its caption, and the keys that hold when point is there.
 (record (Row Msg)
   (id String)
   (caption String)
@@ -50,11 +50,11 @@
 (record (Screen Msg)
   (title String)
   (rows (List (Row Msg)))
-  (anywhere (List (Action Msg))))            ; i tasti che valgono su ogni riga
+  (anywhere (List (Action Msg))))            ; the keys that hold on every row
 
-; --- l'applicazione ---
+; --- the application ---
 
-; Un passo: il modello nuovo, e che cosa chiedere al mondo.
+; A step: the new model, and what to ask of the world.
 (record (Step M)
   (model M)
   (requests (List Request)))
@@ -63,9 +63,9 @@
   (start (Step M))
   (update (→ M Msg (Step M)))
   (render (→ M (Screen Msg)))
-  (from-world (→ String Datum Msg)))          ; una risposta, con la sua etichetta, diventa un messaggio
+  (from-world (→ String Datum Msg)))          ; an answer, with its label, becomes a message
 
-; --- ciò che il guscio chiama ---
+; --- what the shell calls ---
 
 (claim app-start (∀ ((M Type) (Msg Type)) (→ (App M Msg) (Step M))))
 (define (app-start a) (App.start a))
@@ -79,7 +79,7 @@
 (claim app-screen (∀ ((M Type) (Msg Type)) (→ (App M Msg) M (Screen Msg))))
 (define (app-screen a m) ((App.render a) m))
 
-; Lo schermo come testo: il titolo, poi una riga per riga.
+; The screen as text: the title, then one line per row.
 (claim captions (∀ ((Msg Type)) (→ (List (Row Msg)) String)))
 (define (captions rs)
   (match rs

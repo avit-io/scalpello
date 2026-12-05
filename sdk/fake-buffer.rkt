@@ -1,16 +1,16 @@
 #lang bottega
 (require bottega/lib/text "position.rkt" "command.rkt")
-; Il buffer finto: provare un comando senza Emacs.
+; The fake buffer: trying a command without Emacs.
 ;
-; (prova comando "ciao |mondo|") esegue il comando su un testo scritto a mano e restituisce il
-; testo che ne viene. Nel testo, | segna il punto; due | segnano la regione, con il segno al primo
-; e il punto al secondo. Così un esempio diventa un fatto che il kernel controlla:
+; (run-on command "hello |world|") runs the command on a text written by hand and returns the
+; text that results. In the text, | marks point; two | mark the region, with the mark at the
+; first and point at the second. So an example becomes a fact the kernel checks:
 ;
-;   (claim esempio (≡ (prova avvolgi "ciao |mondo|") "ciao (mondo)"))
-;   (define esempio auto)
+;   (claim example (≡ (run-on wrap "hello |world|") "hello (world)"))
+;   (define example auto)
 ;
-; Se il comando fa un'altra cosa, l'errore mostra il testo che ha prodotto davvero.
-; Il guscio di Emacs e questo modulo usano lo stesso `esegui': ciò che si prova qui è ciò che gira.
+; If the command does something else, the error shows the text it really produced.
+; The Emacs shell and this module use the same `execute': what is tried here is what runs.
 
 (claim join (→ (List String) String))
 (define (join ps)
@@ -31,7 +31,7 @@
     ((:: p nil) p)
     ((:: _ rest) (last-of rest))))
 
-; La vista di un testo con il punto a p: la riga del punto si trova cercando gli a capo intorno.
+; The view of a text with point at p: the line of point is found by looking for the newlines around it.
 (claim view-at (→ String Nat (Maybe Nat) View))
 (define (view-at t p mark)
   (observe (string-length t)
@@ -40,7 +40,7 @@
            (∸ p (string-length (last-of (split (substring t 0 p) "\n"))))
            (+ p (string-length (first-of (split (substring t p (string-length t)) "\n"))))))
 
-; Dai pezzi fra i | alla vista: nessun | il punto è in testa, uno è il punto, due sono segno e punto.
+; From the pieces between the | to the view: no | and point is at the top, one is point, two are mark and point.
 (claim view-of-parts (→ (List String) String View))
 (define (view-of-parts ps t)
   (match ps
@@ -56,7 +56,7 @@
 (claim view-of (→ String View))
 (define (view-of marked) (view-of-parts (split marked "|") (text-of marked)))
 
-; I ritocchi, sul testo: arrivano già dal fondo verso la testa, quindi gli scarti restano buoni.
+; The retouches, on the text: they arrive already from the bottom towards the top, so the offsets stay good.
 (claim apply-to (→ (List Raw) String String))
 (define (apply-to gs t)
   (match gs

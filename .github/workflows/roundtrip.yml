@@ -1,0 +1,23 @@
+# The whole loop on real clusters: two kind clusters, a git repository that declares a stack, and
+# Scalpello reading the clusters and changing what git declares (roundtrip/roundtrip.el).
+# The tools come from Nix (nix develop .#roundtrip); docker is the runner's.
+name: roundtrip
+
+on:
+  push:
+    branches: [main, verso-emacs]
+    paths: ['lisp/**', 'core/**', 'sdk/**', 'roundtrip/**', 'flake.nix', '.github/workflows/roundtrip.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  roundtrip:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - name: the loop, on two kind clusters
+        run: nix develop .#roundtrip --command sh roundtrip/roundtrip.sh

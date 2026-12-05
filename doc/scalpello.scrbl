@@ -1,6 +1,6 @@
 #lang scribble/manual
 @; Il sito: nix build .#site. Gli esempi di Emacs Lisp sono valutati mentre si costruisce (elisp.rkt).
-@(require "comune.rkt")
+@(require "common.rkt")
 
 @title{Scalpello}
 

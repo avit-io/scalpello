@@ -21,7 +21,7 @@
 ;;   only-one-replica : (≡ (judge in-house production service (steady #:image api-142 #:presence (active 3)) (steady #:image api-142 #:presence (active 1))) (forbidden "at least 2 replicas are needed here; to go below, declare a pause, with its reason"))
 ;;   latest-from-world : (≡ (judge-data in-house "production" "service" three-replicas with-latest) (forbidden "«api:latest» cannot be declared: an image needs a real version, not «latest»"))
 ;;   one-replica-from-world : (≡ (judge-data in-house "production" "service" three-replicas one-replica) (forbidden "at least 2 replicas are needed here; to go below, declare a pause, with its reason"))
-;;   staging-allows-one : (≡ (judge-data in-house "prova" "service" three-replicas one-replica) permitted)
+;;   staging-allows-one : (≡ (judge-data in-house "staging" "service" three-replicas one-replica) permitted)
 ;;   Change.allowed : (∀ ((a Environment)) (∀ ((g Kind)) (Π ((%r (Change a g))) (So (allowed? a g (Change.new %r))))))
 ;;   Image.real : (Π ((%r Image)) (So (real-version? (Image.version %r))))
 ;;   Write.expressible : (∀ ((f Capabilities)) (∀ ((a Environment)) (∀ ((g Kind)) (∀ ((old (Declared g))) (Π ((%r (Write f a g old))) (So (expressible? f g old (Change.new (Write.change %r)))))))))

@@ -1,22 +1,22 @@
 #lang bottega
 (require bottega/lib/text "app.rkt")
-; Il mondo finto: far girare un'applicazione senza Emacs e senza rete.
+; The fake world: running an application without Emacs and without a network.
 ;
-; (sessione app mondo messaggi) avvia l'applicazione, le manda i messaggi uno dopo l'altro come se
-; qualcuno premesse i tasti, e a ogni richiesta fa rispondere un mondo scritto a mano. Restituisce
-; ciò che alla fine si vedrebbe: lo schermo, e sotto, dopo un », ogni parola detta nella riga dei
-; messaggi. Così una sessione intera diventa un fatto che il kernel controlla.
+; (session app world messages) starts the application, sends it the messages one after the
+; other as if someone were pressing the keys, and has a hand-written world answer every
+; request. It returns what would be seen in the end: the screen, and below, after a », every
+; word said in the echo area. So a whole session becomes a fact the kernel checks.
 
-; Il mondo: a una richiesta risponde un dato, o niente.
+; The world: to a request it answers a datum, or nothing.
 (claim World Type)
 (define World (→ Request (Maybe Datum)))
 
-; Una corsa: il modello a questo punto, e ciò che è stato detto finora (l'ultima cosa in testa).
+; A run: the model at this point, and what has been said so far (the last thing first).
 (record (Run M)
   (model M)
   (said (List String)))
 
-; Che cosa segue da una richiesta: la corsa, e le richieste nuove che la risposta ha fatto nascere.
+; What follows from a request: the run, and the new requests the answer gave rise to.
 (record (Turn M)
   (run (Run M))
   (fresh (List Request)))
@@ -36,8 +36,8 @@
     ((call label _ _) (with-answer a c label (world r)))
     ((ask label _ _) (with-answer a c label (world r)))))
 
-; Esaurisce le richieste, e quelle che ne nascono. Il primo argomento è il carburante: un
-; linguaggio totale non gira per sempre, e un'applicazione che si richiama senza fine si ferma lì.
+; It exhausts the requests, and those born of them. The first argument is the fuel: a total
+; language does not run forever, and an application that calls itself endlessly stops there.
 (claim drain (∀ ((M Type) (Msg Type)) (→ Nat (App M Msg) World (Run M) (List Request) (Run M))))
 (define (drain fuel a world c rs)
   (match* (fuel rs)
@@ -50,16 +50,16 @@
 (define (after-step a world said p)
   (drain 50 a world (run (Step.model p) said) (Step.requests p)))
 
-(claim prosegui (∀ ((M Type) (Msg Type)) (→ (App M Msg) World (Run M) (List Msg) (Run M))))
-(define (prosegui a world c msgs)
+(claim carry-on (∀ ((M Type) (Msg Type)) (→ (App M Msg) World (Run M) (List Msg) (Run M))))
+(define (carry-on a world c msgs)
   (match msgs
     (nil c)
     ((:: msg rest)
-     (prosegui a world
+     (carry-on a world
                (after-step a world (Run.said c) (app-pressed a (Run.model c) msg))
                rest))))
 
-(claim lined-up (→ (List String) String))        ; dal primo detto all'ultimo
+(claim lined-up (→ (List String) String))        ; from the first thing said to the last
 (define (lined-up said)
   (match said
     (nil "")
@@ -71,4 +71,4 @@
 
 (claim session (∀ ((M Type) (Msg Type)) (→ (App M Msg) World (List Msg) String)))
 (define (session a world msgs)
-  (account a (prosegui a world (after-step a world nil (app-start a)) msgs)))
+  (account a (carry-on a world (after-step a world nil (app-start a)) msgs)))

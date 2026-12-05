@@ -1,68 +1,68 @@
-# Comandi per chi lavora sul repository senza Nix. Con Nix: `nix flake check`.
+# Commands for working on the repository without Nix. With Nix: `nix flake check`.
 
 EMACS  ?= emacs
 RACKET ?= racket
 RACO   ?= raco
-# Ocra, se bottega è clonata accanto: il sito prende i suoi colori; senza, esce con lo stile di Scribble.
+# Ocra, if bottega is cloned alongside: the site takes its colours; without it, Scribble's style.
 OCRA   ?= ../bottega/ocra/main.rkt
-# bottega, per compilare i cuori scritti in bottega (sdk/*.rkt, core/*.rkt) in Emacs Lisp.
+# bottega, to compile the modules written in it (sdk/*.rkt, core/*.rkt) to Emacs Lisp.
 BOTTEGA ?= ../bottega
 
-# I moduli scritti in bottega e compilati: non si toccano a mano (make cuore).
-SDK      = position command fake-buffer keys app session
-SOPRA    = harpoon commands jira stacks
-CUORI    = $(foreach m,$(SDK),lisp/scalpello-sdk-$(m).el) $(foreach m,$(SOPRA),lisp/scalpello-$(m)-core.el)
-LIBRERIE = $(CUORI) lisp/scalpello-emacs.el lisp/scalpello-comandi.el lisp/scalpello-app.el \
-           lisp/scalpello-jira.el lisp/scalpello-opere.el lisp/scalpello-arpione.el lisp/scalpello-tmux.el \
-           lisp/scalpello-ocra.el lisp/scalpello-banco.el
+# The modules written in bottega and compiled: not to be touched by hand (make core).
+SDK       = position command fake-buffer keys app session
+ON_TOP    = harpoon commands jira stacks
+COMPILED  = $(foreach m,$(SDK),lisp/scalpello-sdk-$(m).el) $(foreach m,$(ON_TOP),lisp/scalpello-$(m)-core.el)
+LIBRARIES = $(COMPILED) lisp/scalpello-sdk.el lisp/scalpello-commands.el lisp/scalpello-app.el \
+            lisp/scalpello-jira.el lisp/scalpello-stacks.el lisp/scalpello-harpoon.el \
+            lisp/scalpello-tmux.el lisp/scalpello-ocra.el lisp/scalpello-bench.el
 
-.PHONY: test test-lisp test-go compila sito logo ocra cuore giro pulisci
+.PHONY: test test-lisp test-go compile site logo ocra core roundtrip clean
 
 test: test-lisp test-go
 
 test-lisp:
-	$(EMACS) --batch -Q -L lisp -L giro -l test/scalpello-test.el -f ert-run-tests-batch-and-exit
+	$(EMACS) --batch -Q -L lisp -L roundtrip -l test/scalpello-test.el -f ert-run-tests-batch-and-exit
 
 test-go:
 	go vet ./...
 	go test ./...
 
-# Solo le librerie di casa: gli altri moduli vogliono i pacchetti esterni.
-compila:
+# The house libraries only: the other modules want the external packages.
+compile:
 	$(EMACS) --batch -Q -L lisp --eval '(setq byte-compile-error-on-warn t)' \
-	  -f batch-byte-compile $(LIBRERIE)
+	  -f batch-byte-compile $(LIBRARIES)
 	rm -f lisp/*.elc
 
-# Il sito; ogni esempio di Emacs Lisp viene valutato mentre si costruisce.
-sito:
+# The site; every Emacs Lisp example is evaluated while it is built.
+site:
 	mkdir -p _build
 	if [ -f $(OCRA) ]; then $(RACKET) $(OCRA) css > _build/ocra.css; else : > _build/ocra.css; fi
-	$(RACO) scribble --htmls ++style _build/ocra.css ++style doc/stile.css \
+	$(RACO) scribble --htmls ++style _build/ocra.css ++style doc/style.css \
 	  --dest _build doc/scalpello.scrbl
-	@echo "Apri _build/scalpello/index.html"
+	@echo "Open _build/scalpello/index.html"
 
 logo:
 	$(RACKET) tools/logo.rkt > logo.svg
-	$(RACKET) tools/logo.rkt pagina > doc/logo.svg
+	$(RACKET) tools/logo.rkt page > doc/logo.svg
 
 ocra:
-	$(RACKET) tools/ocra-emacs.rkt $(OCRA) > lisp/scalpello-ocra-colori.eld
+	$(RACKET) tools/ocra-emacs.rkt $(OCRA) > lisp/scalpello-ocra-colors.eld
 
-# Ogni modulo in bottega: il kernel ne controlla le prove, poi diventa Emacs Lisp.
-#   sdk/NOME.rkt   → lisp/scalpello-sdk-NOME.el    l'SDK
-#   core/NOME.rkt  → lisp/scalpello-NOME-core.el   ciò che Scalpello ci scrive sopra
+# Every module in bottega: the kernel checks its proofs, then it becomes Emacs Lisp.
+#   sdk/NAME.rkt   → lisp/scalpello-sdk-NAME.el    the SDK
+#   core/NAME.rkt  → lisp/scalpello-NAME-core.el   what Scalpello writes on top of it
 BOTTEGA_RACKET = PLTCOLLECTS="$(abspath $(BOTTEGA)):" $(RACKET) -l bottega/elisp --
-cuore:
+core:
 	for m in $(SDK); do \
 	  $(BOTTEGA_RACKET) sdk/$$m.rkt scalpello-sdk-$$m > lisp/scalpello-sdk-$$m.el || exit 1; \
 	done
-	for m in $(SOPRA); do \
+	for m in $(ON_TOP); do \
 	  $(BOTTEGA_RACKET) core/$$m.rkt scalpello-$$m-core > lisp/scalpello-$$m-core.el || exit 1; \
 	done
 
 # The whole loop on two kind clusters (needs docker). On pretend clusters it runs in make test.
-giro:
-	sh giro/giro.sh
+roundtrip:
+	sh roundtrip/roundtrip.sh
 
-pulisci:
+clean:
 	rm -rf _build lisp/*.elc result

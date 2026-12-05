@@ -8,8 +8,8 @@
 ;; Theorems proved in the module, left out of the code:
 ;;   wraps : (≡ (run-on wrap "hello |world|") "hello (world)")
 ;;   wraps-only-a-region : (≡ (run-on wrap "hello |world") "refused: no mark: there is no region")
-;;   heads-on-top : (≡ (run-on (head-with "title") "uno\nd|ue") "title\nuno\ndue")
-;;   comments-its-line : (≡ (run-on comment-line "(uno)\n(d|ue)\n(tre)") "(uno)\n;; (due)\n(tre)")
+;;   heads-on-top : (≡ (run-on (head-with "title") "one\nt|wo") "title\none\ntwo")
+;;   comments-its-line : (≡ (run-on comment-line "(one)\n(t|wo)\n(three)") "(one)\n;; (two)\n(three)")
 ;;   deletes-only-that : (≡ (run-on delete-region "ab|cd|ef") "abef")
 ;;   deletes-one : (≡ (run-on delete-backward "abc|def") "abdef")
 ;;   at-top-does-nothing : (≡ (run-on delete-backward "|abc") "abc")

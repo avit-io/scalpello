@@ -1,37 +1,37 @@
-;;; scalpello-app.el --- Il guscio delle applicazioni  -*- lexical-binding: t; -*-
+;;; scalpello-app.el --- The shell of the applications  -*- lexical-binding: t; -*-
 
 ;;; Commentary:
-;; Un'applicazione scritta in bottega (emacs/app.rkt) è fatta di dati e
-;; di funzioni pure: un modello, come un messaggio lo cambia, come lo si
-;; mostra.  Questo file è il suo guscio, uno per tutte le applicazioni:
-;; le dà un buffer, disegna lo schermo che lei descrive, fa dei suoi
-;; tasti dei messaggi, esegue le richieste e le riporta le risposte.
+;; An application written in bottega (sdk/app.rkt) is made of data and
+;; pure functions: a model, how a message changes it, how it is shown.
+;; This file is its shell, one for all applications: it gives it a
+;; buffer, draws the screen it describes, turns its keys into messages,
+;; carries out its requests and brings back the answers.
 ;;
-;; Che cosa il guscio NON fa, perché Emacs lo fa già: muoversi e cercare
-;; nel buffer (C-n, C-s, M-<…), chiudere la finestra (q, da
-;; `special-mode'), far scegliere fra più risposte (`completing-read',
-;; quindi vertico), dire una parola (`message').  L'SDK è un tramite
-;; verso queste cose, non un loro rifacimento.
+;; What the shell does NOT do, because Emacs already does: moving and
+;; searching in the buffer (C-n, C-s, M-<...), closing the window (q,
+;; from `special-mode'), choosing among several answers
+;; (`completing-read', hence vertico), saying a word (`message').  The
+;; SDK is a go-between to these things, not a remake of them.
 ;;
-;; Tutto ciò che passa fra il cuore e il guscio è un dato.  Per questo
-;; un'applicazione si può guidare anche senza tastiera, con due sole
-;; funzioni: `scalpello-app-guarda' restituisce ciò che si vede (lo
-;; schermo com'è descritto, con i tasti che valgono riga per riga, e la
-;; domanda in sospeso se c'è), `scalpello-app-premi' preme un tasto
-;; passando dalla mappa vera, `scalpello-app-rispondi' risponde a una
-;; domanda con una delle sue scelte.  Chi usa solo queste tre non può
-;; fare niente che una persona non potrebbe.
+;; Everything that passes between core and shell is data.  That is why
+;; an application can be driven without a keyboard too, with three
+;; functions: `scalpello-app-look' returns what is seen (the screen as
+;; described, with the keys that hold row by row, and the pending
+;; question if there is one), `scalpello-app-press' presses a key going
+;; through the real keymap, `scalpello-app-answer' answers a question
+;; with one of its choices.  Whoever uses only these three can do
+;; nothing a person could not.
 ;;
-;; Per chi comincia — che cosa si impara leggendo questo file:
+;; For beginners -- what reading this file teaches:
 ;;
-;; - `define-derived-mode' crea un modo maggiore a partire da un altro:
-;;   qui da `special-mode', il modo dei buffer che si guardano e non si
-;;   scrivono (sola lettura, q per uscire).
-;; - Una «text property» è un'etichetta attaccata a un tratto di testo:
-;;   ogni riga porta la sua chiave, e così si sa su quale issue è il
-;;   punto senza leggere il testo.
-;; - Una chiusura (`lambda' che ricorda le variabili intorno) è il modo
-;;   in cui una risposta, anche se arriva più tardi, ritrova il suo buffer.
+;; - `define-derived-mode' makes a major mode starting from another:
+;;   here from `special-mode', the mode of buffers one looks at and does
+;;   not write in (read-only, q to quit).
+;; - A "text property" is a label attached to a stretch of text: each
+;;   row carries its key, so we know which issue point is on without
+;;   reading the text.
+;; - A closure (a `lambda' that remembers the variables around it) is
+;;   how an answer, even if it arrives later, finds its buffer again.
 
 ;;; Code:
 
@@ -39,200 +39,199 @@
 (require 'subr-x)
 (require 'scalpello-sdk-app)
 
-(defvar-local scalpello-app--app nil "L'applicazione di questo buffer.")
-(defvar-local scalpello-app--modello nil "Il suo modello, adesso.")
-(defvar-local scalpello-app--schermo nil "Lo schermo disegnato per ultimo.")
-(defvar-local scalpello-app--servizi nil "Alist NOME → funzione (ARGOMENTI RISPONDI).")
-(defvar-local scalpello-app--detti nil "Ciò che l'applicazione ha detto, dall'ultimo al primo.")
+(defvar-local scalpello-app--app nil "The application of this buffer.")
+(defvar-local scalpello-app--model nil "Its model, now.")
+(defvar-local scalpello-app--screen nil "The screen drawn last.")
+(defvar-local scalpello-app--services nil "Alist NAME → function (ARGUMENTS REPLY).")
+(defvar-local scalpello-app--said nil "What the application said, latest first.")
 
-(defvar-local scalpello-app--domanda nil
-  "La domanda in sospeso, se c'è: (ETICHETTA CHE-COSA SCELTE).")
+(defvar-local scalpello-app--question nil
+  "The pending question, if any: (LABEL WHAT CHOICES).")
 
-(defvar scalpello-app--da-fuori nil
-  "Non-nil mentre l'applicazione è guidata con `scalpello-app-premi'.
-Allora una domanda non apre il minibuffer: resta in sospeso, la si vede
-con `scalpello-app-guarda' e le si risponde con `scalpello-app-rispondi'.")
+(defvar scalpello-app--driven nil
+  "Non-nil while the application is driven with `scalpello-app-press'.
+Then a question does not open the minibuffer: it stays pending, shows up
+in `scalpello-app-look' and is answered with `scalpello-app-answer'.")
 
 (define-derived-mode scalpello-app-mode special-mode "App"
-  "Il modo dei buffer di un'applicazione scritta sull'SDK."
+  "The mode of the buffers of an application written on the SDK."
   (setq truncate-lines t)
-  (setq header-line-format '(:eval (scalpello-app--suggerimenti))))
+  (setq header-line-format '(:eval (scalpello-app--hints))))
 
-;;;; Dal mondo al cuore
+;;;; From the world to the core
 
-(defun scalpello-app--dato (x)
-  "X, un valore di Emacs Lisp, come Dato di bottega."
+(defun scalpello-app--datum (x)
+  "X, an Emacs Lisp value, as a Datum of bottega."
   (cond ((null x) '(none))
         ((stringp x) (list 'text x))
         ((natnump x) (list 'number x))
-        ((consp x) (list 'cell (scalpello-app--dato (car x)) (scalpello-app--dato (cdr x))))
+        ((consp x) (list 'cell (scalpello-app--datum (car x)) (scalpello-app--datum (cdr x))))
         (t (list 'text (format "%s" x)))))
 
-;;;; Disegnare
+;;;; Drawing
 
-(defun scalpello-app--riga-qui ()
-  "La riga dello schermo su cui è il punto, o nil."
-  (let ((chiave (get-text-property (line-beginning-position) 'scalpello-chiave)))
-    (and chiave
-         (cl-find chiave (nth 2 scalpello-app--schermo) :key #'cadr :test #'equal))))
+(defun scalpello-app--row-here ()
+  "The row of the screen point is on, or nil."
+  (let ((key (get-text-property (line-beginning-position) 'scalpello-key)))
+    (and key
+         (cl-find key (nth 2 scalpello-app--screen) :key #'cadr :test #'equal))))
 
-(defun scalpello-app--azioni-qui ()
-  "Le azioni che valgono adesso: quelle della riga, poi quelle di ovunque."
-  (append (nth 3 (scalpello-app--riga-qui)) (nth 3 scalpello-app--schermo)))
+(defun scalpello-app--actions-here ()
+  "The actions that hold now: those of the row, then those of anywhere."
+  (append (nth 3 (scalpello-app--row-here)) (nth 3 scalpello-app--screen)))
 
-(defun scalpello-app--suggerimenti ()
-  "I tasti che valgono dov'è il punto, per la riga in cima alla finestra."
+(defun scalpello-app--hints ()
+  "The keys that hold where point is, for the line at the top of the window."
   (mapconcat (lambda (a) (format " %s %s " (propertize (nth 1 a) 'face 'bold) (nth 2 a)))
-             (scalpello-app--azioni-qui) ""))
+             (scalpello-app--actions-here) ""))
 
-(defun scalpello-app--vai-alla-riga (chiave)
-  "Porta il punto all'inizio della riga CHIAVE; nil se non c'è."
-  ;; riga per riga, con `equal': due stringhe uguali non sono lo stesso oggetto
-  (let ((dove (save-excursion
-                (goto-char (point-min))
-                (cl-loop until (eobp)
-                         when (equal (get-text-property (point) 'scalpello-chiave) chiave)
-                         return (point)
-                         do (forward-line 1)))))
-    (and dove (goto-char dove))))
+(defun scalpello-app--go-to-row (key)
+  "Move point to the start of the row KEY; nil if there is none."
+  ;; row by row, with `equal': two equal strings are not the same object
+  (let ((where (save-excursion
+                 (goto-char (point-min))
+                 (cl-loop until (eobp)
+                          when (equal (get-text-property (point) 'scalpello-key) key)
+                          return (point)
+                          do (forward-line 1)))))
+    (and where (goto-char where))))
 
-(defun scalpello-app--ridisegna ()
-  "Riscrive il buffer secondo il modello, e rimette il punto sulla sua riga."
-  (let* ((schermo (scalpello-sdk-app-app-screen scalpello-app--app scalpello-app--modello))
-         (chiave (get-text-property (line-beginning-position) 'scalpello-chiave))
+(defun scalpello-app--redraw ()
+  "Rewrite the buffer from the model, and put point back on its row."
+  (let* ((screen (scalpello-sdk-app-app-screen scalpello-app--app scalpello-app--model))
+         (key (get-text-property (line-beginning-position) 'scalpello-key))
          (inhibit-read-only t))
-    (setq scalpello-app--schermo schermo)
+    (setq scalpello-app--screen screen)
     (erase-buffer)
-    (insert (propertize (nth 1 schermo) 'face 'bold))
-    (dolist (riga (nth 2 schermo))
-      (insert "\n" (propertize (nth 2 riga) 'scalpello-chiave (nth 1 riga))))
-    ;; ogni tasto che lo schermo nomina porta allo stesso comando, che guarda dov'è il punto
-    (let ((mappa (make-sparse-keymap)))
-      (set-keymap-parent mappa scalpello-app-mode-map)
-      (dolist (a (append (cl-mapcan (lambda (r) (copy-sequence (nth 3 r))) (nth 2 schermo))
-                         (nth 3 schermo)))
-        (keymap-set mappa (nth 1 a) #'scalpello-app-tasto))
-      (use-local-map mappa))
-    (or (and chiave (scalpello-app--vai-alla-riga chiave))
+    (insert (propertize (nth 1 screen) 'face 'bold))
+    (dolist (row (nth 2 screen))
+      (insert "\n" (propertize (nth 2 row) 'scalpello-key (nth 1 row))))
+    ;; every key the screen names leads to the same command, which looks where point is
+    (let ((map (make-sparse-keymap)))
+      (set-keymap-parent map scalpello-app-mode-map)
+      (dolist (a (append (cl-mapcan (lambda (r) (copy-sequence (nth 3 r))) (nth 2 screen))
+                         (nth 3 screen)))
+        (keymap-set map (nth 1 a) #'scalpello-app-key))
+      (use-local-map map))
+    (or (and key (scalpello-app--go-to-row key))
         (progn (goto-char (point-min)) (forward-line 1)))))
 
-;;;; Il ciclo: un passo, le sue richieste, le risposte
+;;;; The loop: a step, its requests, the answers
 
-(defun scalpello-app--passo (passo)
-  "Prende PASSO dal cuore: il modello nuovo e le richieste da eseguire."
-  (pcase-let ((`(step ,modello ,richieste) passo))
-    (setq scalpello-app--modello modello)
-    (scalpello-app--ridisegna)
-    (dolist (r richieste)
-      (scalpello-app--richiesta r))))
+(defun scalpello-app--step (step)
+  "Take STEP from the core: the new model and the requests to carry out."
+  (pcase-let ((`(step ,model ,requests) step))
+    (setq scalpello-app--model model)
+    (scalpello-app--redraw)
+    (dolist (r requests)
+      (scalpello-app--request r))))
 
-(defun scalpello-app--risposta (buffer etichetta dati)
-  "Riporta al cuore di BUFFER la risposta DATI, con la sua ETICHETTA."
+(defun scalpello-app--deliver (buffer label data)
+  "Bring the answer DATA, with its LABEL, back to the core of BUFFER."
   (when (buffer-live-p buffer)
     (with-current-buffer buffer
-      (scalpello-app--passo
-       (scalpello-sdk-app-app-answer scalpello-app--app scalpello-app--modello
-                                         etichetta (scalpello-app--dato dati))))))
+      (scalpello-app--step
+       (scalpello-sdk-app-app-answer scalpello-app--app scalpello-app--model
+                                     label (scalpello-app--datum data))))))
 
-(defun scalpello-app--richiesta (r)
-  "Esegue la richiesta R con ciò che Emacs ha già."
+(defun scalpello-app--request (r)
+  "Carry out the request R with what Emacs already has."
   (let ((buffer (current-buffer)))
     (pcase r
       (`(say ,s)
-       (push s scalpello-app--detti)
+       (push s scalpello-app--said)
        (message "%s" s))
-      (`(ask ,etichetta ,che-cosa ,scelte)
-       (if scalpello-app--da-fuori
-           (setq scalpello-app--domanda (list etichetta che-cosa scelte))
-         ;; a chiedere è Emacs: il minibuffer, con il completamento e le sole scelte ammesse
-         (scalpello-app--risposta
-          buffer etichetta (completing-read (concat che-cosa ": ") scelte nil t))))
-      (`(call ,etichetta ,servizio ,argomenti)
-       (let ((funzione (alist-get servizio scalpello-app--servizi nil nil #'equal)))
-         (unless funzione
-           (user-error "Nessuno risponde al servizio «%s»" servizio))
-         (funcall funzione argomenti
-                  (lambda (dati) (scalpello-app--risposta buffer etichetta dati)))))
-      (_ (error "Il guscio non conosce questa richiesta: %S" r)))))
+      (`(ask ,label ,what ,choices)
+       (if scalpello-app--driven
+           (setq scalpello-app--question (list label what choices))
+         ;; Emacs does the asking: the minibuffer, with completion and only the allowed choices
+         (scalpello-app--deliver
+          buffer label (completing-read (concat what ": ") choices nil t))))
+      (`(call ,label ,service ,arguments)
+       (let ((function (alist-get service scalpello-app--services nil nil #'equal)))
+         (unless function
+           (user-error "Nobody answers the service «%s»" service))
+         (funcall function arguments
+                  (lambda (data) (scalpello-app--deliver buffer label data)))))
+      (_ (error "The shell does not know this request: %S" r)))))
 
-;;;; Comandi
+;;;; Commands
 
-(defun scalpello-app-tasto (tasto)
-  "Manda al cuore il messaggio che lo schermo lega a TASTO, dov'è il punto."
+(defun scalpello-app-key (key)
+  "Send the core the message the screen binds to KEY, where point is."
   (interactive (list (key-description (this-command-keys-vector))))
-  (let ((azione (cl-find tasto (scalpello-app--azioni-qui) :key #'cadr :test #'equal)))
-    (unless azione
-      (user-error "Qui %s non fa niente" tasto))
-    (scalpello-app--passo
-     (scalpello-sdk-app-app-pressed scalpello-app--app scalpello-app--modello (nth 3 azione)))))
+  (let ((action (cl-find key (scalpello-app--actions-here) :key #'cadr :test #'equal)))
+    (unless action
+      (user-error "Here %s does nothing" key))
+    (scalpello-app--step
+     (scalpello-sdk-app-app-pressed scalpello-app--app scalpello-app--model (nth 3 action)))))
 
-(defun scalpello-app-avvia (nome app servizi)
-  "Apre l'applicazione APP in un buffer chiamato NOME.
-SERVIZI è un'alist da nome di servizio a funzione di due argomenti:
-la lista degli argomenti, e la funzione da chiamare con la risposta."
-  (let ((buffer (get-buffer-create nome)))
+(defun scalpello-app-start (name app services)
+  "Open the application APP in a buffer called NAME.
+SERVICES is an alist from service name to a function of two arguments:
+the list of arguments, and the function to call with the answer."
+  (let ((buffer (get-buffer-create name)))
     (with-current-buffer buffer
       (scalpello-app-mode)
       (setq scalpello-app--app app
-            scalpello-app--servizi servizi
-            scalpello-app--detti nil
-            scalpello-app--domanda nil)
-      (scalpello-app--passo (scalpello-sdk-app-app-start app)))
+            scalpello-app--services services
+            scalpello-app--said nil
+            scalpello-app--question nil)
+      (scalpello-app--step (scalpello-sdk-app-app-start app)))
     (pop-to-buffer-same-window buffer)
     buffer))
 
-;;;; Guardare e premere: l'applicazione senza tastiera
+;;;; Look and press: the application without a keyboard
 
-(defun scalpello-app-guarda (&optional buffer)
-  "Ciò che si vede nell'applicazione di BUFFER (o del buffer corrente).
-Una plist: :titolo, :righe (ognuna CHIAVE, SCRITTA e i suoi tasti come
-coppie (TASTO . NOME)), :ovunque (i tasti che valgono su ogni riga),
-:punto (la chiave della riga su cui è il punto), :detto (l'ultima
-parola detta) e :domanda (CHE-COSA e le SCELTE, se una domanda aspetta
-risposta).  È lo schermo che il cuore ha descritto, non il testo
-riletto dal buffer."
+(defun scalpello-app-look (&optional buffer)
+  "What is seen in the application of BUFFER (or of the current buffer).
+A plist: :title, :rows (each one KEY, CAPTION and its keys as pairs
+\(KEY . NAME)), :anywhere (the keys that hold on every row), :point (the
+key of the row point is on), :said (the last word said) and :question
+\(WHAT and the CHOICES, if a question awaits an answer).  It is the
+screen the core described, not the text read back from the buffer."
   (with-current-buffer (or buffer (current-buffer))
-    (let ((tasti (lambda (azioni) (mapcar (lambda (a) (cons (nth 1 a) (nth 2 a))) azioni))))
-      (list :titolo (nth 1 scalpello-app--schermo)
-            :righe (mapcar (lambda (r) (list (nth 1 r) (nth 2 r) (funcall tasti (nth 3 r))))
-                           (nth 2 scalpello-app--schermo))
-            :ovunque (funcall tasti (nth 3 scalpello-app--schermo))
-            :punto (get-text-property (line-beginning-position) 'scalpello-chiave)
-            :detto (car scalpello-app--detti)
-            :domanda (and scalpello-app--domanda (cdr scalpello-app--domanda))))))
+    (let ((keys (lambda (actions) (mapcar (lambda (a) (cons (nth 1 a) (nth 2 a))) actions))))
+      (list :title (nth 1 scalpello-app--screen)
+            :rows (mapcar (lambda (r) (list (nth 1 r) (nth 2 r) (funcall keys (nth 3 r))))
+                          (nth 2 scalpello-app--screen))
+            :anywhere (funcall keys (nth 3 scalpello-app--screen))
+            :point (get-text-property (line-beginning-position) 'scalpello-key)
+            :said (car scalpello-app--said)
+            :question (and scalpello-app--question (cdr scalpello-app--question))))))
 
-(defun scalpello-app-premi (tasto &optional chiave buffer)
-  "Preme TASTO nell'applicazione di BUFFER, dopo essere andati sulla riga CHIAVE.
-Il tasto passa dalla mappa del buffer, come se venisse dalla tastiera:
-vale ciò che varrebbe per una persona, compresi i tasti di Emacs.
-Restituisce ciò che si vede dopo."
+(defun scalpello-app-press (key &optional row buffer)
+  "Press KEY in the application of BUFFER, after going to the row ROW.
+The key goes through the buffer's keymap, as if it came from the
+keyboard: what holds is what would hold for a person, Emacs's own keys
+included.  Return what is seen afterwards."
   (with-current-buffer (or buffer (current-buffer))
-    (when scalpello-app--domanda
-      (user-error "C'è una domanda in sospeso: %s" (nth 1 scalpello-app--domanda)))
-    (when chiave
-      (or (scalpello-app--vai-alla-riga chiave)
-          (user-error "Non c'è una riga «%s»" chiave)))
-    (let ((comando (key-binding (kbd tasto)))
-          (scalpello-app--da-fuori t))
-      (cond ((eq comando #'scalpello-app-tasto) (scalpello-app-tasto tasto))
-            ((commandp comando) (call-interactively comando))
-            (t (user-error "Qui %s non fa niente" tasto))))
-    (scalpello-app-guarda)))
+    (when scalpello-app--question
+      (user-error "A question is pending: %s" (nth 1 scalpello-app--question)))
+    (when row
+      (or (scalpello-app--go-to-row row)
+          (user-error "There is no row «%s»" row)))
+    (let ((command (key-binding (kbd key)))
+          (scalpello-app--driven t))
+      (cond ((eq command #'scalpello-app-key) (scalpello-app-key key))
+            ((commandp command) (call-interactively command))
+            (t (user-error "Here %s does nothing" key))))
+    (scalpello-app-look)))
 
-(defun scalpello-app-rispondi (risposta &optional buffer)
-  "Risponde RISPOSTA alla domanda in sospeso nell'applicazione di BUFFER.
-Vale solo una delle scelte offerte, come nel minibuffer.  Restituisce
-ciò che si vede dopo."
+(defun scalpello-app-answer (answer &optional buffer)
+  "Give ANSWER to the pending question in the application of BUFFER.
+Only one of the offered choices is accepted, as in the minibuffer.
+Return what is seen afterwards."
   (with-current-buffer (or buffer (current-buffer))
-    (pcase-let ((`(,etichetta ,che-cosa ,scelte)
-                 (or scalpello-app--domanda (user-error "Nessuna domanda in sospeso"))))
-      (unless (member risposta scelte)
-        (user-error "«%s» non è fra le scelte di «%s»: %s"
-                    risposta che-cosa (string-join scelte ", ")))
-      (setq scalpello-app--domanda nil)
-      (let ((scalpello-app--da-fuori t))
-        (scalpello-app--risposta (current-buffer) etichetta risposta)))
-    (scalpello-app-guarda)))
+    (pcase-let ((`(,label ,what ,choices)
+                 (or scalpello-app--question (user-error "No question is pending"))))
+      (unless (member answer choices)
+        (user-error "«%s» is not among the choices of «%s»: %s"
+                    answer what (string-join choices ", ")))
+      (setq scalpello-app--question nil)
+      (let ((scalpello-app--driven t))
+        (scalpello-app--deliver (current-buffer) label answer)))
+    (scalpello-app-look)))
 
 (provide 'scalpello-app)
 ;;; scalpello-app.el ends here

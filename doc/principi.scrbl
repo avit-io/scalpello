@@ -1,5 +1,5 @@
 #lang scribble/manual
-@(require "comune.rkt")
+@(require "common.rkt")
 
 @title[#:tag "principi"]{Principi}
 

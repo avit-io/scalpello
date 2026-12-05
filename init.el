@@ -1,58 +1,58 @@
-;;; init.el --- Scalpello: punto d'ingresso  -*- lexical-binding: t; -*-
+;;; init.el --- Scalpello: entry point  -*- lexical-binding: t; -*-
 
 ;;; Commentary:
-;; L'init non contiene configurazione: elenca i moduli nell'ordine in cui
-;; vanno caricati e accende i modi delle librerie di casa.
+;; The init holds no configuration: it lists the modules in the order
+;; they must be loaded, and turns on the modes of the house libraries.
 ;;
-;;   configurazione (cambiano Emacs quando si caricano)
-;;     nucleo   impostazioni di base e gestione dei pacchetti
-;;     aspetto  tema Ocra, mode line, numeri di riga
-;;     ricerca  completamento e ricerca nel progetto
-;;     codice   LSP, tree-sitter, git, linguaggi
-;;     tasti    l'unico posto con tasti globali; va per ultimo
+;;   configuration (they change Emacs when loaded)
+;;     base      basic settings and package management
+;;     look      the Ocra theme, mode line, line numbers
+;;     search    completion and search in the project
+;;     code      LSP, tree-sitter, git, languages
+;;     keys      the only place with global keys; it goes last
 ;;
-;;   librerie di casa (definiscono e basta; hanno test in test/)
-;;     ocra     i colori di Ocra come tema
-;;     arpione  pochi file, salti immediati
-;;     tmux     ponte verso tmux
-;;     banco    ricette e quaderni per progetto
-;;     emacs    il guscio dell'SDK: osserva il buffer, esegue ciò che il
-;;              cuore decide (emacs/*.rkt, compilati in scalpello-emacs-*.el)
-;;     comandi  i comandi scritti sull'SDK (cuore/comandi.rkt)
-;;     app      il guscio delle applicazioni: un buffer, i tasti, le richieste
-;;     jira     le issue: la prima applicazione (cuore/jira.rkt)
+;;   house libraries (they only define; their tests are in test/)
+;;     ocra      the colours of Ocra as a theme
+;;     harpoon   a few files, immediate jumps
+;;     tmux      a bridge to tmux
+;;     bench     recipes and notebooks per project
+;;     sdk       the shell of the SDK: it observes the buffer and runs what
+;;               the core decides (sdk/*.rkt, compiled to scalpello-sdk-*.el)
+;;     commands  the commands written on the SDK (core/commands.rkt)
+;;     app       the shell of the applications: a buffer, keys, requests
+;;     jira      the issues: the first application (core/jira.rkt)
 ;;
-;; Le regole tra i moduli sono in doc/architettura.scrbl.
+;; The rules between modules are in doc/architettura.scrbl.
 ;;
-;; Per chi comincia: `require' carica un modulo se non è già caricato.
-;; Emacs lo cerca nelle cartelle del `load-path', in un file con lo stesso
-;; nome; il modulo, alla fine, dice `(provide 'nome)' per farsi trovare.
-;; Per esplorare: C-h f (funzione), C-h v (variabile), C-h k (tasto).
-;; Con il cursore dopo una parentesi chiusa, C-x C-e valuta
-;; quell'espressione: prova qui sotto con (+ 1 2).
+;; For beginners: `require' loads a module unless it is already loaded.
+;; Emacs looks for it in the directories of `load-path', in a file of the
+;; same name; the module, at its end, says `(provide 'name)' so that it
+;; can be found.  To explore: C-h f (function), C-h v (variable), C-h k
+;; (key).  With the cursor after a closing parenthesis, C-x C-e evaluates
+;; that expression: try it below with (+ 1 2).
 
 ;;; Code:
 
 (defconst scalpello-dir
   (file-name-directory (file-truename (or load-file-name buffer-file-name)))
-  "Cartella della configurazione (il repo, o il suo posto nel Nix store).")
+  "Directory of the configuration (the repository, or its Nix store path).")
 
-;; `add-to-list' aggiunge in testa a una lista, se non c'è già.
+;; `add-to-list' adds at the head of a list, unless already there.
 (add-to-list 'load-path (expand-file-name "lisp" scalpello-dir))
 
-(require 'scalpello-nucleo)
-(require 'scalpello-aspetto)
-(require 'scalpello-ricerca)
-(require 'scalpello-codice)
-(require 'scalpello-arpione)
+(require 'scalpello-base)
+(require 'scalpello-look)
+(require 'scalpello-search)
+(require 'scalpello-code)
+(require 'scalpello-harpoon)
 (require 'scalpello-tmux)
-(require 'scalpello-banco)
-(require 'scalpello-comandi)    ; i comandi scritti sull'SDK, in bottega
-(require 'scalpello-jira)       ; un'applicazione scritta sull'SDK
-(require 'scalpello-tasti)
+(require 'scalpello-bench)
+(require 'scalpello-commands)   ; the commands written on the SDK, in bottega
+(require 'scalpello-jira)       ; an application written on the SDK
+(require 'scalpello-keys)
 
-;; Le librerie non fanno nulla quando vengono caricate: si accendono qui.
-;; Un argomento 1 accende un modo, -1 lo spegne.
-(scalpello-tmux-appunti-mode 1)
+;; Libraries do nothing when loaded: they are turned on here.
+;; An argument of 1 turns a mode on, -1 turns it off.
+(scalpello-tmux-clipboard-mode 1)
 
 ;;; init.el ends here

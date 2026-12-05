@@ -1,5 +1,5 @@
 #lang scribble/manual
-@(require "comune.rkt" "elisp.rkt")
+@(require "common.rkt" "elisp.rkt")
 
 @title[#:tag "banco"]{Il banco}
 
@@ -26,16 +26,16 @@ veste dei colori di Ocra senza copiarli.
 
 Ogni progetto ha i suoi comandi ricorrenti: quello che costruisce, quello
 che controlla, quello che prova tutto da capo. Il banco li tiene in una
-tabella di Lisp, @tt{scalpello-banco-botteghe}. Riconosce una bottega da
-un file che ha solo lei, il suo @emph{segno}; @tasto{C-z r} ne mostra le
+tabella di Lisp, @tt{scalpello-bench-workshops}. Riconosce una bottega da
+un file che ha solo lei, il suo @emph{segno}; @key{C-z r} ne mostra le
 ricette e lancia quella scelta in un buffer di compilazione, dove
-@tasto{M-g n} e @tasto{M-g p} vanno avanti e indietro tra gli errori.
-@tasto{C-z R} rifà l'ultima.
+@key{M-g n} e @key{M-g p} vanno avanti e indietro tra gli errori.
+@key{C-z R} rifà l'ultima.
 
-@tabella['("Bottega" "Segno" "Ricette")
+@headed-table['("Bottega" "Segno" "Ricette")
  (list "garzoncello" @tt{libro/garzoncello.scrbl} "costruire il libro, verificare da zero, il prompt di Racket")
  (list "bottega" @tt{bottega/core/kernel.rkt} "controllare il modulo aperto, i test del linguaggio, verificare da zero, il prompt")
- (list "scalpello" @tt{lisp/scalpello-nucleo.el} "i test, il sito, rigenerare i colori di Ocra, ridisegnare il logo, verificare da zero")]
+ (list "scalpello" @tt{lisp/scalpello-base.el} "i test, il sito, rigenerare i colori di Ocra, ridisegnare il logo, verificare da zero")]
 
 Le ricette sono stringhe, e dove compare @tt{%f} il banco mette il file su
 cui si sta lavorando, scritto a partire dalla radice. Se il progetto ha un
@@ -44,34 +44,34 @@ eseguita dentro @tt{nix develop}: in bottega è necessario, perché è il suo
 devShell a dire a Racket dove trovare la collezione @tt{bottega}.
 
 @elisp|{
-(scalpello-banco--comando '("controlla" "raco make -v %f")
+(scalpello-bench--command '("controlla" "raco make -v %f")
                           "/progetti/bottega/book/03-functions.rkt"
                           "/progetti/bottega/")
-(scalpello-banco--comando '("test" "raco test tests/") nil "/progetti/bottega/"
-                          scalpello-banco-avvolgi)}|
+(scalpello-bench--command '("test" "raco test tests/") nil "/progetti/bottega/"
+                          scalpello-bench-wrap)}|
 
 Le ricette che vogliono un dialogo, come il prompt di Racket, si aprono in
 una finestra di tmux invece che in un buffer. Aggiungere una bottega vuol
 dire aggiungere una lista, e nient'altro:
 
 @verbatim|{
-(add-to-list 'scalpello-banco-botteghe
-             '(servizio-go :segno "go.mod"
-                           :lingua "racket/base"
-                           :ricette (("compila" "go build ./...")
-                                     ("test"    "go test ./...")
-                                     ("avvia"   "go run ./cmd/server" tmux))))
+(add-to-list 'scalpello-bench-workshops
+             '(go-service :marker "go.mod"
+                          :lang "racket/base"
+                          :recipes (("build" "go build ./...")
+                                    ("test"  "go test ./...")
+                                    ("run"   "go run ./cmd/server" tmux))))
 }|
 
 @section{Il quaderno}
 
 Garzoncello chiede una cosa sola a chi lo legge: di scrivere gli esempi
-invece di guardarli. @tasto{C-z q} apre il quaderno della bottega in cui
+invece di guardarli. @key{C-z q} apre il quaderno della bottega in cui
 ci si trova, un file di Racket che sta fuori dal repository, sotto
-@tt{$XDG_STATE_HOME/scalpello/quaderni/}, e comincia con il @tt{#lang}
+@tt{$XDG_STATE_HOME/scalpello/notebooks/}, e comincia con il @tt{#lang}
 giusto: @tt{racket/base} per garzoncello, @tt{bottega} per bottega. Con
-racket-mode, @tasto{C-c C-k} esegue tutto il file e apre il prompt, mentre
-@tasto{C-x C-e} valuta soltanto l'espressione che precede il cursore. Il
+racket-mode, @key{C-c C-k} esegue tutto il file e apre il prompt, mentre
+@key{C-x C-e} valuta soltanto l'espressione che precede il cursore. Il
 quaderno resta da un giorno all'altro, come un quaderno vero.
 
 @section{Racket e bottega dentro Emacs}
@@ -93,15 +93,15 @@ e, una volta, un @tt{direnv allow}.
 Ocra è la fonte unica, e Scalpello non ne ricopia i colori a mano: li
 legge. Un piccolo programma Racket, @tt{tools/ocra-emacs.rkt}, chiede a
 @tt{ocra/main.rkt} la sua tavolozza e la scrive come lista Lisp in
-@tt{lisp/scalpello-ocra-colori.eld}. Il modulo @tt{scalpello-ocra} la
+@tt{lisp/scalpello-ocra-colors.eld}. Il modulo @tt{scalpello-ocra} la
 rilegge con @tt{read}, lo stesso lettore che Emacs usa per il codice, e
 una tabella dice quale ruolo di Ocra colora ogni face di Emacs.
 
 @elisp|{
-(scalpello-ocra-colore 'syn-value 'scura)
-(scalpello-ocra-colore 'syn-value 'chiara)
-(assq 'font-lock-string-face scalpello-ocra-facce)
-(car (scalpello-ocra-specifiche 'scura))}|
+(scalpello-ocra-color 'syn-value 'dark)
+(scalpello-ocra-color 'syn-value 'light)
+(assq 'font-lock-string-face scalpello-ocra-faces)
+(car (scalpello-ocra-specs 'dark))}|
 
 Lo stesso file di bottega produce i colori di tmux, che il flake mette in
 @tt{share/scalpello/tmux/ocra.conf}, e il foglio di stile di queste pagine.
@@ -111,9 +111,9 @@ bottega/ocra/main.rkt          i colori: (nome chiaro scuro descrizione)
    │
    │  tools/ocra-emacs.rkt     li scrive come lista Lisp
    ▼
-lisp/scalpello-ocra-colori.eld (surface "#efe0b4" "#2a2418") …
+lisp/scalpello-ocra-colors.eld (surface "#efe0b4" "#2a2418") …
    │
-   │  scalpello-ocra-facce     quale ruolo colora quale face
+   │  scalpello-ocra-faces     quale ruolo colora quale face
    ▼
 i temi ocra e ocra-scura       C-z o passa dall'uno all'altro
 

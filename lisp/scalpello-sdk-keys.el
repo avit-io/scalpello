@@ -132,11 +132,9 @@
             (cons
               (scalpello-sdk-keys-bind (scalpello-sdk-keys-czp "c") "project-compile")
               (cons
-                (scalpello-sdk-keys-bind
-                  (scalpello-sdk-keys-cz "a")
-                  "scalpello-arpione-aggiungi")
+                (scalpello-sdk-keys-bind (scalpello-sdk-keys-cz "a") "scalpello-harpoon-add")
                 (cons
-                  (scalpello-sdk-keys-bind (scalpello-sdk-keys-cz "e") "scalpello-arpione-menu")
+                  (scalpello-sdk-keys-bind (scalpello-sdk-keys-cz "e") "scalpello-harpoon-menu")
                   (cons
                     (scalpello-sdk-keys-bind
                       (scalpello-sdk-keys-cz "f")
@@ -144,25 +142,25 @@
                     (cons
                       (scalpello-sdk-keys-bind
                         (scalpello-sdk-keys-cz "t")
-                        "scalpello-tmux-finestra")
+                        "scalpello-tmux-window")
                       (cons
                         (scalpello-sdk-keys-bind
                           (scalpello-sdk-keys-cz "s")
-                          "scalpello-tmux-invia")
+                          "scalpello-tmux-send")
                         (cons
                           (scalpello-sdk-keys-bind
                             (scalpello-sdk-keys-cz "r")
-                            "scalpello-banco-ricetta")
+                            "scalpello-bench-recipe")
                           (cons
                             (scalpello-sdk-keys-bind (scalpello-sdk-keys-cz "R") "recompile")
                             (cons
                               (scalpello-sdk-keys-bind
                                 (scalpello-sdk-keys-cz "q")
-                                "scalpello-banco-quaderno")
+                                "scalpello-bench-notebook")
                               (cons
                                 (scalpello-sdk-keys-bind
                                   (scalpello-sdk-keys-cz "o")
-                                  "scalpello-ocra-alterna")
+                                  "scalpello-ocra-toggle")
                                 (cons
                                   (scalpello-sdk-keys-bind (scalpello-sdk-keys-cz "u") "vundo")
                                   (cons
@@ -176,11 +174,11 @@
                                       (cons
                                         (scalpello-sdk-keys-bind
                                           (scalpello-sdk-keys-cz "(")
-                                          "scalpello-avvolgi")
+                                          "scalpello-wrap")
                                         (cons
                                           (scalpello-sdk-keys-bind
                                             (scalpello-sdk-keys-cz ";")
-                                            "scalpello-commenta-riga")
+                                            "scalpello-comment-line")
                                           (cons
                                             (scalpello-sdk-keys-bind
                                               (scalpello-sdk-keys-cz "i")
@@ -188,19 +186,19 @@
                                             (cons
                                               (scalpello-sdk-keys-bind
                                                 (cons (scalpello-sdk-keys-meta "1") nil)
-                                                "scalpello-arpione-vai-1")
+                                                "scalpello-harpoon-go-1")
                                               (cons
                                                 (scalpello-sdk-keys-bind
                                                   (cons (scalpello-sdk-keys-meta "2") nil)
-                                                  "scalpello-arpione-vai-2")
+                                                  "scalpello-harpoon-go-2")
                                                 (cons
                                                   (scalpello-sdk-keys-bind
                                                     (cons (scalpello-sdk-keys-meta "3") nil)
-                                                    "scalpello-arpione-vai-3")
+                                                    "scalpello-harpoon-go-3")
                                                   (cons
                                                     (scalpello-sdk-keys-bind
                                                       (cons (scalpello-sdk-keys-meta "4") nil)
-                                                      "scalpello-arpione-vai-4")
+                                                      "scalpello-harpoon-go-4")
                                                     (cons
                                                       (scalpello-sdk-keys-bind
                                                         (cons

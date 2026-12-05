@@ -1,36 +1,37 @@
 {
-  description = "Scalpello: Emacs già configurato, il banco di lavoro di garzoncello e bottega";
+  description = "Scalpello: a pre-configured Emacs, the workbench of garzoncello and bottega";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-  # Di bottega servono Ocra (ocra/main.rkt: i colori del tema, di tmux e del sito) e il backend
-  # Emacs Lisp (bottega/elisp.rkt: i moduli di sdk/ e core/). Come sorgente, senza valutarne il flake.
-  # ponytail: il ramo verso-emacs finché il backend non è su main.
+  # From bottega we need Ocra (ocra/main.rkt: the colours of the theme, of tmux and of the site) and
+  # the Emacs Lisp backend (bottega/elisp.rkt: the modules of sdk/ and core/). As source, without
+  # evaluating its flake.
+  # ponytail: the verso-emacs branch until the backend is on main.
   inputs.bottega = { url = "github:avit-io/bottega/verso-emacs"; flake = false; };
 
   outputs = { self, nixpkgs, bottega }:
     let
-      # ponytail: solo x86_64-linux, come bottega e garzoncello; genAttrs sui sistemi quando serve.
+      # ponytail: x86_64-linux only, like bottega and garzoncello; genAttrs over systems when needed.
       system = "x86_64-linux";
       pkgs = import nixpkgs { inherit system; overlays = [ self.overlays.default ]; };
       ocra = "${bottega}/ocra/main.rkt";
-      # bottega controlla le prove di un cuore e lo compila in Emacs Lisp.
-      compila-cuore = modulo: nome: ''
+      # bottega checks the proofs of a module and compiles it to Emacs Lisp.
+      compile-module = module: name: ''
         export HOME=''${TMPDIR:-/tmp} PLTCOLLECTS="${bottega}:"
-        ${pkgs.racket}/bin/racket -l bottega/elisp -- ${modulo} ${nome}
+        ${pkgs.racket}/bin/racket -l bottega/elisp -- ${module} ${name}
       '';
-      # I moduli in bottega e il file Emacs Lisp che ne viene: l'SDK (sdk/) e ciò che Scalpello
-      # ci scrive sopra (core/).
-      cuori =
-        map (m: { modulo = "sdk/${m}.rkt"; nome = "scalpello-sdk-${m}"; })
+      # The modules in bottega and the Emacs Lisp file each becomes: the SDK (sdk/) and what
+      # Scalpello writes on top of it (core/).
+      modules =
+        map (m: { module = "sdk/${m}.rkt"; name = "scalpello-sdk-${m}"; })
           [ "position" "command" "fake-buffer" "keys" "app" "session" ]
-        ++ map (m: { modulo = "core/${m}.rkt"; nome = "scalpello-${m}-core"; })
+        ++ map (m: { module = "core/${m}.rkt"; name = "scalpello-${m}-core"; })
           [ "harpoon" "commands" "jira" "stacks" ];
-      ricompila-tutti = dest: pkgs.lib.concatMapStrings (c: ''
-        ${compila-cuore c.modulo c.nome} > ${dest}/${c.nome}.el
-      '') cuori;
+      recompile-all = dest: pkgs.lib.concatMapStrings (c: ''
+        ${compile-module c.module c.name} > ${dest}/${c.name}.el
+      '') modules;
     in
     {
-      # Per chi vuole Scalpello nel proprio nixpkgs (NixOS, home-manager…).
+      # For those who want Scalpello in their own nixpkgs (NixOS, home-manager...).
       overlays.default = final: prev: {
         scalpello-sessionizer = final.callPackage ./nix/sessionizer.nix { };
         scalpello = final.callPackage ./nix/scalpello.nix { emacs = final.emacs-nox; inherit ocra; };
@@ -44,16 +45,16 @@
         inherit (pkgs) scalpello scalpello-gui scalpello-sessionizer;
       };
 
-      # nix run github:avit-io/scalpello              → Emacs nel terminale
-      # nix run github:avit-io/scalpello#sessionizer  → scegli un progetto
-      # nix run .#ocra > lisp/scalpello-ocra-colori.eld → rigenera i colori da Ocra
+      # nix run github:avit-io/scalpello              → Emacs in the terminal
+      # nix run github:avit-io/scalpello#sessionizer  → pick a project
+      # nix run .#ocra > lisp/scalpello-ocra-colors.eld → regenerate the colours from Ocra
       apps.${system} = {
         default = { type = "app"; program = "${pkgs.scalpello}/bin/scalpello"; };
         sessionizer = { type = "app"; program = "${pkgs.scalpello}/bin/scalpello-sessionizer"; };
-        # nix run .#cuore → ricontrolla le prove e ricompila in lisp/ ogni modulo in bottega
-        cuore = {
+        # nix run .#core → recheck the proofs and recompile into lisp/ every module in bottega
+        core = {
           type = "app";
-          program = toString (pkgs.writeShellScript "scalpello-cuore" (ricompila-tutti "lisp"));
+          program = toString (pkgs.writeShellScript "scalpello-core" (recompile-all "lisp"));
         };
         ocra = {
           type = "app";
@@ -64,45 +65,45 @@
       };
 
       checks.${system} = {
-        # I test Go girano nella checkPhase di buildGoModule.
+        # The Go tests run in the checkPhase of buildGoModule.
         sessionizer = pkgs.scalpello-sessionizer;
 
         lisp = pkgs.runCommand "scalpello-test-lisp"
           {
-            # git: the loop on pretend clusters (giro/) commits to a repository of its own
+            # git: the loop on pretend clusters (roundtrip/) commits to a repository of its own
             nativeBuildInputs = [ pkgs.emacs-nox pkgs.git ];
             src = pkgs.lib.fileset.toSource {
               root = ./.;
-              fileset = pkgs.lib.fileset.unions [ ./lisp ./test ./giro ];
+              fileset = pkgs.lib.fileset.unions [ ./lisp ./test ./roundtrip ];
             };
           } ''
           export HOME=$TMPDIR
-          emacs --batch -Q -L $src/lisp -L $src/giro -l $src/test/scalpello-test.el \
+          emacs --batch -Q -L $src/lisp -L $src/roundtrip -l $src/test/scalpello-test.el \
             -f ert-run-tests-batch-and-exit
           touch $out
         '';
 
-        # I colori nel repo sono quelli di Ocra: se bottega li cambia, questo fallisce
-        # finché non si esegue `nix run .#ocra > lisp/scalpello-ocra-colori.eld`.
-        ocra = pkgs.runCommand "scalpello-ocra-allineata" { nativeBuildInputs = [ pkgs.racket ]; } ''
+        # The colours in the repository are Ocra's: if bottega changes them, this fails until
+        # `nix run .#ocra > lisp/scalpello-ocra-colors.eld` is run.
+        ocra = pkgs.runCommand "scalpello-ocra-aligned" { nativeBuildInputs = [ pkgs.racket ]; } ''
           export HOME=$TMPDIR
-          racket ${./tools/ocra-emacs.rkt} ${ocra} > generati.eld
-          diff -u ${./lisp/scalpello-ocra-colori.eld} generati.eld
+          racket ${./tools/ocra-emacs.rkt} ${ocra} > generated.eld
+          diff -u ${./lisp/scalpello-ocra-colors.eld} generated.eld
           touch $out
         '';
 
-        # I moduli in bottega (sdk/, core/): il kernel ne ricontrolla le prove, il backend li
-        # ricompila, e il risultato deve essere quello nel repository.
-        cuore = pkgs.runCommand "scalpello-cuori-allineati" { } ''
+        # The modules in bottega (sdk/, core/): the kernel rechecks their proofs, the backend
+        # recompiles them, and the result must be what is in the repository.
+        core = pkgs.runCommand "scalpello-core-aligned" { } ''
           cp -r ${./core} core
           cp -r ${./sdk} sdk
-          mkdir generati
-          ${ricompila-tutti "generati"}
-          for f in generati/*.el; do diff -u ${./lisp}/$(basename $f) $f; done
+          mkdir generated
+          ${recompile-all "generated"}
+          for f in generated/*.el; do diff -u ${./lisp}/$(basename $f) $f; done
           touch $out
         '';
 
-        # Il sito: ogni esempio di Emacs Lisp vi è valutato.
+        # The site: every Emacs Lisp example in it is evaluated.
         site = pkgs.scalpello-site;
       };
 
@@ -119,8 +120,9 @@
             pkgs.gnumake
           ];
         };
-        # The loop on real clusters (giro/giro.sh): kind, kubectl, and an Emacs to run the steps.
-        giro = pkgs.mkShell {
+        # The loop on real clusters (roundtrip/roundtrip.sh): kind, kubectl, and an Emacs to run
+        # the steps.
+        roundtrip = pkgs.mkShell {
           packages = [ pkgs.kind pkgs.kubectl pkgs.emacs-nox pkgs.git ];
         };
       };

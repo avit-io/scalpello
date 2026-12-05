@@ -1,55 +1,55 @@
-;;; early-init.el --- Prima del primo frame  -*- lexical-binding: t; -*-
+;;; early-init.el --- Before the first frame  -*- lexical-binding: t; -*-
 
 ;;; Commentary:
-;; Emacs legge questo file prima di disegnare qualsiasi cosa, e prima di
-;; init.el.  Qui va solo ciò che deve accadere così presto:
+;; Emacs reads this file before it draws anything, and before init.el.
+;; Only what must happen that early belongs here:
 ;;
-;; - dare memoria abbondante durante l'avvio, perché sia veloce;
-;; - togliere barre e menu prima che compaiano, invece di toglierli dopo;
-;; - separare la configurazione (questo repo, che può essere in sola
-;;   lettura nel Nix store) dallo stato (i file che Emacs scrive mentre lo
-;;   usi: cronologia, backup, cache).
+;; - plenty of memory during startup, so that it is fast;
+;; - bars and menus removed before they appear, rather than afterwards;
+;; - configuration (this repository, which may be read-only in the Nix
+;;   store) kept apart from state (the files Emacs writes while you use
+;;   it: history, backups, caches).
 ;;
-;; Per chi comincia: la prima riga di ogni file dice `lexical-binding: t'.
-;; Vuol dire che i nomi introdotti da `let' e dai parametri valgono solo
-;; dentro il testo che li racchiude, come in Racket.  Senza quella riga
-;; Emacs userebbe la regola vecchia, il legame dinamico.  Lo stesso
-;; argomento torna in doc/leggere.scrbl.
+;; For beginners: the first line of every file says `lexical-binding: t'.
+;; It means that the names introduced by `let' and by parameters hold
+;; only inside the text that encloses them, as in Racket.  Without that
+;; line Emacs would use the old rule, dynamic binding.  The same subject
+;; comes back in doc/leggere.scrbl.
 
 ;;; Code:
 
-;; `setq' assegna un valore a una variabile: (setq nome valore nome valore ...).
-;; Durante l'avvio il raccoglitore della memoria (gc) non deve interrompere:
-;; lo rimette a regime `scalpello-nucleo' quando l'avvio è finito.
+;; `setq' assigns a value to a variable: (setq name value name value ...).
+;; During startup the garbage collector must not interrupt: `scalpello-base'
+;; brings it back to normal once startup is over.
 (setq gc-cons-threshold most-positive-fixnum
       gc-cons-percentage 0.6)
 
-;; `defconst' dichiara un nome che non si intende cambiare.  La stringa
-;; dopo il valore è la documentazione: C-h v scalpello-stato-dir la mostra.
-(defconst scalpello-stato-dir
+;; `defconst' declares a name that is not meant to change.  The string
+;; after the value is its documentation: C-h v scalpello-state-dir shows it.
+(defconst scalpello-state-dir
   (file-name-as-directory
    (expand-file-name "scalpello"
-                     ;; `or' restituisce il primo valore non nil:
-                     ;; la variabile d'ambiente se c'è, altrimenti il predefinito.
+                     ;; `or' returns the first non-nil value: the
+                     ;; environment variable if set, else the default.
                      (or (getenv "XDG_STATE_HOME") "~/.local/state")))
-  "Dove Scalpello scrive lo stato: cronologia, arpione, quaderni, cache.
-La configurazione può essere in sola lettura; questa cartella no.")
-(make-directory scalpello-stato-dir t)
+  "Where Scalpello writes its state: history, harpoon, notebooks, caches.
+The configuration may be read-only; this directory may not.")
+(make-directory scalpello-state-dir t)
 
-;; Il codice compilato in nativo va nello stato, non accanto alla configurazione.
-;; `fboundp' chiede se una funzione esiste: le versioni di Emacs senza
-;; compilazione nativa non hanno né questa funzione né la funzionalità.
+;; Natively compiled code goes with the state, not next to the configuration.
+;; `fboundp' asks whether a function exists: Emacs builds without native
+;; compilation have neither this function nor the feature.
 (when (and (fboundp 'startup-redirect-eln-cache)
            (featurep 'native-compile))
   (startup-redirect-eln-cache
-   (expand-file-name "eln-cache/" scalpello-stato-dir)))
+   (expand-file-name "eln-cache/" scalpello-state-dir)))
 
-;; I pacchetti li prepara `scalpello-nucleo' (Nix oppure package.el).
+;; Packages are set up by `scalpello-base' (Nix, or package.el).
 (setq package-enable-at-startup nil)
 
-;; Interfaccia essenziale fin dal primo frame.  `push' mette un elemento in
-;; testa a una lista; l'apostrofo davanti a (menu-bar-lines . 0) dice
-;; «questa è un dato, non una chiamata»: è `quote'.
+;; A bare interface from the first frame on.  `push' puts an element at
+;; the head of a list; the quote in front of (menu-bar-lines . 0) says
+;; "this is data, not a call": it is `quote'.
 (push '(menu-bar-lines . 0) default-frame-alist)
 (push '(tool-bar-lines . 0) default-frame-alist)
 (push '(vertical-scroll-bars) default-frame-alist)

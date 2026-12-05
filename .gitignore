@@ -1,4 +1,4 @@
-# Prodotti di build
+# Build products
 compiled/
 *.elc
 /result
@@ -6,8 +6,8 @@ compiled/
 /_build/
 /doc/compiled/
 
-# Se il repo è clonato in ~/.config/emacs, Emacs può scrivere qui ciò che
-# Scalpello non ha ancora spostato in $XDG_STATE_HOME/scalpello.
+# If the repository is cloned into ~/.config/emacs, Emacs may write here what
+# Scalpello has not yet moved to $XDG_STATE_HOME/scalpello.
 /elpa/
 /eln-cache/
 /tree-sitter/
