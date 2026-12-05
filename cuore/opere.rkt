@@ -3,15 +3,52 @@
 ; Il modello di ciò che gira sui cluster. È una proposta da discutere: per ora ci sono solo i tipi
 ; e le regole, non l'applicazione che li mostra, e niente di qui è ancora compilato per Emacs.
 ;
-; Le parole. Un'OPERA è ciò che si consegna intero: quello che ArgoCD chiama Application, e che su
-; Kubernetes si riconosce dall'etichetta app.kubernetes.io/part-of. Un'opera è fatta di COMPONENTI,
-; e ogni componente ha un GENERE, che dice che cosa vuol dire per lui «stare bene»:
+; Le parole. Un'OPERA è ciò che si consegna intero: quello che ArgoCD chiama Application. È fatta di
+; COMPONENTI, e ogni componente ha un GENERE, che dice che cosa vuol dire per lui «stare bene»:
 ;
 ;   servizio   gira sempre e risponde a qualcuno
 ;   worker     gira sempre e lavora per conto suo (consuma una coda, per esempio)
 ;   job        parte, finisce, e conta com'è finito
 ;
-; Così «servizio» torna a voler dire una cosa precisa, e non «qualunque cosa giri».
+; Gli stati sono due, e hanno tipi diversi. Il DICHIARATO è ciò che sta scritto in git: è l'unica
+; cosa che si cambia, con un commit, e ArgoCD lo porta sui cluster. L'OSSERVATO è ciò che i cluster
+; dicono di sé: si legge soltanto. Da qui non si tocca mai un cluster.
+;
+; Ciò che è vietato non si può scrivere (un'immagine «latest», meno copie del minimo senza una
+; pausa dichiarata). Ciò che è rischioso si può scrivere, ma l'opera avvisa: se un cambio toglie
+; una capacità che l'opera promette, lo dice prima.
+
+; §immagini
+; Un'immagine dichiarata ha un nome e una versione vera: né vuota né «latest». Non c'è modo di
+; costruirne una che non lo sia. Ciò che si osserva, invece, è un testo qualunque: su un cluster
+; può girare di tutto, ed è bene poterlo vedere.
+(claim versione-vera? (→ String Bool))
+(define (versione-vera? v) (and (not (same? v "")) (not (same? v "latest"))))
+
+(record Immagine
+  (nome String)
+  (versione String)
+  (vera (So (versione-vera? versione))))
+
+(claim scritta (→ Immagine String))
+(define (scritta i) (concat (Immagine.nome i) (concat ":" (Immagine.versione i))))
+
+; Dal testo "nome:versione", se è un'immagine che si può dichiarare.
+(claim con-versione (→ String String (Maybe Immagine)))
+(define (con-versione n v)
+  (decidi (versione-vera? v)
+          (λ (sì) (just (immagine n v sì)))
+          (λ (_) nothing)))
+
+(claim immagine-dai-pezzi (→ (List String) (Maybe Immagine)))
+(define (immagine-dai-pezzi ps)
+  (match ps
+    ((:: n (:: v nil)) (con-versione n v))
+    (_ nothing)))
+
+(claim immagine-da (→ String (Maybe Immagine)))
+(define (immagine-da testo) (immagine-dai-pezzi (split testo ":")))
+; §
 
 ; §generi
 (data Genere
@@ -19,19 +56,23 @@
   (worker)
   (job))
 
-; Ciò che si desidera da chi gira sempre: quante copie, e di quale immagine.
+; Chi gira sempre o ha delle copie attive, o è in pausa: e la pausa si dichiara, con la sua ragione.
+(data Presenza
+  (attive Nat)
+  (in-pausa String))
+
 (record Stabile
-  (repliche Nat)
-  (immagine String))
+  (immagine Immagine)
+  (presenza Presenza))
 
-; Ciò che si desidera da chi parte e finisce: quale immagine, e se per ora è sospeso.
+; Chi parte e finisce: quale immagine, e la pausa, se è dichiarata.
 (record ATermine
-  (immagine String)
-  (sospeso Bool))
+  (immagine Immagine)
+  (pausa (Maybe String)))
 
-; Il desiderato dipende dal genere: di un job non si possono nemmeno scrivere le repliche.
-(claim Desiderato (→ Genere Type))
-(define (Desiderato g)
+; Il dichiarato dipende dal genere: di un job non si possono nemmeno scrivere le copie.
+(claim Dichiarato (→ Genere Type))
+(define (Dichiarato g)
   (match g
     (servizio Stabile)
     (worker Stabile)
@@ -39,7 +80,6 @@
 ; §
 
 ; §osservato
-; Ciò che si osserva è un'altra cosa, e ha un altro tipo: non si può scrivere dove serve un desiderato.
 (record Girano
   (pronte Nat)            ; le copie che rispondono adesso
   (immagine String))
@@ -64,65 +104,98 @@
 (record Componente
   (nome String)
   (genere Genere)
-  (desiderato (Desiderato genere))
+  (dichiarato (Dichiarato genere))
+  (sincronizzato Bool)                  ; ArgoCD ha già portato sul cluster ciò che git dichiara
   (osservato (Osservato genere)))
 ; §
 
 ; §salute
-; La distanza fra ciò che si vuole e ciò che c'è, detta in una parola.
+; La distanza fra ciò che è dichiarato e ciò che c'è, in una parola.
 (data Salute
   (allineato)
-  (in-convergenza)
+  (fermo)                 ; in pausa, come dichiarato
+  (da-sincronizzare)      ; git è cambiato, il cluster non l'ha ancora ricevuto
+  (in-convergenza)        ; il cluster l'ha ricevuto e ci sta arrivando
   (guasto))
 
 (claim salute-stabile (→ Stabile Girano Salute))
 (define (salute-stabile d o)
-  (if (and (nat=? (Stabile.repliche d) (Girano.pronte o))
-           (same? (Stabile.immagine d) (Girano.immagine o)))
-      allineato
-      in-convergenza))
+  (match (Stabile.presenza d)
+    ((in-pausa _) (if (nat=? (Girano.pronte o) 0) fermo in-convergenza))
+    ((attive n) (if (and (nat=? n (Girano.pronte o))
+                         (same? (scritta (Stabile.immagine d)) (Girano.immagine o)))
+                    allineato
+                    in-convergenza))))
 
 (claim salute-a-termine (→ ATermine Corso Salute))
 (define (salute-a-termine d o)
   (match (Corso.esito o)
     (fallito guasto)
     (in-corso in-convergenza)
-    (riuscito (if (same? (ATermine.immagine d) (Corso.immagine o)) allineato in-convergenza))
-    (mai-partito (if (ATermine.sospeso d) allineato in-convergenza))))
+    (riuscito (if (same? (scritta (ATermine.immagine d)) (Corso.immagine o)) allineato in-convergenza))
+    (mai-partito (match (ATermine.pausa d)
+                   (nothing in-convergenza)
+                   ((just _) fermo)))))
 
-(claim salute (Π ((g Genere)) (→ (Desiderato g) (Osservato g) Salute)))
-(define (salute g d o)
+(claim salute-per-genere (Π ((g Genere)) (→ (Dichiarato g) (Osservato g) Salute)))
+(define (salute-per-genere g d o)
   (match g
     (servizio (salute-stabile d o))
     (worker (salute-stabile d o))
     (job (salute-a-termine d o))))
+
+(claim salute (→ Componente Salute))
+(define (salute c)
+  (if (Componente.sincronizzato c)
+      (salute-per-genere (Componente.genere c) (Componente.dichiarato c) (Componente.osservato c))
+      da-sincronizzare))
 ; §
 
 ; §regole
-; Un cluster ha un ambiente, e le regole dipendono da quello e dal genere. La prima regola è la
-; ragione per cui servizio e worker sono due parole: un servizio risponde a qualcuno, e in
-; produzione non può scendere a zero copie; un worker sì, se non ha niente da fare.
+; Un cluster ha un ambiente, e il minimo di copie dipende da quello e dal genere.
 (data Ambiente
   (produzione)
   (prova))
 
-(claim ammesso? (Π ((a Ambiente) (g Genere)) (→ (Desiderato g) Bool)))
-(define (ammesso? a g d)
+(claim minimo (→ Ambiente Genere Nat))
+(define (minimo a g)
   (match* (a g)
-    ((produzione servizio) (≤? 1 (Stabile.repliche d)))
-    ((_ _) true)))
+    ((produzione servizio) 2)
+    ((produzione worker) 1)
+    ((_ _) 0)))
 
-; Un cambio è un desiderato nuovo con la prova che le regole lo ammettono. Al cluster si può
-; chiedere solo un cambio: uno stato vietato non arriva a essere una richiesta.
+; Sotto il minimo si scende in un modo solo: dichiarando la pausa, e dicendo perché.
+(claim presenza-ammessa? (→ Nat Presenza Bool))
+(define (presenza-ammessa? m p)
+  (match p
+    ((attive n) (≤? m n))
+    ((in-pausa ragione) (not (same? ragione "")))))
+
+(claim ammesso? (Π ((a Ambiente) (g Genere)) (→ (Dichiarato g) Bool)))
+(define (ammesso? a g d)
+  (match g
+    (servizio (presenza-ammessa? (minimo a servizio) (Stabile.presenza d)))
+    (worker (presenza-ammessa? (minimo a worker) (Stabile.presenza d)))
+    (job true)))
+
+; Un cambio è un dichiarato nuovo con la prova che le regole lo ammettono. In git si può scrivere
+; solo un cambio: uno stato vietato non arriva a essere un commit.
 (record (Cambio (a Ambiente) (g Genere))
-  (nuovo (Desiderato g))
+  (nuovo (Dichiarato g))
   (ammesso (So (ammesso? a g nuovo))))
 
-(claim cambio? (Π ((a Ambiente) (g Genere) (d (Desiderato g))) (Maybe (Cambio a g))))
+(claim cambio? (Π ((a Ambiente) (g Genere) (d (Dichiarato g))) (Maybe (Cambio a g))))
 (define (cambio? a g d)
   (decidi (ammesso? a g d)
           (λ (sì) (just (cambio d sì)))
           (λ (_) nothing)))
+
+; Quando un cambio non passa, la regola si dice a parole.
+(claim regola (→ Ambiente Genere String))
+(define (regola a g)
+  (concat "qui servono almeno "
+          (concat (show (minimo a g))
+                  " copie; per scendere sotto si dichiara una pausa, con la sua ragione")))
 ; §
 
 ; §opere
@@ -132,26 +205,151 @@
   (ambiente Ambiente)
   (componenti (List Componente)))
 
+; Una capacità è ciò che l'opera promette a chi la usa, e i componenti senza i quali non la dà.
+(record Capacità
+  (nome String)
+  (richiede (List String)))
+
 (record Opera
   (nome String)
+  (promette (List Capacità))
   (dove (List Dispiegamento)))
 ; §
 
+; §capacità
+; Un componente «c'è» in due sensi: perché è dichiarato attivo, o perché adesso risponde.
+(claim dichiarato-attivo? (Π ((g Genere)) (→ (Dichiarato g) Bool)))
+(define (dichiarato-attivo? g d)
+  (match g
+    (servizio (match (Stabile.presenza d) ((attive n) (≤? 1 n)) ((in-pausa _) false)))
+    (worker (match (Stabile.presenza d) ((attive n) (≤? 1 n)) ((in-pausa _) false)))
+    (job (match (ATermine.pausa d) (nothing true) ((just _) false)))))
+
+(claim osservato-vivo? (Π ((g Genere)) (→ (Osservato g) Bool)))
+(define (osservato-vivo? g o)
+  (match g
+    (servizio (≤? 1 (Girano.pronte o)))
+    (worker (≤? 1 (Girano.pronte o)))
+    (job (match (Corso.esito o) (fallito false) (_ true)))))
+
+(claim promesso? (→ Componente Bool))
+(define (promesso? c) (dichiarato-attivo? (Componente.genere c) (Componente.dichiarato c)))
+
+(claim mantenuto? (→ Componente Bool))
+(define (mantenuto? c) (osservato-vivo? (Componente.genere c) (Componente.osservato c)))
+
+; Fra questi componenti ce n'è uno con quel nome che supera la prova?
+(claim fra-questi? (→ (→ Componente Bool) String (List Componente) Bool))
+(define (fra-questi? p nome cs)
+  (match cs
+    (nil false)
+    ((:: c resto) (or (and (same? nome (Componente.nome c)) (p c)) (fra-questi? p nome resto)))))
+
+(claim in-produzione? (→ Ambiente Bool))
+(define (in-produzione? a) (match a (produzione true) (prova false)))
+
+; Basta un cluster di produzione: è ciò che la federazione dà in più.
+(claim da-qualche-parte? (→ (→ Componente Bool) String (List Dispiegamento) Bool))
+(define (da-qualche-parte? p nome ds)
+  (match ds
+    (nil false)
+    ((:: d resto)
+     (or (and (in-produzione? (Dispiegamento.ambiente d))
+              (fra-questi? p nome (Dispiegamento.componenti d)))
+         (da-qualche-parte? p nome resto)))))
+
+(claim tenendo (→ Bool String (List String) (List String)))
+(define (tenendo c x xs) (match c (true (:: x xs)) (false xs)))
+
+; I componenti richiesti che non superano la prova su nessun cluster di produzione.
+(claim mancanti (→ (→ Componente Bool) (List String) (List Dispiegamento) (List String)))
+(define (mancanti p nomi ds)
+  (match nomi
+    (nil nil)
+    ((:: n resto) (tenendo (not (da-qualche-parte? p n ds)) n (mancanti p resto ds)))))
+
+(claim elenca (→ (List String) String))
+(define (elenca ns)
+  (match ns
+    (nil "")
+    ((:: n nil) n)
+    ((:: n resto) (concat n (concat ", " (elenca resto))))))
+
+; L'avviso su una capacità. Prima ciò che è dichiarato: se la promessa manca già lì, il resto non
+; conta. Poi ciò che si osserva.
+(claim avviso-da (→ String (List String) (List String) (List String)))
+(define (avviso-da nome fermi muti)
+  (match* (fermi muti)
+    ((nil nil) nil)
+    (((:: f fs) _) (list (concat "non promette «" (concat nome (concat "»: in pausa " (elenca (:: f fs)))))))
+    ((nil (:: m ms)) (list (concat "non mantiene «" (concat nome (concat "»: non risponde " (elenca (:: m ms)))))))))
+
+(claim avvisi-delle (→ (List Capacità) (List Dispiegamento) (List String)))
+(define (avvisi-delle cs ds)
+  (match cs
+    (nil nil)
+    ((:: c resto)
+     (++ (avviso-da (Capacità.nome c)
+                    (mancanti promesso? (Capacità.richiede c) ds)
+                    (mancanti mantenuto? (Capacità.richiede c) ds))
+         (avvisi-delle resto ds)))))
+
+; Che cosa l'opera, così com'è, non garantisce. Si calcola anche sull'opera come sarebbe dopo un
+; cambio: è così che il tempo di fermo si vede prima di causarlo.
+(claim avvisi (→ Opera (List String)))
+(define (avvisi o) (avvisi-delle (Opera.promette o) (Opera.dove o)))
+; §
+
+; --- un'opera di esempio, e i fatti ---
+
+(claim api-142 Immagine)
+(define api-142 (immagine "api" "1.4.2" auto))
+(claim cassa-20 Immagine)
+(define cassa-20 (immagine "cassa" "2.0" auto))
+
+(claim api-su (→ Presenza Nat Componente))
+(define (api-su p pronte) (componente "api" servizio (stabile api-142 p) true (girano pronte "api:1.4.2")))
+(claim cassa-su (→ Presenza Nat Componente))
+(define (cassa-su p pronte) (componente "cassa" servizio (stabile cassa-20 p) true (girano pronte "cassa:2.0")))
+
+; Un negozio su due cluster di produzione. Promette di «vendere», per cui servono api e cassa.
+(claim negozio (→ Presenza Nat Presenza Nat Opera))
+(define (negozio cassa-eu pronte-eu cassa-us pronte-us)
+  (opera "negozio"
+         (list (capacità "vendere" (list "api" "cassa")))
+         (list (dispiegamento "prod-eu" produzione (list (api-su (attive 3) 3) (cassa-su cassa-eu pronte-eu)))
+               (dispiegamento "prod-us" produzione (list (api-su (attive 3) 3) (cassa-su cassa-us pronte-us))))))
+
 ; §fatti
-(claim un-servizio-in-produzione-non-va-a-zero
-  (≡ (ammesso? produzione servizio (stabile 0 "api:1.4.2")) false))
-(define un-servizio-in-produzione-non-va-a-zero auto)
+; Un'immagine senza versione, o «latest», non si può dichiarare.
+(claim niente-latest (≡ (immagine-da "api:latest") nothing))
+(define niente-latest auto)
+(claim niente-senza-versione (≡ (immagine-da "api") nothing))
+(define niente-senza-versione auto)
 
-(claim un-worker-sì (≡ (ammesso? produzione worker (stabile 0 "code:0.9")) true))
-(define un-worker-sì auto)
+; In produzione un servizio non scende sotto due copie…
+(claim sotto-il-minimo (≡ (ammesso? produzione servizio (stabile api-142 (attive 1))) false))
+(define sotto-il-minimo auto)
+; …a meno di dichiarare una pausa, dicendo perché.
+(claim con-la-pausa (≡ (ammesso? produzione servizio (stabile api-142 (in-pausa "migrazione del database"))) true))
+(define con-la-pausa auto)
+(claim non-senza-ragione (≡ (ammesso? produzione servizio (stabile api-142 (in-pausa ""))) false))
+(define non-senza-ragione auto)
 
-(claim in-prova-tutto (≡ (ammesso? prova servizio (stabile 0 "api:1.4.2")) true))
-(define in-prova-tutto auto)
-
-(claim due-su-cinque (≡ (salute servizio (stabile 5 "api:1.4.2") (girano 2 "api:1.4.2")) in-convergenza))
-(define due-su-cinque auto)
-
-(claim un-job-fallito-è-un-guasto
-  (≡ (salute job (aTermine "migra:0.3" false) (corso fallito "migra:0.3")) guasto))
-(define un-job-fallito-è-un-guasto auto)
+; Tutto attivo: nessun avviso.
+(claim tutto-bene (≡ (avvisi (negozio (attive 2) 2 (attive 2) 2)) nil))
+(define tutto-bene auto)
+; La cassa in pausa su un cluster solo: l'altro regge, e la promessa tiene.
+(claim regge-l-altro (≡ (avvisi (negozio (in-pausa "manutenzione") 0 (attive 2) 2)) nil))
+(define regge-l-altro auto)
+; In pausa su tutti e due: il cambio è ammesso, ma l'opera avvisa che non si vende più.
+(claim tempo-di-fermo
+  (≡ (avvisi (negozio (in-pausa "manutenzione") 0 (in-pausa "manutenzione") 0))
+     (list "non promette «vendere»: in pausa cassa")))
+(define tempo-di-fermo auto)
+; Dichiarata attiva ovunque, ma non risponde da nessuna parte: la promessa c'è, e non è mantenuta.
+(claim non-risponde
+  (≡ (avvisi (negozio (attive 2) 0 (attive 2) 0))
+     (list "non mantiene «vendere»: non risponde cassa")))
+(define non-risponde auto)
 ; §
