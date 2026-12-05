@@ -39,6 +39,8 @@ dove andrebbe il rimedio.
  (list "Modulo home-manager" @elem{@tt{programs.scalpello.enable} che installa il pacchetto e include il frammento tmux} @tt{flake.nix})
  (list "Compilazione anticipata" "byte e native compile della configurazione nel derivato Nix" @tt{nix/})
  (list "Un Jira vero" @elem{i due servizi con la rete e i segreti di Emacs (@tt{url}, @tt{auth-source}), e leggere il JSON che torna} @elem{@tt{jira}, bottega})
+ (list "Le issue e le opere sul layout" @elem{portare le issue sui componenti, e scrivere con quelli la vista federata delle opere: è la prova del vocabolario} @tt{sdk/})
+ (list "L'allineamento, dimostrato" @elem{la larghezza di una colonna non è mai minore di una sua cella: la parte del layout che è fatta di numeri} @tt{sdk/})
  (list "Limes e le opere insieme" @elem{dire quale promessa è in pericolo, non solo quale servizio soffre; un obiettivo per servizio} @elem{@tt{limes}, @tt{stacks}})
  (list "Testi lunghi in un'applicazione" @elem{aprire un buffer normale per scrivere, e riceverne il testo come messaggio} @tt{app})
  (list "Vedere i buchi in Emacs" @elem{un @tt{bottega-mode}: controllare il modulo e leggere l'obiettivo di un @tt{TODO} senza uscire dal buffer} @tt{code})

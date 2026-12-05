@@ -116,8 +116,8 @@
 (defun scalpello-sdk-session-account (a_96 a_97)
   (let* ((s_100 a_96) (s_101 a_97))
     (scalpello-sdk-session--concat
-      (scalpello-sdk-session--screen-text
-        (scalpello-sdk-session--app-screen s_100 (scalpello-sdk-session-Run.model s_101)))
+      (scalpello-sdk-session--page-text
+        (scalpello-sdk-session--app-page s_100 (scalpello-sdk-session-Run.model s_101)))
       (scalpello-sdk-session-lined-up (scalpello-sdk-session-Run.said s_101)))))
 
 (defun scalpello-sdk-session-session (a_102 a_103 a_104)
@@ -184,14 +184,12 @@
 
 (defun scalpello-sdk-session--concat (a b) (concat a b))
 
-(defun scalpello-sdk-session--app-screen (a_162 a_163)
+(defun scalpello-sdk-session--app-page (a_162 a_163)
   (let* ((s_166 a_162) (s_167 a_163)) (funcall (scalpello-sdk-session--App.render s_166) s_167)))
 
-(defun scalpello-sdk-session--screen-text (a_168)
+(defun scalpello-sdk-session--page-text (a_168)
   (let* ((s_170 a_168))
-    (scalpello-sdk-session--concat
-      (scalpello-sdk-session--Screen.title s_170)
-      (scalpello-sdk-session--captions (scalpello-sdk-session--Screen.rows s_170)))))
+    (scalpello-sdk-session--page-text/match1707 s_170 (scalpello-sdk-session--Page.lines s_170))))
 
 (defun scalpello-sdk-session--app-start (a_171)
   (let* ((s_174 a_171)) (scalpello-sdk-session--App.start s_174)))
@@ -211,37 +209,57 @@
     ((and (consp a_189) (eq (car a_189) 'app)) (let* ((s_194 (nth 3 a_189))) s_194))
     (t (error "bottega: App.render has no case for these arguments"))))
 
-(defun scalpello-sdk-session--Screen.title (a_196)
+(defun scalpello-sdk-session--Page.lines (a_196)
   (cond
-    ((and (consp a_196) (eq (car a_196) 'screen)) (let* ((s_198 (nth 1 a_196))) s_198))
-    (t (error "bottega: Screen.title has no case for these arguments"))))
+    ((and (consp a_196) (eq (car a_196) 'page)) (let* ((s_198 (nth 1 a_196))) s_198))
+    (t (error "bottega: Page.lines has no case for these arguments"))))
 
-(defun scalpello-sdk-session--Screen.rows (a_201)
+(defun scalpello-sdk-session--page-text/match1707 (_a_200 a_201)
   (cond
-    ((and (consp a_201) (eq (car a_201) 'screen)) (let* ((s_204 (nth 2 a_201))) s_204))
-    (t (error "bottega: Screen.rows has no case for these arguments"))))
+    ((null a_201) "")
+    ((consp a_201)
+      (let* ((s_206 (car a_201)) (s_207 (cdr a_201)))
+        (scalpello-sdk-session--concat
+          (scalpello-sdk-session--spans-text (scalpello-sdk-session--Laid.spans s_206))
+          (scalpello-sdk-session--more-lines s_207))))
+    (t (error "bottega: page-text/match1707 has no case for these arguments"))))
 
-(defun scalpello-sdk-session--captions (a_206)
+(defun scalpello-sdk-session--App.start (a_208)
   (cond
-    ((null a_206) "")
-    ((consp a_206)
-      (let* ((s_209 (car a_206)) (s_210 (cdr a_206)))
+    ((and (consp a_208) (eq (car a_208) 'app)) (let* ((s_211 (nth 1 a_208))) s_211))
+    (t (error "bottega: App.start has no case for these arguments"))))
+
+(defun scalpello-sdk-session--Laid.spans (a_215)
+  (cond
+    ((and (consp a_215) (eq (car a_215) 'laid)) (let* ((s_219 (nth 3 a_215))) s_219))
+    (t (error "bottega: Laid.spans has no case for these arguments"))))
+
+(defun scalpello-sdk-session--spans-text (a_221)
+  (cond
+    ((null a_221) "")
+    ((consp a_221)
+      (let* ((s_222 (car a_221)) (s_223 (cdr a_221)))
+        (scalpello-sdk-session--concat
+          (scalpello-sdk-session--Span.text s_222)
+          (scalpello-sdk-session--spans-text s_223))))
+    (t (error "bottega: spans-text has no case for these arguments"))))
+
+(defun scalpello-sdk-session--more-lines (a_224)
+  (cond
+    ((null a_224) "")
+    ((consp a_224)
+      (let* ((s_227 (car a_224)) (s_228 (cdr a_224)))
         (scalpello-sdk-session--concat
           "\n"
           (scalpello-sdk-session--concat
-            (scalpello-sdk-session--Row.caption s_209)
-            (scalpello-sdk-session--captions s_210)))))
-    (t (error "bottega: captions has no case for these arguments"))))
+            (scalpello-sdk-session--spans-text (scalpello-sdk-session--Laid.spans s_227))
+            (scalpello-sdk-session--more-lines s_228)))))
+    (t (error "bottega: more-lines has no case for these arguments"))))
 
-(defun scalpello-sdk-session--App.start (a_211)
+(defun scalpello-sdk-session--Span.text (a_229)
   (cond
-    ((and (consp a_211) (eq (car a_211) 'app)) (let* ((s_214 (nth 1 a_211))) s_214))
-    (t (error "bottega: App.start has no case for these arguments"))))
-
-(defun scalpello-sdk-session--Row.caption (a_218)
-  (cond
-    ((and (consp a_218) (eq (car a_218) 'row)) (let* ((s_221 (nth 2 a_218))) s_221))
-    (t (error "bottega: Row.caption has no case for these arguments"))))
+    ((and (consp a_229) (eq (car a_229) 'span)) (let* ((s_231 (nth 2 a_229))) s_231))
+    (t (error "bottega: Span.text has no case for these arguments"))))
 
 (provide 'scalpello-sdk-session)
 ;;; scalpello-sdk-session.el ends here

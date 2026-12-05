@@ -118,6 +118,10 @@ Prometheus attraverso delle sonde; la prima è Traefik. Il titolo dice subito se
 peggiori stanno in cima, e un servizio non può «soffrire» senza la prova di quale segnale ha passato
 il limite.
 
+Limes è anche la prima pagina scritta con il layout dell'SDK (`sdk/layout.rkt`): l'applicazione scrive
+componenti fatti di celle con un tono, la geometria la calcola bottega una volta per tutte, e a Emacs
+resta la pittura, cioè una tabella da tono a faccia.
+
 Il backend è sul ramo `verso-emacs` di bottega.
 
 Il codice è in inglese: nomi, commenti, messaggi. Il sito e questa pagina restano, per ora, in italiano.

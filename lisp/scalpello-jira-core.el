@@ -90,7 +90,7 @@
 
 (defun scalpello-jira-core-from-list (a_46)
   (let* ((s_47 a_46))
-    (scalpello-jira-core--from-list/match3111
+    (scalpello-jira-core--from-list/match3516
       s_47
       (scalpello-jira-core--all-of (lambda (a_48) (scalpello-jira-core-issue-from a_48)) s_47))))
 
@@ -357,23 +357,26 @@
         (scalpello-jira-core-Model.opened s_163))
       (cons (list 'action "g" "reload" (list 'reload)) nil))))
 
+(defun scalpello-jira-core-render-page (a_167)
+  (let* ((s_168 a_167)) (scalpello-jira-core--screen-page (scalpello-jira-core-render s_168))))
+
 (defun scalpello-jira-core-jira ()
   (list
     'app
     (list 'step (list 'model nil nil nil) (cons (list 'call "list" "jira/list" nil) nil))
-    (lambda (a_167) (lambda (a_168) (scalpello-jira-core-update a_167 a_168)))
-    (lambda (a_169) (scalpello-jira-core-render a_169))
-    (lambda (a_170) (lambda (a_171) (scalpello-jira-core-from-world a_170 a_171)))))
+    (lambda (a_169) (lambda (a_170) (scalpello-jira-core-update a_169 a_170)))
+    (lambda (a_171) (scalpello-jira-core-render-page a_171))
+    (lambda (a_172) (lambda (a_173) (scalpello-jira-core-from-world a_172 a_173)))))
 
-(defun scalpello-jira-core-entry (a_172 a_173 a_174 a_175)
-  (let* ((s_176 a_172) (s_177 a_173) (s_178 a_174) (s_179 a_175))
+(defun scalpello-jira-core-entry (a_174 a_175 a_176 a_177)
+  (let* ((s_178 a_174) (s_179 a_175) (s_180 a_176) (s_181 a_177))
     (list
       'cell
-      (list 'text s_176)
+      (list 'text s_178)
       (list
         'cell
-        (list 'text s_177)
-        (list 'cell (list 'text s_178) (list 'cell (list 'text s_179) (list 'none)))))))
+        (list 'text s_179)
+        (list 'cell (list 'text s_180) (list 'cell (list 'text s_181) (list 'none)))))))
 
 (defun scalpello-jira-core-three-issues ()
   (list
@@ -395,206 +398,267 @@
         (scalpello-jira-core-entry "AV-3" "Write the README" "done" "Done in December.")
         (list 'none)))))
 
-(defun scalpello-jira-core-confirm (a_180)
+(defun scalpello-jira-core-confirm (a_182)
   (cond
-    ((and (consp a_180) (consp (cdr a_180)) (null (cdr (cdr a_180))))
-      (let* ((s_181 (car a_180)) (s_182 (car (cdr a_180))))
-        (list (list 'cell (list 'text s_181) (list 'cell (list 'text s_182) (list 'none))))))
+    ((and (consp a_182) (consp (cdr a_182)) (null (cdr (cdr a_182))))
+      (let* ((s_183 (car a_182)) (s_184 (car (cdr a_182))))
+        (list (list 'cell (list 'text s_183) (list 'cell (list 'text s_184) (list 'none))))))
     (t nil)))
 
-(defun scalpello-jira-core-first-choice (a_184)
+(defun scalpello-jira-core-first-choice (a_186)
   (cond
-    ((null a_184) nil)
-    ((consp a_184) (let* ((s_185 (car a_184))) (list (list 'text s_185))))
+    ((null a_186) nil)
+    ((consp a_186) (let* ((s_187 (car a_186))) (list (list 'text s_187))))
     (t (error "bottega: first-choice has no case for these arguments"))))
 
-(defun scalpello-jira-core-fake-jira (a_187)
+(defun scalpello-jira-core-fake-jira (a_189)
   (cond
-    ((and (consp a_187) (eq (car a_187) 'call))
-      (let* ((s_189 (nth 2 a_187)) (s_190 (nth 3 a_187)))
-        (if (scalpello-jira-core--same? s_189 "jira/list")
+    ((and (consp a_189) (eq (car a_189) 'call))
+      (let* ((s_191 (nth 2 a_189)) (s_192 (nth 3 a_189)))
+        (if (scalpello-jira-core--same? s_191 "jira/list")
           (list (scalpello-jira-core-three-issues))
-          (if (scalpello-jira-core--same? s_189 "jira/move")
-            (scalpello-jira-core-confirm s_190)
+          (if (scalpello-jira-core--same? s_191 "jira/move")
+            (scalpello-jira-core-confirm s_192)
             nil))))
-    ((and (consp a_187) (eq (car a_187) 'ask))
-      (let* ((s_193 (nth 3 a_187))) (scalpello-jira-core-first-choice s_193)))
-    ((and (consp a_187) (eq (car a_187) 'say)) nil)
+    ((and (consp a_189) (eq (car a_189) 'ask))
+      (let* ((s_195 (nth 3 a_189))) (scalpello-jira-core-first-choice s_195)))
+    ((and (consp a_189) (eq (car a_189) 'say)) nil)
     (t (error "bottega: fake-jira has no case for these arguments"))))
 
-(defun scalpello-jira-core-stubborn-jira (a_195)
+(defun scalpello-jira-core-stubborn-jira (a_197)
   (cond
-    ((and (consp a_195) (eq (car a_195) 'ask)) (list (list 'text "done")))
-    (t (let* ((s_199 a_195)) (scalpello-jira-core-fake-jira s_199)))))
+    ((and (consp a_197) (eq (car a_197) 'ask)) (list (list 'text "done")))
+    (t (let* ((s_201 a_197)) (scalpello-jira-core-fake-jira s_201)))))
 
-(defun scalpello-jira-core-Issue.description (a_200)
+(defun scalpello-jira-core-Issue.description (a_202)
   (cond
-    ((and (consp a_200) (eq (car a_200) 'issue)) (let* ((s_204 (nth 4 a_200))) s_204))
+    ((and (consp a_202) (eq (car a_202) 'issue)) (let* ((s_206 (nth 4 a_202))) s_206))
     (t (error "bottega: Issue.description has no case for these arguments"))))
 
-(defun scalpello-jira-core-Issue.id (a_205)
+(defun scalpello-jira-core-Issue.id (a_207)
   (cond
-    ((and (consp a_205) (eq (car a_205) 'issue)) (let* ((s_206 (nth 1 a_205))) s_206))
+    ((and (consp a_207) (eq (car a_207) 'issue)) (let* ((s_208 (nth 1 a_207))) s_208))
     (t (error "bottega: Issue.id has no case for these arguments"))))
 
-(defun scalpello-jira-core-Issue.status (a_210)
+(defun scalpello-jira-core-Issue.status (a_212)
   (cond
-    ((and (consp a_210) (eq (car a_210) 'issue)) (let* ((s_213 (nth 3 a_210))) s_213))
+    ((and (consp a_212) (eq (car a_212) 'issue)) (let* ((s_215 (nth 3 a_212))) s_215))
     (t (error "bottega: Issue.status has no case for these arguments"))))
 
-(defun scalpello-jira-core-Issue.title (a_215)
+(defun scalpello-jira-core-Issue.title (a_217)
   (cond
-    ((and (consp a_215) (eq (car a_215) 'issue)) (let* ((s_217 (nth 2 a_215))) s_217))
+    ((and (consp a_217) (eq (car a_217) 'issue)) (let* ((s_219 (nth 2 a_217))) s_219))
     (t (error "bottega: Issue.title has no case for these arguments"))))
 
-(defun scalpello-jira-core-Model.items (a_220)
+(defun scalpello-jira-core-Model.items (a_222)
   (cond
-    ((and (consp a_220) (eq (car a_220) 'model)) (let* ((s_221 (nth 1 a_220))) s_221))
+    ((and (consp a_222) (eq (car a_222) 'model)) (let* ((s_223 (nth 1 a_222))) s_223))
     (t (error "bottega: Model.items has no case for these arguments"))))
 
-(defun scalpello-jira-core-Model.moving (a_224)
+(defun scalpello-jira-core-Model.moving (a_226)
   (cond
-    ((and (consp a_224) (eq (car a_224) 'model)) (let* ((s_227 (nth 3 a_224))) s_227))
+    ((and (consp a_226) (eq (car a_226) 'model)) (let* ((s_229 (nth 3 a_226))) s_229))
     (t (error "bottega: Model.moving has no case for these arguments"))))
 
-(defun scalpello-jira-core-Model.opened (a_228)
+(defun scalpello-jira-core-Model.opened (a_230)
   (cond
-    ((and (consp a_228) (eq (car a_228) 'model)) (let* ((s_230 (nth 2 a_228))) s_230))
+    ((and (consp a_230) (eq (car a_230) 'model)) (let* ((s_232 (nth 2 a_230))) s_232))
     (t (error "bottega: Model.opened has no case for these arguments"))))
 
-(defun scalpello-jira-core-Status.name (a_232)
+(defun scalpello-jira-core-Status.name (a_234)
   (cond
-    ((and (consp a_232) (eq (car a_232) 'to-do)) "to-do")
-    ((and (consp a_232) (eq (car a_232) 'in-progress)) "in-progress")
-    ((and (consp a_232) (eq (car a_232) 'in-review)) "in-review")
-    ((and (consp a_232) (eq (car a_232) 'done)) "done")
+    ((and (consp a_234) (eq (car a_234) 'to-do)) "to-do")
+    ((and (consp a_234) (eq (car a_234) 'in-progress)) "in-progress")
+    ((and (consp a_234) (eq (car a_234) 'in-review)) "in-review")
+    ((and (consp a_234) (eq (car a_234) 'done)) "done")
     (t (error "bottega: Status.name has no case for these arguments"))))
 
-(defun scalpello-jira-core-Transition.from (a_233)
+(defun scalpello-jira-core-Transition.from (a_235)
   (cond
-    ((and (consp a_233) (eq (car a_233) 'transition)) (let* ((s_234 (nth 1 a_233))) s_234))
+    ((and (consp a_235) (eq (car a_235) 'transition)) (let* ((s_236 (nth 1 a_235))) s_236))
     (t (error "bottega: Transition.from has no case for these arguments"))))
 
-(defun scalpello-jira-core-Transition.to (a_237)
+(defun scalpello-jira-core-Transition.to (a_239)
   (cond
-    ((and (consp a_237) (eq (car a_237) 'transition)) (let* ((s_239 (nth 2 a_237))) s_239))
+    ((and (consp a_239) (eq (car a_239) 'transition)) (let* ((s_241 (nth 2 a_239))) s_241))
     (t (error "bottega: Transition.to has no case for these arguments"))))
 
-(defun scalpello-jira-core--decide (a_241 a_242 a_243)
+(defun scalpello-jira-core--decide (a_243 a_244 a_245)
   (cond
-    (a_241 (let* ((s_245 a_242)) (funcall s_245 (list 'tt))))
-    ((not a_241) (let* ((s_249 a_243)) (funcall s_249 (list 'tt))))
+    (a_243 (let* ((s_247 a_244)) (funcall s_247 (list 'tt))))
+    ((not a_243) (let* ((s_251 a_245)) (funcall s_251 (list 'tt))))
     (t (error "bottega: decide has no case for these arguments"))))
 
-(defun scalpello-jira-core--filter (a_250 a_251)
+(defun scalpello-jira-core--filter (a_252 a_253)
   (cond
-    ((null a_251) nil)
-    ((consp a_251)
-      (let* ((s_255 a_250) (s_256 (car a_251)) (s_257 (cdr a_251)))
-        (if (funcall s_255 s_256)
-          (cons s_256 (scalpello-jira-core--filter s_255 s_257))
-          (scalpello-jira-core--filter s_255 s_257))))
+    ((null a_253) nil)
+    ((consp a_253)
+      (let* ((s_257 a_252) (s_258 (car a_253)) (s_259 (cdr a_253)))
+        (if (funcall s_257 s_258)
+          (cons s_258 (scalpello-jira-core--filter s_257 s_259))
+          (scalpello-jira-core--filter s_257 s_259))))
     (t (error "bottega: filter has no case for these arguments"))))
 
-(defun scalpello-jira-core--same? (a_258 a_259)
-  (let* ((s_260 a_258) (s_261 a_259))
-    (scalpello-jira-core--not (scalpello-jira-core--distinct? s_260 s_261))))
+(defun scalpello-jira-core--same? (a_260 a_261)
+  (let* ((s_262 a_260) (s_263 a_261))
+    (scalpello-jira-core--not (scalpello-jira-core--distinct? s_262 s_263))))
 
-(defun scalpello-jira-core--all-of (a_262 a_263)
+(defun scalpello-jira-core--all-of (a_264 a_265)
   (cond
-    ((and (consp a_263) (eq (car a_263) 'none)) (list nil))
-    ((and (consp a_263) (eq (car a_263) 'cell))
-      (let* ((s_267 a_262) (s_268 (nth 1 a_263)) (s_269 (nth 2 a_263)))
+    ((and (consp a_265) (eq (car a_265) 'none)) (list nil))
+    ((and (consp a_265) (eq (car a_265) 'cell))
+      (let* ((s_269 a_264) (s_270 (nth 1 a_265)) (s_271 (nth 2 a_265)))
         (scalpello-jira-core--together
-          (funcall s_267 s_268)
-          (scalpello-jira-core--all-of s_267 s_269))))
+          (funcall s_269 s_270)
+          (scalpello-jira-core--all-of s_269 s_271))))
     (t nil)))
 
-(defun scalpello-jira-core--from-list/match3111 (_a_273 a_274)
+(defun scalpello-jira-core--from-list/match3516 (_a_275 a_276)
   (cond
-    ((null a_274) (list 'not-understood "the list of issues"))
-    ((consp a_274) (let* ((s_277 (car a_274))) (list 'arrived s_277)))
-    (t (error "bottega: from-list/match3111 has no case for these arguments"))))
+    ((null a_276) (list 'not-understood "the list of issues"))
+    ((consp a_276) (let* ((s_279 (car a_276))) (list 'arrived s_279)))
+    (t (error "bottega: from-list/match3516 has no case for these arguments"))))
 
 (defun scalpello-jira-core--concat (a b) (concat a b))
 
-(defun scalpello-jira-core--map (a_280 a_281)
+(defun scalpello-jira-core--map (a_282 a_283)
   (cond
-    ((null a_281) nil)
-    ((consp a_281)
-      (let* ((s_287 a_280) (s_288 (car a_281)) (s_289 (cdr a_281)))
-        (cons (funcall s_287 s_288) (scalpello-jira-core--map s_287 s_289))))
+    ((null a_283) nil)
+    ((consp a_283)
+      (let* ((s_289 a_282) (s_290 (car a_283)) (s_291 (cdr a_283)))
+        (cons (funcall s_289 s_290) (scalpello-jira-core--map s_289 s_291))))
     (t (error "bottega: map has no case for these arguments"))))
 
-(defun scalpello-jira-core--toggle (a_290 a_291)
+(defun scalpello-jira-core--toggle (a_292 a_293)
   (cond
-    ((null a_291) (let* ((s_292 a_290)) (list s_292)))
-    ((consp a_291)
-      (let* ((s_293 a_290) (s_294 (car a_291)))
-        (if (scalpello-jira-core--same? s_294 s_293) nil (list s_293))))
+    ((null a_293) (let* ((s_294 a_292)) (list s_294)))
+    ((consp a_293)
+      (let* ((s_295 a_292) (s_296 (car a_293)))
+        (if (scalpello-jira-core--same? s_296 s_295) nil (list s_295))))
     (t (error "bottega: toggle has no case for these arguments"))))
 
-(defun scalpello-jira-core--pad (a_295 a_296)
-  (let* ((s_297 a_295) (s_298 a_296))
+(defun scalpello-jira-core--pad (a_297 a_298)
+  (let* ((s_299 a_297) (s_300 a_298))
     (scalpello-jira-core--concat
-      s_297
+      s_299
       (scalpello-jira-core--substring
         "                                        "
         0
-        (scalpello-jira-core--∸ s_298 (scalpello-jira-core--string-length s_297))))))
+        (scalpello-jira-core--∸ s_300 (scalpello-jira-core--string-length s_299))))))
 
-(defun scalpello-jira-core--listing (a_299 a_300 a_301 a_302 a_303)
+(defun scalpello-jira-core--listing (a_301 a_302 a_303 a_304 a_305)
   (cond
-    ((null a_302) nil)
-    ((consp a_302)
-      (let* ((s_312 a_299) (s_313 a_300) (s_314 a_301) (s_315 (car a_302)) (s_316 (cdr a_302)) (s_317 a_303))
+    ((null a_304) nil)
+    ((consp a_304)
+      (let* ((s_314 a_301) (s_315 a_302) (s_316 a_303) (s_317 (car a_304)) (s_318 (cdr a_304)) (s_319 a_305))
         (cons
-          (funcall s_313 s_315)
+          (funcall s_315 s_317)
           (scalpello-jira-core--++
             (scalpello-jira-core--details-if
-              (scalpello-jira-core--opened? (funcall s_312 s_315) s_317)
-              (funcall s_314 s_315))
-            (scalpello-jira-core--listing s_312 s_313 s_314 s_316 s_317)))))
+              (scalpello-jira-core--opened? (funcall s_314 s_317) s_319)
+              (funcall s_316 s_317))
+            (scalpello-jira-core--listing s_314 s_315 s_316 s_318 s_319)))))
     (t (error "bottega: listing has no case for these arguments"))))
+
+(defun scalpello-jira-core--screen-page (a_320)
+  (let* ((s_322 a_320))
+    (list
+      'page
+      (cons
+        (list
+          'laid
+          (list 'heading-line)
+          nil
+          (cons (list 'span (list 'neutral) (scalpello-jira-core--Screen.title s_322)) nil)
+          nil)
+        (scalpello-jira-core--rows-laid (scalpello-jira-core--Screen.rows s_322)))
+      (scalpello-jira-core--Screen.anywhere s_322))))
 
 (defun scalpello-jira-core--distinct? (a b) (not (string= a b)))
 
-(defun scalpello-jira-core--not (a_320)
-  (cond (a_320 nil) ((not a_320) t) (t (error "bottega: not has no case for these arguments"))))
+(defun scalpello-jira-core--not (a_325)
+  (cond (a_325 nil) ((not a_325) t) (t (error "bottega: not has no case for these arguments"))))
 
-(defun scalpello-jira-core--together (a_321 a_322)
+(defun scalpello-jira-core--together (a_326 a_327)
   (cond
-    ((and (consp a_321) (consp a_322))
-      (let* ((s_324 (car a_321)) (s_325 (car a_322))) (list (cons s_324 s_325))))
+    ((and (consp a_326) (consp a_327))
+      (let* ((s_329 (car a_326)) (s_330 (car a_327))) (list (cons s_329 s_330))))
     (t nil)))
 
 (defun scalpello-jira-core--string-length (s) (length s))
 
-(defun scalpello-jira-core--∸ (a_330 a_331) (max 0 (- a_330 a_331)))
+(defun scalpello-jira-core--∸ (a_335 a_336) (max 0 (- a_335 a_336)))
 
 (defun scalpello-jira-core--substring (s a b)
   (let* ((n (length s)) (a (min a n))) (substring s a (max a (min b n)))))
 
-(defun scalpello-jira-core--opened? (a_335 a_336)
+(defun scalpello-jira-core--opened? (a_340 a_341)
   (cond
-    ((null a_336) nil)
-    ((consp a_336)
-      (let* ((s_338 a_335) (s_339 (car a_336))) (scalpello-jira-core--same? s_339 s_338)))
+    ((null a_341) nil)
+    ((consp a_341)
+      (let* ((s_343 a_340) (s_344 (car a_341))) (scalpello-jira-core--same? s_344 s_343)))
     (t (error "bottega: opened? has no case for these arguments"))))
 
-(defun scalpello-jira-core--details-if (a_340 a_341)
+(defun scalpello-jira-core--details-if (a_345 a_346)
   (cond
-    (a_340 (let* ((s_343 a_341)) s_343))
-    ((not a_340) nil)
+    (a_345 (let* ((s_348 a_346)) s_348))
+    ((not a_345) nil)
     (t (error "bottega: details-if has no case for these arguments"))))
 
-(defun scalpello-jira-core--++ (a_346 a_347)
+(defun scalpello-jira-core--++ (a_351 a_352)
   (cond
-    ((null a_346) (let* ((s_349 a_347)) s_349))
-    ((consp a_346)
-      (let* ((s_351 (car a_346)) (s_352 (cdr a_346)) (s_353 a_347))
-        (cons s_351 (scalpello-jira-core--++ s_352 s_353))))
+    ((null a_351) (let* ((s_354 a_352)) s_354))
+    ((consp a_351)
+      (let* ((s_356 (car a_351)) (s_357 (cdr a_351)) (s_358 a_352))
+        (cons s_356 (scalpello-jira-core--++ s_357 s_358))))
     (t (error "bottega: ++ has no case for these arguments"))))
+
+(defun scalpello-jira-core--Screen.title (a_359)
+  (cond
+    ((and (consp a_359) (eq (car a_359) 'screen)) (let* ((s_361 (nth 1 a_359))) s_361))
+    (t (error "bottega: Screen.title has no case for these arguments"))))
+
+(defun scalpello-jira-core--Screen.rows (a_364)
+  (cond
+    ((and (consp a_364) (eq (car a_364) 'screen)) (let* ((s_367 (nth 2 a_364))) s_367))
+    (t (error "bottega: Screen.rows has no case for these arguments"))))
+
+(defun scalpello-jira-core--rows-laid (a_369)
+  (cond
+    ((null a_369) nil)
+    ((consp a_369)
+      (let* ((s_372 (car a_369)) (s_373 (cdr a_369)))
+        (cons (scalpello-jira-core--row-laid s_372) (scalpello-jira-core--rows-laid s_373))))
+    (t (error "bottega: rows-laid has no case for these arguments"))))
+
+(defun scalpello-jira-core--Screen.anywhere (a_374)
+  (cond
+    ((and (consp a_374) (eq (car a_374) 'screen)) (let* ((s_378 (nth 3 a_374))) s_378))
+    (t (error "bottega: Screen.anywhere has no case for these arguments"))))
+
+(defun scalpello-jira-core--row-laid (a_379)
+  (let* ((s_381 a_379))
+    (list
+      'laid
+      (list 'row-line)
+      (list (scalpello-jira-core--Row.id s_381))
+      (cons (list 'span (list 'neutral) (scalpello-jira-core--Row.caption s_381)) nil)
+      (scalpello-jira-core--Row.actions s_381))))
+
+(defun scalpello-jira-core--Row.id (a_382)
+  (cond
+    ((and (consp a_382) (eq (car a_382) 'row)) (let* ((s_384 (nth 1 a_382))) s_384))
+    (t (error "bottega: Row.id has no case for these arguments"))))
+
+(defun scalpello-jira-core--Row.caption (a_387)
+  (cond
+    ((and (consp a_387) (eq (car a_387) 'row)) (let* ((s_390 (nth 2 a_387))) s_390))
+    (t (error "bottega: Row.caption has no case for these arguments"))))
+
+(defun scalpello-jira-core--Row.actions (a_392)
+  (cond
+    ((and (consp a_392) (eq (car a_392) 'row)) (let* ((s_396 (nth 3 a_392))) s_396))
+    (t (error "bottega: Row.actions has no case for these arguments"))))
 
 (provide 'scalpello-jira-core)
 ;;; scalpello-jira-core.el ends here

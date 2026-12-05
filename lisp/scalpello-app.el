@@ -4,8 +4,16 @@
 ;; An application written in bottega (sdk/app.rkt) is made of data and
 ;; pure functions: a model, how a message changes it, how it is shown.
 ;; This file is its shell, one for all applications: it gives it a
-;; buffer, draws the screen it describes, turns its keys into messages,
+;; buffer, paints the page it describes, turns its keys into messages,
 ;; carries out its requests and brings back the answers.
+;;
+;; The page arrives already laid out (sdk/layout.rkt): lines made of
+;; spans, each span with a tone.  Where things go was decided there, and
+;; proved there on examples; the shell adds no space and moves nothing.
+;; What it decides is the look: `scalpello-app-tone-faces' says which
+;; face each tone gets, for every application at once.  It is the
+;; stylesheet, and like a stylesheet it can change without touching
+;; what is written on the page.
 ;;
 ;; What the shell does NOT do, because Emacs already does: moving and
 ;; searching in the buffer (C-n, C-s, M-<...), closing the window (q,
@@ -15,7 +23,7 @@
 ;;
 ;; Everything that passes between core and shell is data.  That is why
 ;; an application can be driven without a keyboard too, with three
-;; functions: `scalpello-app-look' returns what is seen (the screen as
+;; functions: `scalpello-app-look' returns what is seen (the page as
 ;; described, with the keys that hold row by row, and the pending
 ;; question if there is one), `scalpello-app-press' presses a key going
 ;; through the real keymap, `scalpello-app-answer' answers a question
@@ -41,12 +49,31 @@
 
 (defvar-local scalpello-app--app nil "The application of this buffer.")
 (defvar-local scalpello-app--model nil "Its model, now.")
-(defvar-local scalpello-app--screen nil "The screen drawn last.")
+(defvar-local scalpello-app--page nil "The page painted last.")
 (defvar-local scalpello-app--services nil "Alist NAME → function (ARGUMENTS REPLY).")
 (defvar-local scalpello-app--said nil "What the application said, latest first.")
 
 (defvar-local scalpello-app--question nil
   "The pending question, if any: (LABEL WHAT CHOICES).")
+
+(defcustom scalpello-app-tone-faces
+  '((neutral . nil)
+    (good . success)
+    (caution . warning)
+    (bad . error)
+    (muted . shadow))
+  "The face of each tone, for every application.
+An application says what a piece of text means (sdk/app.rkt: Tone);
+this table says how that looks.  The faces named here are the ones the
+Ocra theme colours as outcomes."
+  :type '(alist :key-type symbol :value-type (choice face (const nil)))
+  :group 'faces)
+
+(defcustom scalpello-app-role-faces
+  '((heading-line . bold))
+  "The face added to every span of a line, by the role of the line."
+  :type '(alist :key-type symbol :value-type face)
+  :group 'faces)
 
 (defvar scalpello-app--driven nil
   "Non-nil while the application is driven with `scalpello-app-press'.
@@ -68,17 +95,29 @@ in `scalpello-app-look' and is answered with `scalpello-app-answer'.")
         ((consp x) (list 'cell (scalpello-app--datum (car x)) (scalpello-app--datum (cdr x))))
         (t (list 'text (format "%s" x)))))
 
-;;;; Drawing
+;;;; Painting
 
-(defun scalpello-app--row-here ()
-  "The row of the screen point is on, or nil."
+;; A page is (page LINES ANYWHERE); a line is (laid ROLE ID SPANS ACTIONS),
+;; where ID is nil or a list of one string; a span is (span TONE TEXT).
+
+(defun scalpello-app--line-id (line)
+  "The id of LINE, or nil if point cannot rest on it."
+  (car (nth 2 line)))
+
+(defun scalpello-app--line-text (line)
+  "The text of LINE, tones aside."
+  (mapconcat (lambda (span) (nth 2 span)) (nth 3 line) ""))
+
+(defun scalpello-app--line-here ()
+  "The line of the page point is on, if it has an id; else nil."
   (let ((key (get-text-property (line-beginning-position) 'scalpello-key)))
     (and key
-         (cl-find key (nth 2 scalpello-app--screen) :key #'cadr :test #'equal))))
+         (cl-find key (nth 1 scalpello-app--page)
+                  :key #'scalpello-app--line-id :test #'equal))))
 
 (defun scalpello-app--actions-here ()
-  "The actions that hold now: those of the row, then those of anywhere."
-  (append (nth 3 (scalpello-app--row-here)) (nth 3 scalpello-app--screen)))
+  "The actions that hold now: those of the line, then those of anywhere."
+  (append (nth 4 (scalpello-app--line-here)) (nth 2 scalpello-app--page)))
 
 (defun scalpello-app--hints ()
   "The keys that hold where point is, for the line at the top of the window."
@@ -86,8 +125,8 @@ in `scalpello-app-look' and is answered with `scalpello-app-answer'.")
              (scalpello-app--actions-here) ""))
 
 (defun scalpello-app--go-to-row (key)
-  "Move point to the start of the row KEY; nil if there is none."
-  ;; row by row, with `equal': two equal strings are not the same object
+  "Move point to the start of the line whose id is KEY; nil if there is none."
+  ;; line by line, with `equal': two equal strings are not the same object
   (let ((where (save-excursion
                  (goto-char (point-min))
                  (cl-loop until (eobp)
@@ -96,25 +135,42 @@ in `scalpello-app-look' and is answered with `scalpello-app-answer'.")
                           do (forward-line 1)))))
     (and where (goto-char where))))
 
+(defun scalpello-app--paint (line)
+  "Insert LINE at point: each span with the face of its tone, the line with its id."
+  (let ((start (point))
+        (role-face (alist-get (car (nth 1 line)) scalpello-app-role-faces)))
+    (dolist (span (nth 3 line))
+      (let ((faces (delq nil (list (alist-get (car (nth 1 span)) scalpello-app-tone-faces)
+                                   role-face))))
+        (insert (if faces (propertize (nth 2 span) 'face faces) (nth 2 span)))))
+    (when-let ((id (scalpello-app--line-id line)))
+      (put-text-property start (point) 'scalpello-key id))))
+
 (defun scalpello-app--redraw ()
-  "Rewrite the buffer from the model, and put point back on its row."
-  (let* ((screen (scalpello-sdk-app-app-screen scalpello-app--app scalpello-app--model))
+  "Repaint the buffer from the model, and put point back on its line."
+  (let* ((page (scalpello-sdk-app-app-page scalpello-app--app scalpello-app--model))
+         (lines (nth 1 page))
          (key (get-text-property (line-beginning-position) 'scalpello-key))
-         (inhibit-read-only t))
-    (setq scalpello-app--screen screen)
+         (inhibit-read-only t)
+         (first t))
+    (setq scalpello-app--page page)
     (erase-buffer)
-    (insert (propertize (nth 1 screen) 'face 'bold))
-    (dolist (row (nth 2 screen))
-      (insert "\n" (propertize (nth 2 row) 'scalpello-key (nth 1 row))))
-    ;; every key the screen names leads to the same command, which looks where point is
+    (dolist (line lines)
+      (unless first (insert "\n"))
+      (setq first nil)
+      (scalpello-app--paint line))
+    ;; every key the page names leads to the same command, which looks where point is
     (let ((map (make-sparse-keymap)))
       (set-keymap-parent map scalpello-app-mode-map)
-      (dolist (a (append (cl-mapcan (lambda (r) (copy-sequence (nth 3 r))) (nth 2 screen))
-                         (nth 3 screen)))
+      (dolist (a (append (cl-mapcan (lambda (l) (copy-sequence (nth 4 l))) lines)
+                         (nth 2 page)))
         (keymap-set map (nth 1 a) #'scalpello-app-key))
       (use-local-map map))
+    ;; back where it was; the first time, on the first line it can rest on
     (or (and key (scalpello-app--go-to-row key))
-        (progn (goto-char (point-min)) (forward-line 1)))))
+        (when-let ((first-id (cl-some #'scalpello-app--line-id lines)))
+          (scalpello-app--go-to-row first-id))
+        (goto-char (point-min)))))
 
 ;;;; The loop: a step, its requests, the answers
 
@@ -185,17 +241,23 @@ the list of arguments, and the function to call with the answer."
 
 (defun scalpello-app-look (&optional buffer)
   "What is seen in the application of BUFFER (or of the current buffer).
-A plist: :title, :rows (each one KEY, CAPTION and its keys as pairs
+A plist: :title, :rows (each one ID, TEXT and its keys as pairs
 \(KEY . NAME)), :anywhere (the keys that hold on every row), :point (the
-key of the row point is on), :said (the last word said) and :question
+id of the row point is on), :said (the last word said) and :question
 \(WHAT and the CHOICES, if a question awaits an answer).  It is the
-screen the core described, not the text read back from the buffer."
+page the core described, not the text read back from the buffer."
   (with-current-buffer (or buffer (current-buffer))
-    (let ((keys (lambda (actions) (mapcar (lambda (a) (cons (nth 1 a) (nth 2 a))) actions))))
-      (list :title (nth 1 scalpello-app--screen)
-            :rows (mapcar (lambda (r) (list (nth 1 r) (nth 2 r) (funcall keys (nth 3 r))))
-                          (nth 2 scalpello-app--screen))
-            :anywhere (funcall keys (nth 3 scalpello-app--screen))
+    (let ((keys (lambda (actions) (mapcar (lambda (a) (cons (nth 1 a) (nth 2 a))) actions)))
+          (lines (nth 1 scalpello-app--page)))
+      (list :title (when-let ((heading (or (cl-find 'heading-line lines :key #'caadr)
+                                           (car lines))))
+                     (scalpello-app--line-text heading))
+            :rows (cl-loop for line in lines
+                           when (scalpello-app--line-id line)
+                           collect (list (scalpello-app--line-id line)
+                                         (scalpello-app--line-text line)
+                                         (funcall keys (nth 4 line))))
+            :anywhere (funcall keys (nth 2 scalpello-app--page))
             :point (get-text-property (line-beginning-position) 'scalpello-key)
             :said (car scalpello-app--said)
             :question (and scalpello-app--question (cdr scalpello-app--question))))))

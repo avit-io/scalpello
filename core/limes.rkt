@@ -1,6 +1,6 @@
 #lang bottega
 (require bottega/lib/text "../sdk/position.rkt" "../sdk/app.rkt" "../sdk/boundary.rkt"
-         "../sdk/listing.rkt" "../sdk/session.rkt")
+         "../sdk/listing.rkt" "../sdk/layout.rkt" "../sdk/session.rkt")
 ; Limes: is everything well, and if not, where does it hurt?
 ;
 ; The limes was the frontier of Rome: a line of watchtowers, each in sight of the next. Here it is
@@ -320,43 +320,56 @@
     (fine (all-measures r))))
 
 ; --- rendering ---
+; The page is written with the components of sdk/layout.rkt: cells with a tone, and no widths.
+
+; §tones
+; What a condition means for whoever looks: the word comes from here, the colour from Emacs.
+(claim tone-of (→ Condition Tone))
+(define (tone-of c)
+  (match c
+    ((suffering _ _) bad)
+    (silent caution)
+    (blind muted)
+    ((strained _ _) caution)
+    (fine good)))
 
 ; One signal against its limit, for the opened service.
-(claim against (→ Nat Nat String))
+(claim against (→ Nat Nat Span))
 (define (against lim x)
-  (if (<? lim x) "beyond" (if (near? lim x) "near" "within")))
+  (if (<? lim x)
+      (toned bad "beyond")
+      (if (near? lim x) (toned caution "near") (toned good "within"))))
 
-(claim signal-line (→ Signal (Maybe Nat) (Maybe Nat) String))
-(define (signal-line s lim v)
-  (concat "    "
-          (concat (pad (signal-name s) 8)
-                  (match* (v lim)
-                    ((nothing _) "not measured")
-                    (((just x) nothing) (value-text s x))
-                    (((just x) (just l))
-                     (concat (pad (value-text s x) 10)
-                             (concat (pad (concat "limit " (value-text s l)) 16)
-                                     (against l x))))))))
+(claim signal-cells (→ Signal (Maybe Nat) (Maybe Nat) (List Span)))
+(define (signal-cells s lim v)
+  (:: (plain (signal-name s))
+      (match* (v lim)
+        ((nothing _) (list (toned muted "not measured")))
+        (((just x) nothing) (list (plain (value-text s x))))
+        (((just x) (just l))
+         (list (plain (value-text s x))
+               (plain (concat "limit " (value-text s l)))
+               (against l x))))))
 
-(claim detail-rows (→ Objective Reading (List (Row Message))))
-(define (detail-rows o r)
-  (list (row (concat (Reading.service r) "/rate")
-             (signal-line the-rate nothing (Reading.rate r)) nil)
-        (row (concat (Reading.service r) "/errors")
-             (signal-line the-errors (just (Objective.max-errors o)) (Reading.errors r)) nil)
-        (row (concat (Reading.service r) "/p95")
-             (signal-line the-duration (just (Objective.max-duration o)) (Reading.duration r)) nil)))
+(claim signal-items (→ Objective Reading (List (Item Message))))
+(define (signal-items o r)
+  (list (item (concat (Reading.service r) "/rate")
+              (signal-cells the-rate nothing (Reading.rate r)) nil)
+        (item (concat (Reading.service r) "/errors")
+              (signal-cells the-errors (just (Objective.max-errors o)) (Reading.errors r)) nil)
+        (item (concat (Reading.service r) "/p95")
+              (signal-cells the-duration (just (Objective.max-duration o)) (Reading.duration r)) nil)))
 
-(claim reading-row (→ Objective Reading (Row Message)))
-(define (reading-row o r)
-  (row (Reading.service r)
-       (concat (pad (Reading.service r) 18)
-               (concat (pad (condition-word (judge o r)) 11)
-                       (reason (judge o r) r)))
-       (list (action "RET" "signals" (open (Reading.service r))))))
-
-(claim reading-id (→ Reading String))
-(define (reading-id r) (Reading.service r))
+; A service on the page: its name, its condition, the reason; below, when open, its signals.
+(claim reading-entry (→ Objective Reading (Entry Message)))
+(define (reading-entry o r)
+  (entry (item (Reading.service r)
+               (list (plain (Reading.service r))
+                     (toned (tone-of (judge o r)) (condition-word (judge o r)))
+                     (plain (reason (judge o r) r)))
+               (list (action "RET" "signals" (open (Reading.service r)))))
+         (signal-items o r)))
+; §
 
 ; §headline
 ; How many services are in a condition of that rank.
@@ -388,14 +401,22 @@
                    (++ (part (count o 2 rs) "blind")
                        (part (count o 3 rs) "strained"))))))
 
-(claim headline (→ Model String))
+; The tone of the title is that of the worst thing on the page.
+(claim worst-tone (→ Objective (List Reading) Tone))
+(define (worst-tone o rs)
+  (if (nat=? (count o 0 rs) 0)
+      (if (nat=? (+ (count o 1 rs) (+ (count o 2 rs) (count o 3 rs))) 0) good caution)
+      bad))
+
+(claim headline (→ Model Span))
 (define (headline m)
   (match* ((Model.readings m) (Model.trouble m))
-    ((nothing nothing) "Limes: reading...")
-    ((nothing (just why)) (concat "The limes cannot be read: " why))
-    (((just rs) nothing) (headline-of (Model.objective m) rs))
+    ((nothing nothing) (toned muted "Limes: reading..."))
+    ((nothing (just why)) (toned bad (concat "The limes cannot be read: " why)))
+    (((just rs) nothing) (toned (worst-tone (Model.objective m) rs) (headline-of (Model.objective m) rs)))
     (((just rs) (just why))
-     (concat (headline-of (Model.objective m) rs) (concat " (stale: " (concat why ")"))))))
+     (toned caution
+            (concat (headline-of (Model.objective m) rs) (concat " (stale: " (concat why ")")))))))
 ; §
 
 (claim readings-or-none (→ (Maybe (List Reading)) (List Reading)))
@@ -405,15 +426,23 @@
     ((just xs) xs)))
 
 ; §render
-(claim render (→ Model (Screen Message)))
-(define (render m)
-  (screen (headline m)
-          (listing reading-id
-                   (reading-row (Model.objective m))
-                   (detail-rows (Model.objective m))
-                   (worst-first (Model.objective m) (readings-or-none (Model.readings m)))
-                   (Model.opened m))
+(claim entries-of (→ Objective (List Reading) (List (Entry Message))))
+(define (entries-of o rs)
+  (match rs
+    (nil nil)
+    ((:: r rest) (:: (reading-entry o r) (entries-of o rest)))))
+
+(claim view (→ Model (Layout Message)))
+(define (view m)
+  (layout (list (heading (headline m))
+                (table (entries-of (Model.objective m)
+                                   (worst-first (Model.objective m)
+                                                (readings-or-none (Model.readings m))))
+                       (Model.opened m)))
           (list (action "g" "reload" reload))))
+
+(claim render (→ Model (Page Message)))
+(define (render m) (lay-out (view m)))
 
 ; The application, given the objective: errors out of a thousand, and milliseconds.
 (claim limes (→ Nat Nat (App Model Message)))
@@ -476,19 +505,19 @@
 ; When all is well the title says so, and that is the whole page.
 (claim all-is-well
   (≡ (session watch quiet-evening nil)
-     "All is well: 3 services within their objectives\napi               fine       errors 0.1%, p95 120ms, rate 720/min\ncheckout          fine       errors 0.0%, p95 210ms, rate 90/min\nsearch            fine       errors 0.2%, p95 95ms, rate 300/min"))
+     "All is well: 3 services within their objectives\napi       fine  errors 0.1%, p95 120ms, rate 720/min\ncheckout  fine  errors 0.0%, p95 210ms, rate 90/min\nsearch    fine  errors 0.2%, p95 95ms, rate 300/min"))
 (define all-is-well auto)
 
 ; When it is not, the title counts what is wrong and the worst comes first.
 (claim where-it-hurts
   (≡ (session watch bad-night nil)
-     "1 suffering, 1 silent, 1 blind, 1 strained, of 5 services\ncheckout          suffering  errors 7.2%, limit 1.0%, and 1 more\nreports           silent     no request reaches it\nqueue             blind      no probe measures its errors or its duration\nsearch            strained   near the limit: errors 0.2%, p95 450ms, rate 300/min\napi               fine       errors 0.1%, p95 120ms, rate 720/min"))
+     "1 suffering, 1 silent, 1 blind, 1 strained, of 5 services\ncheckout  suffering  errors 7.2%, limit 1.0%, and 1 more\nreports   silent     no request reaches it\nqueue     blind      no probe measures its errors or its duration\nsearch    strained   near the limit: errors 0.2%, p95 450ms, rate 300/min\napi       fine       errors 0.1%, p95 120ms, rate 720/min"))
 (define where-it-hurts auto)
 
 ; RET on a service shows each signal against its limit.
 (claim one-opened
   (≡ (session watch bad-night (list (open "checkout")))
-     "1 suffering, 1 silent, 1 blind, 1 strained, of 5 services\ncheckout          suffering  errors 7.2%, limit 1.0%, and 1 more\n    rate    90/min\n    errors  7.2%      limit 1.0%      beyond\n    p95     840ms     limit 500ms     beyond\nreports           silent     no request reaches it\nqueue             blind      no probe measures its errors or its duration\nsearch            strained   near the limit: errors 0.2%, p95 450ms, rate 300/min\napi               fine       errors 0.1%, p95 120ms, rate 720/min"))
+     "1 suffering, 1 silent, 1 blind, 1 strained, of 5 services\ncheckout  suffering  errors 7.2%, limit 1.0%, and 1 more\n    rate    90/min\n    errors  7.2%    limit 1.0%   beyond\n    p95     840ms   limit 500ms  beyond\nreports   silent     no request reaches it\nqueue     blind      no probe measures its errors or its duration\nsearch    strained   near the limit: errors 0.2%, p95 450ms, rate 300/min\napi       fine       errors 0.1%, p95 120ms, rate 720/min"))
 (define one-opened auto)
 
 ; If Prometheus does not answer, the page does not pretend that all is well.

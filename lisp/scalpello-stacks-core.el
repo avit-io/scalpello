@@ -60,14 +60,14 @@
 
 (defun scalpello-stacks-core-health-steady (a_17 a_18)
   (let* ((s_19 a_17) (s_20 a_18))
-    (scalpello-stacks-core--health-steady/match1994
+    (scalpello-stacks-core--health-steady/match2399
       s_19
       s_20
       (scalpello-stacks-core-Steady.presence s_19))))
 
 (defun scalpello-stacks-core-health-one-shot (a_21 a_22)
   (let* ((s_23 a_21) (s_24 a_22))
-    (scalpello-stacks-core--health-one-shot/match2025
+    (scalpello-stacks-core--health-one-shot/match2430
       s_23
       s_24
       (scalpello-stacks-core-LastRun.outcome s_24))))
@@ -140,19 +140,19 @@
   (cond
     ((and (consp a_67) (eq (car a_67) 'service))
       (let* ((s_69 a_68))
-        (scalpello-stacks-core--declared-active?/match2336
+        (scalpello-stacks-core--declared-active?/match2741
           s_69
           (list 'service)
           (scalpello-stacks-core-Steady.presence s_69))))
     ((and (consp a_67) (eq (car a_67) 'worker))
       (let* ((s_70 a_68))
-        (scalpello-stacks-core--declared-active?/match2349
+        (scalpello-stacks-core--declared-active?/match2754
           s_70
           (list 'worker)
           (scalpello-stacks-core-Steady.presence s_70))))
     ((and (consp a_67) (eq (car a_67) 'job))
       (let* ((s_71 a_68))
-        (scalpello-stacks-core--declared-active?/match2362
+        (scalpello-stacks-core--declared-active?/match2767
           s_71
           (list 'job)
           (scalpello-stacks-core-OneShot.pause s_71))))
@@ -166,7 +166,7 @@
       (let* ((s_75 a_73)) (scalpello-stacks-core--≤? 1 (scalpello-stacks-core-Live.ready s_75))))
     ((and (consp a_72) (eq (car a_72) 'job))
       (let* ((s_76 a_73))
-        (scalpello-stacks-core--observed-alive?/match2387
+        (scalpello-stacks-core--observed-alive?/match2792
           s_76
           (list 'job)
           (scalpello-stacks-core-LastRun.outcome s_76))))
@@ -658,7 +658,7 @@
 
 (defun scalpello-stacks-core-health-in-words (a_344)
   (let* ((s_345 a_344))
-    (scalpello-stacks-core--health-in-words/match3576
+    (scalpello-stacks-core--health-in-words/match3981
       s_345
       (scalpello-stacks-core-health s_345))))
 
@@ -1010,7 +1010,7 @@
 
 (defun scalpello-stacks-core--split (s sep) (split-string s (regexp-quote sep)))
 
-(defun scalpello-stacks-core--health-steady/match1994 (a_585 a_586 a_587)
+(defun scalpello-stacks-core--health-steady/match2399 (a_585 a_586 a_587)
   (cond
     ((and (consp a_587) (eq (car a_587) 'paused))
       (let* ((s_589 a_586))
@@ -1022,9 +1022,9 @@
         (if (scalpello-stacks-core--and (scalpello-stacks-core--nat=? s_593 (scalpello-stacks-core-Live.ready s_592)) (scalpello-stacks-core--same? (scalpello-stacks-core-image-text (scalpello-stacks-core-Steady.image s_591)) (scalpello-stacks-core-Live.image s_592)))
           (list 'aligned)
           (list 'converging))))
-    (t (error "bottega: health-steady/match1994 has no case for these arguments"))))
+    (t (error "bottega: health-steady/match2399 has no case for these arguments"))))
 
-(defun scalpello-stacks-core--health-one-shot/match2025 (a_594 a_595 a_596)
+(defun scalpello-stacks-core--health-one-shot/match2430 (a_594 a_595 a_596)
   (cond
     ((and (consp a_596) (eq (car a_596) 'failed)) (list 'broken))
     ((and (consp a_596) (eq (car a_596) 'in-progress)) (list 'converging))
@@ -1035,37 +1035,37 @@
           (list 'converging))))
     ((and (consp a_596) (eq (car a_596) 'never-ran))
       (let* ((s_603 a_594) (s_604 a_595))
-        (scalpello-stacks-core--health-one-shot/match2025/match2036
+        (scalpello-stacks-core--health-one-shot/match2430/match2441
           s_603
           s_604
           (scalpello-stacks-core-OneShot.pause s_603))))
-    (t (error "bottega: health-one-shot/match2025 has no case for these arguments"))))
+    (t (error "bottega: health-one-shot/match2430 has no case for these arguments"))))
 
 (defun scalpello-stacks-core--≤? (a_605 a_606) (<= a_605 a_606))
 
 (defun scalpello-stacks-core--show (n) (number-to-string n))
 
-(defun scalpello-stacks-core--declared-active?/match2336 (_a_608 _a_609 a_610)
+(defun scalpello-stacks-core--declared-active?/match2741 (_a_608 _a_609 a_610)
   (cond
     ((and (consp a_610) (eq (car a_610) 'active))
       (let* ((s_613 (nth 1 a_610))) (scalpello-stacks-core--≤? 1 s_613)))
     ((and (consp a_610) (eq (car a_610) 'paused)) nil)
-    (t (error "bottega: declared-active?/match2336 has no case for these arguments"))))
+    (t (error "bottega: declared-active?/match2741 has no case for these arguments"))))
 
-(defun scalpello-stacks-core--declared-active?/match2349 (_a_617 _a_618 a_619)
+(defun scalpello-stacks-core--declared-active?/match2754 (_a_617 _a_618 a_619)
   (cond
     ((and (consp a_619) (eq (car a_619) 'active))
       (let* ((s_622 (nth 1 a_619))) (scalpello-stacks-core--≤? 1 s_622)))
     ((and (consp a_619) (eq (car a_619) 'paused)) nil)
-    (t (error "bottega: declared-active?/match2349 has no case for these arguments"))))
+    (t (error "bottega: declared-active?/match2754 has no case for these arguments"))))
 
-(defun scalpello-stacks-core--declared-active?/match2362 (_a_626 _a_627 a_628)
+(defun scalpello-stacks-core--declared-active?/match2767 (_a_626 _a_627 a_628)
   (cond
     ((null a_628) t)
     ((consp a_628) nil)
-    (t (error "bottega: declared-active?/match2362 has no case for these arguments"))))
+    (t (error "bottega: declared-active?/match2767 has no case for these arguments"))))
 
-(defun scalpello-stacks-core--observed-alive?/match2387 (_a_634 _a_635 a_636)
+(defun scalpello-stacks-core--observed-alive?/match2792 (_a_634 _a_635 a_636)
   (cond ((and (consp a_636) (eq (car a_636) 'failed)) nil) (t t)))
 
 (defun scalpello-stacks-core--or (a_642 a_643)
@@ -1094,22 +1094,22 @@
           (scalpello-stacks-core--filter s_661 s_663))))
     (t (error "bottega: filter has no case for these arguments"))))
 
-(defun scalpello-stacks-core--health-in-words/match3576 (_a_664 a_665)
+(defun scalpello-stacks-core--health-in-words/match3981 (_a_664 a_665)
   (cond
     ((and (consp a_665) (eq (car a_665) 'aligned)) "aligned")
     ((and (consp a_665) (eq (car a_665) 'resting)) "resting")
     ((and (consp a_665) (eq (car a_665) 'unsynced)) "unsynced")
     ((and (consp a_665) (eq (car a_665) 'converging)) "converging")
     ((and (consp a_665) (eq (car a_665) 'broken)) "broken")
-    (t (error "bottega: health-in-words/match3576 has no case for these arguments"))))
+    (t (error "bottega: health-in-words/match3981 has no case for these arguments"))))
 
 (defun scalpello-stacks-core--distinct? (a b) (not (string= a b)))
 
-(defun scalpello-stacks-core--health-one-shot/match2025/match2036 (_a_673 _a_674 a_675)
+(defun scalpello-stacks-core--health-one-shot/match2430/match2441 (_a_673 _a_674 a_675)
   (cond
     ((null a_675) (list 'converging))
     ((consp a_675) (list 'resting))
-    (t (error "bottega: health-one-shot/match2025/match2036 has no case for these arguments"))))
+    (t (error "bottega: health-one-shot/match2430/match2441 has no case for these arguments"))))
 
 (provide 'scalpello-stacks-core)
 ;;; scalpello-stacks-core.el ends here

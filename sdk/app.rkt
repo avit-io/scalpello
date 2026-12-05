@@ -59,13 +59,47 @@
   (model M)
   (requests (List Request)))
 
+; --- what the shell paints ---
+
+; The tone of a piece of text: what it means, not how it looks. Emacs decides the look.
+(data Tone
+  (neutral)
+  (good)
+  (caution)
+  (bad)
+  (muted))
+
+; A stretch of a line, all of one tone.
+(record Span
+  (tone Tone)
+  (text String))
+
+; What a line is on the page.
+(data Role
+  (heading-line)
+  (row-line)
+  (detail-line)
+  (note-line))
+
+; A line of the page, already laid out: its spans follow one another as they are. A line with an
+; id is one point can rest on, and the shell recognizes it from one page to the next.
+(record (Laid Msg)
+  (role Role)
+  (id (Maybe String))
+  (spans (List Span))
+  (actions (List (Action Msg))))
+
+; The page: every line in its place. The shell adds nothing and moves nothing; it gives each tone
+; its face, each id its line, each key its message.
+(record (Page Msg)
+  (lines (List (Laid Msg)))
+  (anywhere (List (Action Msg))))            ; the keys that hold on every line
+
 (record (App M Msg)
   (start (Step M))
   (update (→ M Msg (Step M)))
-  (render (→ M (Screen Msg)))
+  (render (→ M (Page Msg)))
   (from-world (→ String Datum Msg)))          ; an answer, with its label, becomes a message
-
-; --- what the shell calls ---
 
 (claim app-start (∀ ((M Type) (Msg Type)) (→ (App M Msg) (Step M))))
 (define (app-start a) (App.start a))
@@ -76,10 +110,9 @@
 (claim app-answer (∀ ((M Type) (Msg Type)) (→ (App M Msg) M String Datum (Step M))))
 (define (app-answer a m label d) ((App.update a) m ((App.from-world a) label d)))
 
-(claim app-screen (∀ ((M Type) (Msg Type)) (→ (App M Msg) M (Screen Msg))))
-(define (app-screen a m) ((App.render a) m))
+(claim app-page (∀ ((M Type) (Msg Type)) (→ (App M Msg) M (Page Msg))))
+(define (app-page a m) ((App.render a) m))
 
-; The screen as text: the title, then one line per row.
 (claim captions (∀ ((Msg Type)) (→ (List (Row Msg)) String)))
 (define (captions rs)
   (match rs
@@ -88,3 +121,43 @@
 
 (claim screen-text (∀ ((Msg Type)) (→ (Screen Msg) String)))
 (define (screen-text s) (concat (Screen.title s) (captions (Screen.rows s))))
+
+; --- the page as text ---
+
+(claim spans-text (→ (List Span) String))
+(define (spans-text ss)
+  (match ss
+    (nil "")
+    ((:: s rest) (concat (Span.text s) (spans-text rest)))))
+
+(claim more-lines (∀ ((Msg Type)) (→ (List (Laid Msg)) String)))
+(define (more-lines ls)
+  (match ls
+    (nil "")
+    ((:: l rest) (concat "\n" (concat (spans-text (Laid.spans l)) (more-lines rest))))))
+
+; What is read in the buffer, tones aside: the fake world shows this, and Emacs must write this.
+(claim page-text (∀ ((Msg Type)) (→ (Page Msg) String)))
+(define (page-text p)
+  (match (Page.lines p)
+    (nil "")
+    ((:: l rest) (concat (spans-text (Laid.spans l)) (more-lines rest)))))
+
+; --- the plain screen, as a page ---
+
+; A screen is the simplest page: a title, and rows whose text the application lays out by itself.
+(claim row-laid (∀ ((Msg Type)) (→ (Row Msg) (Laid Msg))))
+(define (row-laid r)
+  (laid row-line (just (Row.id r)) (list (span neutral (Row.caption r))) (Row.actions r)))
+
+(claim rows-laid (∀ ((Msg Type)) (→ (List (Row Msg)) (List (Laid Msg)))))
+(define (rows-laid rs)
+  (match rs
+    (nil nil)
+    ((:: r rest) (:: (row-laid r) (rows-laid rest)))))
+
+(claim screen-page (∀ ((Msg Type)) (→ (Screen Msg) (Page Msg))))
+(define (screen-page s)
+  (page (:: (laid heading-line nothing (list (span neutral (Screen.title s))) nil)
+            (rows-laid (Screen.rows s)))
+        (Screen.anywhere s)))

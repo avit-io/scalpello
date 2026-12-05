@@ -1,6 +1,7 @@
 #lang scribble/manual
 @(require racket/runtime-path "common.rkt" "elisp.rkt")
 @(define-runtime-path limes "../core/limes.rkt")
+@(define-runtime-path layout "../sdk/layout.rkt")
 
 @title[#:tag "limes"]{Il limes}
 
@@ -79,6 +80,45 @@ L'ultimo esempio conta quanto gli altri. Se Prometheus non risponde la
 pagina non fa finta che vada tutto bene; e se una lettura c'era già la
 tiene, dicendo nel titolo che è vecchia e perché.
 
+@section{Il posto di ogni cosa}
+
+Una pagina ha due domande che non c'entrano l'una con l'altra: che cosa
+c'è scritto, e dove sta. Chi scrive un'applicazione dovrebbe rispondere
+solo alla prima. Limes è la prima applicazione che lo fa, con i
+componenti di @tt{sdk/layout.rkt}:
+
+@(excerpt layout "components")
+
+Una cella è un testo con un @emph{tono}: neutro, buono, attenzione,
+cattivo, spento. Il tono dice che cosa il testo significa, non di che
+colore è. Una voce di tabella ha la sua riga di celle e, sotto, le righe
+di dettaglio che compaiono quando è aperta. In Limes un servizio si
+scrive così, e non c'è una larghezza in tutta la pagina:
+
+@(excerpt limes "tones")
+
+Il resto si fa su altri due piani, una volta per tutte le applicazioni.
+La @emph{geometria} è dell'SDK, in bottega: dai componenti alle righe
+della pagina, con ogni colonna larga quanto la sua cella più larga. Per
+questo il testo che si legge in Emacs è, carattere per carattere, quello
+delle sessioni dimostrate; e per questo un nome lungo come quelli veri di
+Traefik allarga la colonna per tutti invece di finire addosso alla
+parola che lo segue.
+
+@(excerpt layout "facts")
+
+La @emph{pittura} è di Emacs: a ogni tono la sua faccia, secondo una
+tabella che vale per tutte le applicazioni, @tt{scalpello-app-tone-faces}.
+È il foglio di stile. Cambiarlo cambia i colori di ogni pagina e non
+sposta una lettera, e un test lo controlla. Le facce sono quelle che Ocra
+colora come esiti, e resta vera la regola di Ocra: un esito è sempre una
+parola, mai soltanto un colore.
+
+Questo non tocca il modo in cui il modello cambia. Un componente è una
+funzione da dati a un pezzo di pagina: non ha uno stato suo, né un giro
+suo. Le issue stanno ancora su uno schermo semplice, con le colonne
+contate a mano, e convivono: uno schermo è la pagina più povera.
+
 @section{Le sonde}
 
 Dal modello non si vede da dove vengono i numeri. Li porta un servizio
@@ -142,7 +182,12 @@ ritorna in tutte vale la pena di guardarlo.
 
 @section{Che cosa non c'è ancora}
 
-L'obiettivo è uno per tutti i servizi. La pagina si rilegge quando lo si
+Dell'allineamento ci sono esempi, non un teorema: per bottega le
+stringhe vengono da fuori, e ciò che si può dimostrare per ogni tabella
+è la parte fatta di numeri, che non è ancora scritta. Il vocabolario dei
+componenti è piccolo (intestazione, nota, tabella con dettagli) e
+crescerà solo quando una pagina vera lo chiederà: la prossima è la vista
+delle opere su più cluster. L'obiettivo è uno per tutti i servizi. La pagina si rilegge quando lo si
 chiede, e aspetta Prometheus mentre lo fa. Da una riga non si arriva
 ancora alla domanda che l'ha prodotta, né a un intervallo di tempo
 diverso. E Limes non sa

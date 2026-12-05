@@ -551,6 +551,32 @@ follows), and the matching messages for `session' in the fake world."
                      '("checkout" "checkout/rate" "checkout/errors" "checkout/p95"
                        "reports" "queue" "search" "api"))))))
 
+(defun scalpello-test--faces-of (word)
+  "The faces of WORD where it first appears in the buffer, as a list."
+  (save-excursion
+    (goto-char (point-min))
+    (search-forward word)
+    (ensure-list (get-text-property (match-beginning 0) 'face))))
+
+(ert-deftest scalpello-limes-tones-are-painted-by-emacs ()
+  "The core says what a word means; a table in Emacs says how it looks."
+  (scalpello-test--with-the-watch #'scalpello-test--bad-night
+    (should (equal (scalpello-test--faces-of "1 suffering") '(error bold)))   ; the title
+    (should (equal (scalpello-test--faces-of "suffering  ") '(error)))
+    (should (equal (scalpello-test--faces-of "strained  ") '(warning)))
+    (should (equal (scalpello-test--faces-of "blind  ") '(shadow)))
+    (should (equal (scalpello-test--faces-of "fine") '(success)))
+    (should-not (scalpello-test--faces-of "checkout"))
+    (scalpello-app-press "RET" "checkout")
+    (should (equal (scalpello-test--faces-of "beyond") '(error)))
+    ;; another stylesheet: other faces, the same text
+    (let ((text (buffer-substring-no-properties (point-min) (point-max)))
+          (scalpello-app-tone-faces '((bad . highlight))))
+      (scalpello-app-press "g")
+      (should (equal (scalpello-test--faces-of "beyond") '(highlight)))
+      (should-not (scalpello-test--faces-of "fine"))
+      (should (equal (buffer-substring-no-properties (point-min) (point-max)) text)))))
+
 (ert-deftest scalpello-limes-does-not-pretend ()
   "If Prometheus cannot be asked, the page says so; what was read before is kept, as stale."
   (let ((answers t))

@@ -285,3 +285,28 @@ alla luce degli attriti annotati nel frattempo.
    prosa italiana, e ogni capitolo deve dire una volta a che cosa
    corrisponde ciascun nome. Gli esempi didattici scritti nel testo, che
    non sono codice di Scalpello, restano in italiano.}]
+
+@decision[#:number 17
+ #:title "Il layout: componenti, geometria in bottega, pittura in Emacs"
+ #:status "provvisoria"
+ #:context @elem{Ogni applicazione metteva in colonna il suo testo a
+   mano, con larghezze scelte a occhio, e non aveva modo di dire che una
+   parola è grave senza dire di che colore è. Con i nomi veri che
+   arrivano dal mondo le colonne saltavano.}
+ #:choice @elem{Tre piani. L'applicazione scrive @emph{componenti}
+   (intestazione, nota, tabella con dettagli) fatti di celle con un tono.
+   La @emph{geometria} è dell'SDK, in bottega (@tt{sdk/layout.rkt}): la
+   larghezza di una colonna è quella della sua cella più larga. La
+   @emph{pittura} è di Emacs: una tabella da tono a faccia, uguale per
+   tutte. Il layout è ortogonale alla forma di Elm: cambia ciò che
+   @tt{render} restituisce, non come il modello cambia.}
+ #:alternatives @elem{@bold{La geometria in Emacs}, come in un vero CSS:
+   si adatterebbe alla finestra, ma il testo nel buffer non sarebbe più
+   quello dimostrato nel mondo finto. @bold{Un motore di layout
+   generale}: Emacs sa fare bene righe, facce e poco altro, e il
+   vocabolario segue quello. @bold{Componenti con uno stato proprio}: è
+   la burocrazia che D15 ha già scartato.}
+ #:consequences @elem{Le larghezze contano i caratteri, non le colonne
+   dello schermo: con caratteri larghi il doppio l'allineamento salta.
+   Quale voce è aperta resta nel modello; cederlo a Emacs, come fa con
+   il punto, è una scelta ancora da fare.}]

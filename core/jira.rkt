@@ -252,11 +252,15 @@
            (listing issue-id issue-row issue-details (Model.items m) (Model.opened m))
            (list (action "g" "reload" reload))))
 
+; This application still lays out its rows by itself, on a plain screen.
+(claim render-page (→ Model (Page Message)))
+(define (render-page m) (screen-page (render m)))
+
 (claim jira (App Model Message))
 (define jira
   (app (step (model nil nothing nothing) (list (call "list" "jira/list" nil)))
        update
-       render
+       render-page
        from-world))
 ; §
 

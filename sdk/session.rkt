@@ -67,7 +67,7 @@
 
 (claim account (∀ ((M Type) (Msg Type)) (→ (App M Msg) (Run M) String)))
 (define (account a c)
-  (concat (screen-text (app-screen a (Run.model c))) (lined-up (Run.said c))))
+  (concat (page-text (app-page a (Run.model c))) (lined-up (Run.said c))))
 
 (claim session (∀ ((M Type) (Msg Type)) (→ (App M Msg) World (List Msg) String)))
 (define (session a world msgs)
