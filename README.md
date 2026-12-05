@@ -69,8 +69,8 @@ mostra da sé che cosa contiene.
 
 Alcuni pezzi si scrivono in [bottega](https://github.com/avit-io/bottega), con i tipi dipendenti:
 le proposizioni sono tipi e le prove sono programmi, controllati dal kernel. Il primo è il cuore
-dell'arpione, `cuore/arpione.rkt`, dove si dimostra fra l'altro che l'arpione non cresce mai di più
-di un posto. bottega lo controlla e lo compila in Emacs Lisp (`lisp/scalpello-arpione-cuore.el`):
+dell'arpione, `core/harpoon.rkt`, dove si dimostra fra l'altro che l'arpione non cresce mai di più
+di un posto. bottega lo controlla e lo compila in Emacs Lisp (`lisp/scalpello-harpoon-core.el`):
 si cancellano solo gli argomenti di tipo e i teoremi, che restano, con il loro enunciato, in testa
 al file. Il resto dell'arpione, in Emacs Lisp, chiama le funzioni compilate.
 

@@ -13,13 +13,13 @@
 (require 'scalpello-ocra)
 (require 'scalpello-banco)
 (require 'scalpello-emacs)
-(require 'scalpello-emacs-prova)
+(require 'scalpello-sdk-fake-buffer)
 (require 'scalpello-comandi)
 (require 'scalpello-jira)
 (require 'scalpello-opere)
 (require 'giro)
-(require 'scalpello-emacs-sessione)
-(require 'scalpello-emacs-tasti)
+(require 'scalpello-sdk-session)
+(require 'scalpello-sdk-keys)
 
 ;;;; Arpione
 
@@ -101,13 +101,13 @@ Dentro CORPO, `radice' è la cartella e i file a.el b.el c.el esistono."
 
 ;;;; Il cuore dell'arpione, compilato da bottega
 
-(ert-deftest scalpello-arpione-cuore ()
+(ert-deftest scalpello-harpoon-core ()
   "Le funzioni compilate parlano liste e numeri di Emacs."
-  (should (equal (scalpello-arpione-cuore-aggiungi "b.el" '("a.el")) '("a.el" "b.el")))
-  (should (equal (scalpello-arpione-cuore-aggiungi "a.el" '("a.el" "b.el")) '("a.el" "b.el")))
-  (should (equal (scalpello-arpione-cuore-aggiungi "a.el" nil) '("a.el")))   ; primo-posto
-  (should (equal (scalpello-arpione-cuore-posto "b.el" '("a.el" "b.el")) '(2)))
-  (should-not (scalpello-arpione-cuore-posto "c.el" '("a.el" "b.el"))))
+  (should (equal (scalpello-harpoon-core-add "b.el" '("a.el")) '("a.el" "b.el")))
+  (should (equal (scalpello-harpoon-core-add "a.el" '("a.el" "b.el")) '("a.el" "b.el")))
+  (should (equal (scalpello-harpoon-core-add "a.el" nil) '("a.el")))   ; primo-posto
+  (should (equal (scalpello-harpoon-core-slot "b.el" '("a.el" "b.el")) '(2)))
+  (should-not (scalpello-harpoon-core-slot "c.el" '("a.el" "b.el"))))
 
 ;;;; tmux
 
@@ -247,34 +247,34 @@ testo che resta, o \"rifiutato: …\" se il comando si rifiuta."
            (goto-char (+ 1 (length (nth 0 pezzi)) (length (nth 1 pezzi)))))
         (_ (goto-char (point-min))))
       (condition-case errore
-          (progn (scalpello-emacs-comando comando) (buffer-string))
-        (user-error (concat "rifiutato: " (downcase (cadr errore))))))))
+          (progn (scalpello-sdk-command comando) (buffer-string))
+        (user-error (concat "refused: " (downcase (cadr errore))))))))
 
 (ert-deftest scalpello-emacs-finto-e-vero-sono-d-accordo ()
   "Ciò che bottega dimostra sul buffer finto è ciò che accade in Emacs.
 Per ogni caso: `prova', compilata da bottega, e il comando eseguito dal
 guscio su un buffer vero devono dare lo stesso testo."
   (let ((casi
-         `((,(scalpello-comandi-cuore-avvolgi) "ciao |mondo|" "ciao (mondo)")
-           (,(scalpello-comandi-cuore-avvolgi) "|mondo| ciao" "(mondo) ciao")
-           (,(scalpello-comandi-cuore-avvolgi) "ciao |mondo"
-            "rifiutato: manca il segno: non c'è una regione")
-           (,(scalpello-comandi-cuore-intesta "titolo") "uno\nd|ue" "titolo\nuno\ndue")
-           (,(scalpello-comandi-cuore-commenta-riga) "(uno)\n(d|ue)\n(tre)" "(uno)\n;; (due)\n(tre)")
-           (,(scalpello-comandi-cuore-commenta-riga) "|" ";; ")
-           (,(scalpello-comandi-cuore-cancella-regione) "ab|cd|ef" "abef")
-           (,(scalpello-comandi-cuore-cancella-indietro) "abc|def" "abdef")
-           (,(scalpello-comandi-cuore-cancella-indietro) "|abc" "abc")
+         `((,(scalpello-commands-core-wrap) "hello |world|" "hello (world)")
+           (,(scalpello-commands-core-wrap) "|world| hello" "(world) hello")
+           (,(scalpello-commands-core-wrap) "hello |world"
+            "refused: no mark: there is no region")
+           (,(scalpello-commands-core-head-with "title") "uno\nd|ue" "title\nuno\ndue")
+           (,(scalpello-commands-core-comment-line) "(uno)\n(d|ue)\n(tre)" "(uno)\n;; (due)\n(tre)")
+           (,(scalpello-commands-core-comment-line) "|" ";; ")
+           (,(scalpello-commands-core-delete-region) "ab|cd|ef" "abef")
+           (,(scalpello-commands-core-delete-backward) "abc|def" "abdef")
+           (,(scalpello-commands-core-delete-backward) "|abc" "abc")
            ;; due inserimenti nello stesso posto: nell'ordine in cui sono scritti
-           (((inserisci-a (qui) "1") (inserisci-a (qui) "2")) "a|b" "a12b")
+           (((insert-at (here) "1") (insert-at (here) "2")) "a|b" "a12b")
            ;; togliere un tratto e scrivere al suo inizio: prima si toglie
-           (((cancella-fra (inizio-riga) (fine-riga)) (inserisci-a (inizio-riga) "x")) "uno\nd|ue" "uno\nx")
+           (((delete-between (line-start) (line-end)) (insert-at (line-start) "x")) "uno\nd|ue" "uno\nx")
            ;; un inserimento dentro un tratto che si cancella: rifiutato, e il testo non cambia
-           (((cancella-fra (inizio-riga) (fine-riga)) (inserisci-a (qui) "x")) "ab|cd"
-            "rifiutato: due modifiche toccano lo stesso tratto"))))
+           (((delete-between (line-start) (line-end)) (insert-at (here) "x")) "ab|cd"
+            "refused: two edits touch the same span"))))
     (dolist (caso casi)
       (pcase-let ((`(,comando ,segnato ,atteso) caso))
-        (should (equal (list segnato (scalpello-emacs-prova-prova comando segnato))
+        (should (equal (list segnato (scalpello-sdk-fake-buffer-run-on comando segnato))
                        (list segnato atteso)))
         (should (equal (list segnato (scalpello-test--sul-vero segnato comando))
                        (list segnato atteso)))))))
@@ -283,22 +283,22 @@ guscio su un buffer vero devono dare lo stesso testo."
   (with-temp-buffer
     (insert "abc def")
     (goto-char 5)
-    (scalpello-intesta "titolo")
-    (should (equal (buffer-string) "titolo\nabc def"))
+    (scalpello-intesta "title")
+    (should (equal (buffer-string) "title\nabc def"))
     (should (looking-at "def"))))
 
 (ert-deftest scalpello-emacs-un-solo-annulla ()
   "Le modifiche di un comando si annullano tutte insieme."
   (with-temp-buffer
     (buffer-enable-undo)
-    (insert "ciao mondo")
+    (insert "hello world")
     (undo-boundary)
-    (set-mark 6) (goto-char 11)
+    (set-mark 7) (goto-char 12)
     (scalpello-avvolgi)
-    (should (equal (buffer-string) "ciao (mondo)"))
+    (should (equal (buffer-string) "hello (world)"))
     ;; un passo solo di annullamento le toglie tutte e due
     (primitive-undo 1 buffer-undo-list)
-    (should (equal (buffer-string) "ciao mondo"))))
+    (should (equal (buffer-string) "hello world"))))
 
 (ert-deftest scalpello-emacs-ristretto ()
   "In un buffer ristretto l'SDK vede solo la parte visibile."
@@ -314,9 +314,9 @@ guscio su un buffer vero devono dare lo stesso testo."
   (with-temp-buffer
     (dotimes (_ 20000) (insert "una riga di testo qualunque\n"))
     (goto-char (point-max))
-    (scalpello-intesta "titolo")
+    (scalpello-intesta "title")
     (goto-char (point-min))
-    (should (looking-at "titolo\n"))))
+    (should (looking-at "title\n"))))
 
 (ert-deftest scalpello-emacs-la-mappa-dimostrata-e-quella-vera ()
   "La mappa che bottega dimostra coerente è la mappa che Emacs usa."
@@ -325,12 +325,12 @@ guscio su un buffer vero devono dare lo stesso testo."
   (let ((use-package-always-ensure nil)
         (inhibit-message t))
     (require 'scalpello-tasti))
-  (let ((legami (scalpello-emacs-tasti-Mappa.legami (scalpello-emacs-tasti-scalpello))))
+  (let ((legami (scalpello-sdk-keys-Keymap.bindings (scalpello-sdk-keys-scalpello))))
     (should (> (length legami) 20))
     (dolist (l legami)
-      (let ((tasti (scalpello-emacs-tasti-descrivi-sequenza
-                    (scalpello-emacs-tasti-Legame.tasti l)))
-            (comando (intern (scalpello-emacs-tasti-Legame.comando l))))
+      (let ((tasti (scalpello-sdk-keys-describe-sequence
+                    (scalpello-sdk-keys-Binding.keys l)))
+            (comando (intern (scalpello-sdk-keys-Binding.command l))))
         (should (equal (cons tasti (keymap-lookup nil tasti))
                        (cons tasti comando)))))))
 
@@ -340,9 +340,9 @@ guscio su un buffer vero devono dare lo stesso testo."
   "Esegue CORPO nel buffer dell'applicazione, con un Jira finto appena nato."
   (declare (indent 0))
   `(let ((scalpello-jira-finto
-          (list (list "AV-1" "Il sito non si costruisce" "da fare" "Manca il flake.lock.")
-                (list "AV-2" "Il logo è storto" "in corso" "La sfera esce dal blocco.")
-                (list "AV-3" "Scrivere il README" "fatta" "Fatto in dicembre.")))
+          (list (list "AV-1" "The site does not build" "to do" "The flake.lock is missing.")
+                (list "AV-2" "The logo is crooked" "in progress" "The sphere sticks out of the block.")
+                (list "AV-3" "Write the README" "done" "Done in December.")))
          (inhibit-message t))
      (save-window-excursion
        (with-current-buffer (scalpello-jira)
@@ -360,11 +360,11 @@ Ogni caso: i tasti da premere (con la riga, e la risposta se segue una
 domanda), e i messaggi corrispondenti per `sessione' nel mondo finto."
   (let ((casi
          '((() ())
-           ((("RET" "AV-2")) ((apri "AV-2")))
-           ((("s" "AV-1" "in corso")) ((sposta "AV-1")))
-           ((("s" "AV-3")) ((sposta "AV-3")))
-           ((("RET" "AV-2") ("RET" "AV-2") ("s" "AV-2" "da fare") ("s" "AV-2" "in corso"))
-            ((apri "AV-2") (apri "AV-2") (sposta "AV-2") (sposta "AV-2"))))))
+           ((("RET" "AV-2")) ((open "AV-2")))
+           ((("s" "AV-1" "in progress")) ((move "AV-1")))
+           ((("s" "AV-3")) ((move "AV-3")))
+           ((("RET" "AV-2") ("RET" "AV-2") ("s" "AV-2" "to do") ("s" "AV-2" "in progress"))
+            ((open "AV-2") (open "AV-2") (move "AV-2") (move "AV-2"))))))
     (dolist (caso casi)
       (pcase-let ((`(,tasti ,messaggi) caso))
         (scalpello-test--con-le-issue
@@ -373,31 +373,31 @@ domanda), e i messaggi corrispondenti per `sessione' nel mondo finto."
             (when (nth 2 tasto)
               (scalpello-app-rispondi (nth 2 tasto))))
           (should (equal (scalpello-test--racconto)
-                         (scalpello-emacs-sessione-sessione
-                          (scalpello-jira-cuore-jira) #'scalpello-jira-cuore-jira-finto messaggi))))))))
+                         (scalpello-sdk-session-session
+                          (scalpello-jira-core-jira) #'scalpello-jira-core-fake-jira messaggi))))))))
 
 (ert-deftest scalpello-app-la-domanda-in-sospeso ()
   "Guidata da fuori, una domanda aspetta: la si vede, e vale solo una delle sue scelte."
   (scalpello-test--con-le-issue
     (let ((visto (scalpello-app-premi "s" "AV-1")))
-      (should (equal (plist-get visto :domanda) '("Sposta AV-1 in" ("in corso")))))
+      (should (equal (plist-get visto :domanda) '("Move AV-1 to" ("in progress")))))
     ;; finché aspetta non si premono altri tasti, come con il minibuffer aperto
     (should-error (scalpello-app-premi "RET" "AV-2") :type 'user-error)
     ;; «fatta» da «da fare» non è offerta: la risposta non passa
-    (should-error (scalpello-app-rispondi "fatta") :type 'user-error)
-    (let ((visto (scalpello-app-rispondi "in corso")))
+    (should-error (scalpello-app-rispondi "done") :type 'user-error)
+    (let ((visto (scalpello-app-rispondi "in progress")))
       (should-not (plist-get visto :domanda))
-      (should (equal (plist-get visto :detto) "AV-1: ora è «in corso»")))
-    (should-error (scalpello-app-rispondi "in corso") :type 'user-error)))
+      (should (equal (plist-get visto :detto) "AV-1: now «in progress»")))
+    (should-error (scalpello-app-rispondi "in progress") :type 'user-error)))
 
 (ert-deftest scalpello-app-guarda-e-premi ()
   "Chi può solo guardare e premere vede lo schermo come dato, e i tasti di ogni riga."
   (scalpello-test--con-le-issue
     (let ((visto (scalpello-app-guarda)))
-      (should (equal (plist-get visto :titolo) "Le mie issue"))
+      (should (equal (plist-get visto :titolo) "My issues"))
       (should (equal (mapcar #'car (plist-get visto :righe)) '("AV-1" "AV-2" "AV-3")))
-      (should (equal (nth 2 (car (plist-get visto :righe))) '(("RET" . "apri") ("s" . "sposta"))))
-      (should (equal (plist-get visto :ovunque) '(("g" . "ricarica")))))
+      (should (equal (nth 2 (car (plist-get visto :righe))) '(("RET" . "open") ("s" . "move"))))
+      (should (equal (plist-get visto :ovunque) '(("g" . "reload")))))
     ;; i tasti di Emacs restano di Emacs: C-n scende di una riga
     (should (equal (plist-get (scalpello-app-premi "C-n" "AV-1") :punto) "AV-2"))
     ;; una riga che non c'è, e un tasto che lì non vale
@@ -423,11 +423,11 @@ domanda), e i messaggi corrispondenti per `sessione' nel mondo finto."
       (cl-letf (((symbol-function 'completing-read)
                  (lambda (domanda scelte &rest _)
                    (setq chiesto (list domanda scelte))
-                   "in revisione")))
+                   "in review")))
         (scalpello-app--vai-alla-riga "AV-2")
         (scalpello-app-tasto "s"))               ; come dalla tastiera
-      (should (equal chiesto '("Sposta AV-2 in: " ("da fare" "in revisione"))))
-      (should (equal (nth 2 (assoc "AV-2" scalpello-jira-finto)) "in revisione")))))
+      (should (equal chiesto '("Move AV-2 to: " ("to do" "in review"))))
+      (should (equal (nth 2 (assoc "AV-2" scalpello-jira-finto)) "in review")))))
 
 ;;;; Works on clusters (cuore/opere.rkt): the loop, on pretend clusters
 
@@ -468,7 +468,7 @@ domanda), e i messaggi corrispondenti per `sessione' nel mondo finto."
     (should (equal (scalpello-opere--osservato (funcall deployment 3 3 4)) '(3 "api:1.4.2")))
     ;; no readyReplicas at all means none; an old generation or a rollout under way hides the image
     (should (equal (scalpello-opere--osservato (funcall deployment nil 3 4)) '(0 "api:1.4.2")))
-    (should (equal (scalpello-opere--osservato (funcall deployment 3 3 3)) '(3 "(in aggiornamento)")))
-    (should (equal (scalpello-opere--osservato (funcall deployment 2 1 4)) '(2 "(in aggiornamento)")))))
+    (should (equal (scalpello-opere--osservato (funcall deployment 3 3 3)) '(3 "(updating)")))
+    (should (equal (scalpello-opere--osservato (funcall deployment 2 1 4)) '(2 "(updating)")))))
 
 ;;; scalpello-test.el ends here

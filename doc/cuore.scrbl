@@ -1,7 +1,7 @@
 #lang scribble/manual
 @(require racket/file racket/string racket/runtime-path "comune.rkt" "elisp.rkt")
-@(define-runtime-path sorgente "../cuore/arpione.rkt")
-@(define-runtime-path compilato "../lisp/scalpello-arpione-cuore.el")
+@(define-runtime-path sorgente "../core/harpoon.rkt")
+@(define-runtime-path compilato "../lisp/scalpello-harpoon-core.el")
 
 @title[#:tag "cuore"]{Il cartone e lo spolvero}
 
@@ -65,7 +65,7 @@ della riflessività, e il buco si chiude.
 @section{Lo spolvero}
 
 @verbatim|{
-racket -l bottega/elisp -- cuore/arpione.rkt scalpello-arpione-cuore
+racket -l bottega/elisp -- cuore/arpione.rkt scalpello-harpoon-core
 }|
 
 Il compilatore passa il modulo al kernel, lo stesso che controlla
@@ -90,13 +90,13 @@ solo elemento. Così il resto dell'arpione, scritto a mano, le chiama
 senza traduzioni.
 
 @elisp|{
-(scalpello-arpione-cuore-aggiungi "b.el" '("a.el"))
-(scalpello-arpione-cuore-aggiungi "a.el" '("a.el" "b.el"))
-(scalpello-arpione-cuore-posto "b.el" '("a.el" "b.el"))
-(scalpello-arpione-cuore-posto "z.el" '("a.el" "b.el"))
+(scalpello-harpoon-core-add "b.el" '("a.el"))
+(scalpello-harpoon-core-add "a.el" '("a.el" "b.el"))
+(scalpello-harpoon-core-slot "b.el" '("a.el" "b.el"))
+(scalpello-harpoon-core-slot "z.el" '("a.el" "b.el"))
 }|
 
-Il file compilato, @tt{lisp/scalpello-arpione-cuore.el}, sta nel
+Il file compilato, @tt{lisp/scalpello-harpoon-core.el}, sta nel
 repository, perché Scalpello deve funzionare anche dove bottega non c'è.
 Il flake lo rigenera dalla bottega fissata nel suo @tt{flake.lock}, e
 quindi ne ricontrolla tutte le prove, poi lo confronta con quello scritto:

@@ -8,7 +8,7 @@ runCommand "scalpello-site"
   nativeBuildInputs = [ racket emacs-nox ];
   src = lib.fileset.toSource {
     root = ../.;
-    fileset = lib.fileset.unions [ ../doc ../lisp ../cuore ../emacs ];
+    fileset = lib.fileset.unions [ ../doc ../lisp ../core ../sdk ];
   };
 } ''
   export HOME=$TMPDIR

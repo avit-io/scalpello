@@ -4,7 +4,7 @@
 ;; L'applicazione è in cuore/jira.rkt, in bottega: gli stati e i
 ;; passaggi ammessi, il modello, come si aggiorna e come si mostra, con
 ;; le sue sessioni dimostrate.  Qui c'è solo ciò che tocca il mondo: i
-;; due servizi che l'applicazione chiama, "jira/elenco" e "jira/sposta".
+;; due servizi che l'applicazione chiama, "jira/list" e "jira/move".
 ;;
 ;; Per ora risponde un Jira finto, che tiene le issue in una variabile:
 ;; serve a vedere l'applicazione in azione senza rete e senza segreti.
@@ -22,12 +22,12 @@
 ;;; Code:
 
 (require 'scalpello-app)
-(require 'scalpello-jira-cuore)
+(require 'scalpello-jira-core)
 
 (defvar scalpello-jira-finto
-  (list (list "AV-1" "Il sito non si costruisce" "da fare" "Manca il flake.lock.")
-        (list "AV-2" "Il logo è storto" "in corso" "La sfera esce dal blocco.")
-        (list "AV-3" "Scrivere il README" "fatta" "Fatto in dicembre."))
+  (list (list "AV-1" "The site does not build" "to do" "The flake.lock is missing.")
+        (list "AV-2" "The logo is crooked" "in progress" "The sphere sticks out of the block.")
+        (list "AV-3" "Write the README" "done" "Done in December."))
   "Le issue del Jira finto: CHIAVE, TITOLO, STATO, DESCRIZIONE.")
 
 (defun scalpello-jira--elenco (_argomenti rispondi)
@@ -45,9 +45,9 @@
   "Apre l'elenco delle issue."
   (interactive)
   (scalpello-app-avvia "*issue*"
-                       (scalpello-jira-cuore-jira)
-                       `(("jira/elenco" . scalpello-jira--elenco)
-                         ("jira/sposta" . scalpello-jira--sposta))))
+                       (scalpello-jira-core-jira)
+                       `(("jira/list" . scalpello-jira--elenco)
+                         ("jira/move" . scalpello-jira--sposta))))
 
 (provide 'scalpello-jira)
 ;;; scalpello-jira.el ends here

@@ -16,7 +16,7 @@
 ;; non è scritto qui: è in cuore/arpione.rkt, in bottega, insieme ai
 ;; teoremi che lo riguardano (per esempio che l'arpione non cresce mai di
 ;; più di un posto).  bottega lo controlla e lo compila in
-;; scalpello-arpione-cuore.el; questo file fa il resto: aprire i file,
+;; scalpello-harpoon-core.el; questo file fa il resto: aprire i file,
 ;; salvare le liste, il menu.
 ;;
 ;; Per chi comincia — che cosa si impara leggendo questo file:
@@ -41,7 +41,7 @@
 (require 'project)
 (require 'seq)
 (require 'subr-x)
-(require 'scalpello-arpione-cuore)     ; compilato da cuore/arpione.rkt
+(require 'scalpello-harpoon-core)     ; compilato da cuore/arpione.rkt
 
 (defgroup scalpello-arpione nil
   "Salti rapidi tra pochi file per progetto."
@@ -131,10 +131,10 @@
                    (user-error "Arpione: il buffer non visita un file")))
          (lista (scalpello-arpione-lista radice))
          ;; La decisione è del cuore, scritto e dimostrato in bottega.
-         (nuova (scalpello-arpione-cuore-aggiungi file lista)))
+         (nuova (scalpello-harpoon-core-add file lista)))
     (if (equal nuova lista)
         (message "Arpione: %s è già al posto %d"
-                 file (car (scalpello-arpione-cuore-posto file lista)))
+                 file (car (scalpello-harpoon-core-slot file lista)))
       (scalpello-arpione--imposta radice nuova)
       (message "Arpione: %s → %d" file (length nuova)))))
 
@@ -167,7 +167,7 @@
     (when-let* ((radice (ignore-errors (scalpello-arpione--radice)))
                 (file (scalpello-arpione--file-corrente radice))
                 ;; Il cuore risponde (N) o nil: (just n) o nothing.
-                (posto (car (scalpello-arpione-cuore-posto file (scalpello-arpione-lista radice)))))
+                (posto (car (scalpello-harpoon-core-slot file (scalpello-arpione-lista radice)))))
       (format "⚓%d" posto))))
 
 ;;;; Menu: la lista come testo

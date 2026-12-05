@@ -3,7 +3,7 @@
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
   # Di bottega servono Ocra (ocra/main.rkt: i colori del tema, di tmux e del sito) e il backend
-  # Emacs Lisp (bottega/elisp.rkt: i cuori di cuore/). Come sorgente, senza valutarne il flake.
+  # Emacs Lisp (bottega/elisp.rkt: i moduli di sdk/ e core/). Come sorgente, senza valutarne il flake.
   # ponytail: il ramo verso-emacs finché il backend non è su main.
   inputs.bottega = { url = "github:avit-io/bottega/verso-emacs"; flake = false; };
 
@@ -18,13 +18,13 @@
         export HOME=''${TMPDIR:-/tmp} PLTCOLLECTS="${bottega}:"
         ${pkgs.racket}/bin/racket -l bottega/elisp -- ${modulo} ${nome}
       '';
-      # I moduli in bottega e il file Emacs Lisp che ne viene: l'SDK (emacs/) e ciò che Scalpello
-      # ci scrive sopra (cuore/).
+      # I moduli in bottega e il file Emacs Lisp che ne viene: l'SDK (sdk/) e ciò che Scalpello
+      # ci scrive sopra (core/).
       cuori =
-        map (m: { modulo = "emacs/${m}.rkt"; nome = "scalpello-emacs-${m}"; })
-          [ "posizione" "comando" "prova" "tasti" "app" "sessione" ]
-        ++ map (m: { modulo = "cuore/${m}.rkt"; nome = "scalpello-${m}-cuore"; })
-          [ "arpione" "comandi" "jira" "opere" ];
+        map (m: { modulo = "sdk/${m}.rkt"; nome = "scalpello-sdk-${m}"; })
+          [ "position" "command" "fake-buffer" "keys" "app" "session" ]
+        ++ map (m: { modulo = "core/${m}.rkt"; nome = "scalpello-${m}-core"; })
+          [ "harpoon" "commands" "jira" "stacks" ];
       ricompila-tutti = dest: pkgs.lib.concatMapStrings (c: ''
         ${compila-cuore c.modulo c.nome} > ${dest}/${c.nome}.el
       '') cuori;
@@ -91,11 +91,11 @@
           touch $out
         '';
 
-        # I moduli in bottega (cuore/, emacs/): il kernel ne ricontrolla le prove, il backend li
+        # I moduli in bottega (sdk/, core/): il kernel ne ricontrolla le prove, il backend li
         # ricompila, e il risultato deve essere quello nel repository.
         cuore = pkgs.runCommand "scalpello-cuori-allineati" { } ''
-          cp -r ${./cuore} cuore
-          cp -r ${./emacs} emacs
+          cp -r ${./core} core
+          cp -r ${./sdk} sdk
           mkdir generati
           ${ricompila-tutti "generati"}
           for f in generati/*.el; do diff -u ${./lisp}/$(basename $f) $f; done

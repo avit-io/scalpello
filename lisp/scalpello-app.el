@@ -37,7 +37,7 @@
 
 (require 'cl-lib)
 (require 'subr-x)
-(require 'scalpello-emacs-app)
+(require 'scalpello-sdk-app)
 
 (defvar-local scalpello-app--app nil "L'applicazione di questo buffer.")
 (defvar-local scalpello-app--modello nil "Il suo modello, adesso.")
@@ -62,11 +62,11 @@ con `scalpello-app-guarda' e le si risponde con `scalpello-app-rispondi'.")
 
 (defun scalpello-app--dato (x)
   "X, un valore di Emacs Lisp, come Dato di bottega."
-  (cond ((null x) '(nulla))
-        ((stringp x) (list 'stringa x))
-        ((natnump x) (list 'numero x))
-        ((consp x) (list 'coppia (scalpello-app--dato (car x)) (scalpello-app--dato (cdr x))))
-        (t (list 'stringa (format "%s" x)))))
+  (cond ((null x) '(none))
+        ((stringp x) (list 'text x))
+        ((natnump x) (list 'number x))
+        ((consp x) (list 'cell (scalpello-app--dato (car x)) (scalpello-app--dato (cdr x))))
+        (t (list 'text (format "%s" x)))))
 
 ;;;; Disegnare
 
@@ -98,7 +98,7 @@ con `scalpello-app-guarda' e le si risponde con `scalpello-app-rispondi'.")
 
 (defun scalpello-app--ridisegna ()
   "Riscrive il buffer secondo il modello, e rimette il punto sulla sua riga."
-  (let* ((schermo (scalpello-emacs-app-app-schermo scalpello-app--app scalpello-app--modello))
+  (let* ((schermo (scalpello-sdk-app-app-screen scalpello-app--app scalpello-app--modello))
          (chiave (get-text-property (line-beginning-position) 'scalpello-chiave))
          (inhibit-read-only t))
     (setq scalpello-app--schermo schermo)
@@ -120,7 +120,7 @@ con `scalpello-app-guarda' e le si risponde con `scalpello-app-rispondi'.")
 
 (defun scalpello-app--passo (passo)
   "Prende PASSO dal cuore: il modello nuovo e le richieste da eseguire."
-  (pcase-let ((`(passo ,modello ,richieste) passo))
+  (pcase-let ((`(step ,modello ,richieste) passo))
     (setq scalpello-app--modello modello)
     (scalpello-app--ridisegna)
     (dolist (r richieste)
@@ -131,23 +131,23 @@ con `scalpello-app-guarda' e le si risponde con `scalpello-app-rispondi'.")
   (when (buffer-live-p buffer)
     (with-current-buffer buffer
       (scalpello-app--passo
-       (scalpello-emacs-app-app-risposta scalpello-app--app scalpello-app--modello
+       (scalpello-sdk-app-app-answer scalpello-app--app scalpello-app--modello
                                          etichetta (scalpello-app--dato dati))))))
 
 (defun scalpello-app--richiesta (r)
   "Esegue la richiesta R con ciò che Emacs ha già."
   (let ((buffer (current-buffer)))
     (pcase r
-      (`(di ,s)
+      (`(say ,s)
        (push s scalpello-app--detti)
        (message "%s" s))
-      (`(domanda ,etichetta ,che-cosa ,scelte)
+      (`(ask ,etichetta ,che-cosa ,scelte)
        (if scalpello-app--da-fuori
            (setq scalpello-app--domanda (list etichetta che-cosa scelte))
          ;; a chiedere è Emacs: il minibuffer, con il completamento e le sole scelte ammesse
          (scalpello-app--risposta
           buffer etichetta (completing-read (concat che-cosa ": ") scelte nil t))))
-      (`(chiama ,etichetta ,servizio ,argomenti)
+      (`(call ,etichetta ,servizio ,argomenti)
        (let ((funzione (alist-get servizio scalpello-app--servizi nil nil #'equal)))
          (unless funzione
            (user-error "Nessuno risponde al servizio «%s»" servizio))
@@ -164,7 +164,7 @@ con `scalpello-app-guarda' e le si risponde con `scalpello-app-rispondi'.")
     (unless azione
       (user-error "Qui %s non fa niente" tasto))
     (scalpello-app--passo
-     (scalpello-emacs-app-app-premuto scalpello-app--app scalpello-app--modello (nth 3 azione)))))
+     (scalpello-sdk-app-app-pressed scalpello-app--app scalpello-app--modello (nth 3 azione)))))
 
 (defun scalpello-app-avvia (nome app servizi)
   "Apre l'applicazione APP in un buffer chiamato NOME.
@@ -177,7 +177,7 @@ la lista degli argomenti, e la funzione da chiamare con la risposta."
             scalpello-app--servizi servizi
             scalpello-app--detti nil
             scalpello-app--domanda nil)
-      (scalpello-app--passo (scalpello-emacs-app-app-avvio app)))
+      (scalpello-app--passo (scalpello-sdk-app-app-start app)))
     (pop-to-buffer-same-window buffer)
     buffer))
 

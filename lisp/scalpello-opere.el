@@ -42,9 +42,9 @@
 (require 'subr-x)
 (require 'json)
 (require 'scalpello-app)                ; per tradurre i valori di Emacs in Dato
-(require 'scalpello-opere-cuore)
+(require 'scalpello-stacks-core)
 
-(defconst scalpello-opere-pausa "scalpello.avit.io/pausa"
+(defconst scalpello-opere-pausa "scalpello.avit.io/pause"
   "L'annotazione che porta la ragione di una pausa dichiarata.")
 
 (defvar scalpello-opere-kubectl-funzione #'scalpello-opere--kubectl
@@ -116,7 +116,7 @@ Restituisce nil se un passo manca."
     (list (funcall numero "status" "readyReplicas")
           (if a-posto
               (scalpello-opere--in oggetto "spec" "template" "spec" "containers" 0 "image")
-            "(in aggiornamento)"))))
+            "(updating)"))))
 
 (defun scalpello-opere--nome (oggetto) (scalpello-opere--in oggetto "metadata" "name"))
 (defun scalpello-opere--etichetta (oggetto quale)
@@ -136,8 +136,8 @@ Restituisce nil se un passo manca."
 
 (defun scalpello-opere-facoltà ()
   "Ciò che questo adattatore sa scrivere, genere per genere."
-  (scalpello-opere-cuore-facoltà-di '("immagine" "copie" "pausa")
-                                    '("immagine" "copie" "pausa")
+  (scalpello-stacks-core-capabilities-of '("image" "replicas" "pause")
+                                    '("image" "replicas" "pause")
                                     '()))
 
 (defun scalpello-opere--file (repo cluster nome)
@@ -200,20 +200,20 @@ cluster è stato chiesto e ciò che si osserva."
               (dichiarato (scalpello-opere--chiesto manifest))
               ;; ponytail: un componente che sul cluster non c'è ancora si legge come zero copie
               (chiesto (if vivo (scalpello-opere--chiesto vivo) (list (car dichiarato) 0)))
-              (osservato (if vivo (scalpello-opere--osservato vivo) (list 0 "(assente)"))))
-         (pcase (scalpello-opere-cuore-leggi-componente
+              (osservato (if vivo (scalpello-opere--osservato vivo) (list 0 "(absent)"))))
+         (pcase (scalpello-stacks-core-read-component
                  nome (or (scalpello-opere--etichetta manifest "component") "")
                  (scalpello-app--dato dichiarato)
                  (scalpello-app--dato chiesto)
                  (scalpello-app--dato osservato))
-           (`(letto ,componente) (cons (scalpello-opere--etichetta manifest "part-of") componente))
-           (`(illeggibile ,perché) (user-error "%s: %s" cluster perché)))))
+           (`(read ,componente) (cons (scalpello-opere--etichetta manifest "part-of") componente))
+           (`(unreadable ,perché) (user-error "%s: %s" cluster perché)))))
      (scalpello-opere--dichiarati repo cluster))))
 
 (defun scalpello-opere-salute (repo cluster)
   "La salute di ogni componente di CLUSTER: alist NOME → parola."
-  (mapcar (lambda (c) (cons (scalpello-opere-cuore-Componente.nome (cdr c))
-                            (scalpello-opere-cuore-salute-in-parole (cdr c))))
+  (mapcar (lambda (c) (cons (scalpello-stacks-core-Component.name (cdr c))
+                            (scalpello-stacks-core-health-in-words (cdr c))))
           (scalpello-opere-componenti repo cluster)))
 
 (defun scalpello-opere-avvisi (repo)
@@ -226,13 +226,13 @@ Ogni opera è guardata su tutti i cluster insieme."
      (lambda (opera)
        (pcase-let ((`(,nome . ,promesse) opera))
          (cons nome
-               (scalpello-opere-cuore-avvisi
-                (scalpello-opere-cuore-opera-di
+               (scalpello-stacks-core-warnings
+                (scalpello-stacks-core-stack-of
                  nome
-                 (mapcar (lambda (p) (scalpello-opere-cuore-promessa-di (car p) (cdr p))) promesse)
+                 (mapcar (lambda (p) (scalpello-stacks-core-pledge-of (car p) (cdr p))) promesse)
                  (mapcar (lambda (c)
                            (pcase-let ((`(,cluster ,ambiente ,componenti) c))
-                             (scalpello-opere-cuore-in-cluster
+                             (scalpello-stacks-core-on-cluster
                               cluster ambiente
                               (mapcar #'cdr (cl-remove-if-not (lambda (x) (equal (car x) nome))
                                                               componenti)))))
@@ -257,12 +257,12 @@ commit."
   (let* ((file (scalpello-opere--file repo cluster nome))
          (manifest (scalpello-opere--leggi-file file))
          (vecchio (scalpello-opere--chiesto manifest))
-         (ambiente (or (cdr (assoc cluster (scalpello-opere-cluster repo))) "prova")))
-    (pcase (scalpello-opere-cuore-giudica-i-dati
+         (ambiente (or (cdr (assoc cluster (scalpello-opere-cluster repo))) "staging")))
+    (pcase (scalpello-stacks-core-judge-data
             (scalpello-opere-facoltà) ambiente
             (or (scalpello-opere--etichetta manifest "component") "")
             (scalpello-app--dato vecchio) (scalpello-app--dato nuovo))
-      (`(si-può)
+      (`(permitted)
        (if (equal vecchio nuovo)
            (user-error "%s su %s è già così" nome cluster)
          (scalpello-opere--scrivi file nuovo)
@@ -276,8 +276,8 @@ commit."
            (scalpello-opere--git repo "add" "--" file)
            (scalpello-opere--git repo "commit" "-q" "-m" messaggio)
            messaggio)))
-      (`(vietato ,perché) (user-error "Vietato: %s" perché))
-      (`(non-esprimibile ,perché) (user-error "Non si può scrivere: %s" perché)))))
+      (`(forbidden ,perché) (user-error "Vietato: %s" perché))
+      (`(inexpressible ,perché) (user-error "Non si può scrivere: %s" perché)))))
 
 (provide 'scalpello-opere)
 ;;; scalpello-opere.el ends here

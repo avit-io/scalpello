@@ -5,13 +5,13 @@ RACKET ?= racket
 RACO   ?= raco
 # Ocra, se bottega è clonata accanto: il sito prende i suoi colori; senza, esce con lo stile di Scribble.
 OCRA   ?= ../bottega/ocra/main.rkt
-# bottega, per compilare i cuori scritti in bottega (cuore/*.rkt) in Emacs Lisp.
+# bottega, per compilare i cuori scritti in bottega (sdk/*.rkt, core/*.rkt) in Emacs Lisp.
 BOTTEGA ?= ../bottega
 
 # I moduli scritti in bottega e compilati: non si toccano a mano (make cuore).
-SDK      = posizione comando prova tasti app sessione
-SOPRA    = arpione comandi jira opere
-CUORI    = $(foreach m,$(SDK),lisp/scalpello-emacs-$(m).el) $(foreach m,$(SOPRA),lisp/scalpello-$(m)-cuore.el)
+SDK      = position command fake-buffer keys app session
+SOPRA    = harpoon commands jira stacks
+CUORI    = $(foreach m,$(SDK),lisp/scalpello-sdk-$(m).el) $(foreach m,$(SOPRA),lisp/scalpello-$(m)-core.el)
 LIBRERIE = $(CUORI) lisp/scalpello-emacs.el lisp/scalpello-comandi.el lisp/scalpello-app.el \
            lisp/scalpello-jira.el lisp/scalpello-opere.el lisp/scalpello-arpione.el lisp/scalpello-tmux.el \
            lisp/scalpello-ocra.el lisp/scalpello-banco.el
@@ -49,15 +49,15 @@ ocra:
 	$(RACKET) tools/ocra-emacs.rkt $(OCRA) > lisp/scalpello-ocra-colori.eld
 
 # Ogni modulo in bottega: il kernel ne controlla le prove, poi diventa Emacs Lisp.
-#   emacs/NOME.rkt  → lisp/scalpello-emacs-NOME.el   l'SDK
-#   cuore/NOME.rkt  → lisp/scalpello-NOME-cuore.el   ciò che Scalpello ci scrive sopra
+#   sdk/NOME.rkt   → lisp/scalpello-sdk-NOME.el    l'SDK
+#   core/NOME.rkt  → lisp/scalpello-NOME-core.el   ciò che Scalpello ci scrive sopra
 BOTTEGA_RACKET = PLTCOLLECTS="$(abspath $(BOTTEGA)):" $(RACKET) -l bottega/elisp --
 cuore:
 	for m in $(SDK); do \
-	  $(BOTTEGA_RACKET) emacs/$$m.rkt scalpello-emacs-$$m > lisp/scalpello-emacs-$$m.el || exit 1; \
+	  $(BOTTEGA_RACKET) sdk/$$m.rkt scalpello-sdk-$$m > lisp/scalpello-sdk-$$m.el || exit 1; \
 	done
 	for m in $(SOPRA); do \
-	  $(BOTTEGA_RACKET) cuore/$$m.rkt scalpello-$$m-cuore > lisp/scalpello-$$m-cuore.el || exit 1; \
+	  $(BOTTEGA_RACKET) core/$$m.rkt scalpello-$$m-core > lisp/scalpello-$$m-core.el || exit 1; \
 	done
 
 # The whole loop on two kind clusters (needs docker). On pretend clusters it runs in make test.

@@ -17,74 +17,74 @@
 
 ; Un'espressione simbolica, come quelle di Lisp: niente, un testo, un numero, o una coppia. Una
 ; lista è una catena di coppie che finisce in niente. Il guscio traduce così ciò che riceve.
-(data Dato
-  (nulla)
-  (stringa String)
-  (numero Nat)
-  (coppia Dato Dato))
+(data Datum
+  (none)
+  (text String)
+  (number Nat)
+  (cell Datum Datum))
 
 ; --- ciò che si chiede al mondo ---
 
 ; Ogni richiesta che aspetta una risposta porta un'etichetta: la risposta torna con quella.
-(data Richiesta
-  (chiama String String (List String))     ; etichetta, servizio, argomenti: un servizio del guscio
-  (domanda String String (List String))    ; etichetta, che cosa si chiede, le scelte: il minibuffer
-  (di String))                             ; una parola nella riga dei messaggi
+(data Request
+  (call String String (List String))     ; etichetta, servizio, argomenti: un servizio del guscio
+  (ask String String (List String))    ; etichetta, che cosa si chiede, le scelte: il minibuffer
+  (say String))                             ; una parola nella riga dei messaggi
 
 ; --- ciò che si mostra ---
 
 ; Un tasto, come lo scrive Emacs ("RET", "s", "g"), il suo nome per chi guarda, e il messaggio che
 ; manda. Il messaggio è un dato: un tasto mostrato ha sempre chi lo ascolta.
-(record (Azione Msg)
-  (tasto String)
-  (nome String)
-  (manda Msg))
+(record (Action Msg)
+  (key String)
+  (name String)
+  (sends Msg))
 
 ; Una riga ha una chiave, che la riconosce da uno schermo al successivo (il guscio la usa per
 ; rimettere il punto dov'era), il suo testo, e i tasti che valgono quando il punto è lì.
-(record (Riga Msg)
-  (chiave String)
-  (scritta String)
-  (azioni (List (Azione Msg))))
+(record (Row Msg)
+  (id String)
+  (caption String)
+  (actions (List (Action Msg))))
 
-(record (Schermo Msg)
-  (titolo String)
-  (righe (List (Riga Msg)))
-  (ovunque (List (Azione Msg))))            ; i tasti che valgono su ogni riga
+(record (Screen Msg)
+  (title String)
+  (rows (List (Row Msg)))
+  (anywhere (List (Action Msg))))            ; i tasti che valgono su ogni riga
 
 ; --- l'applicazione ---
 
 ; Un passo: il modello nuovo, e che cosa chiedere al mondo.
-(record (Passo M)
-  (modello M)
-  (richieste (List Richiesta)))
+(record (Step M)
+  (model M)
+  (requests (List Request)))
 
 (record (App M Msg)
-  (avvio (Passo M))
-  (aggiorna (→ M Msg (Passo M)))
-  (mostra (→ M (Schermo Msg)))
-  (dal-mondo (→ String Dato Msg)))          ; una risposta, con la sua etichetta, diventa un messaggio
+  (start (Step M))
+  (update (→ M Msg (Step M)))
+  (render (→ M (Screen Msg)))
+  (from-world (→ String Datum Msg)))          ; una risposta, con la sua etichetta, diventa un messaggio
 
 ; --- ciò che il guscio chiama ---
 
-(claim app-avvio (∀ ((M Type) (Msg Type)) (→ (App M Msg) (Passo M))))
-(define (app-avvio a) (App.avvio a))
+(claim app-start (∀ ((M Type) (Msg Type)) (→ (App M Msg) (Step M))))
+(define (app-start a) (App.start a))
 
-(claim app-premuto (∀ ((M Type) (Msg Type)) (→ (App M Msg) M Msg (Passo M))))
-(define (app-premuto a m msg) ((App.aggiorna a) m msg))
+(claim app-pressed (∀ ((M Type) (Msg Type)) (→ (App M Msg) M Msg (Step M))))
+(define (app-pressed a m msg) ((App.update a) m msg))
 
-(claim app-risposta (∀ ((M Type) (Msg Type)) (→ (App M Msg) M String Dato (Passo M))))
-(define (app-risposta a m etichetta d) ((App.aggiorna a) m ((App.dal-mondo a) etichetta d)))
+(claim app-answer (∀ ((M Type) (Msg Type)) (→ (App M Msg) M String Datum (Step M))))
+(define (app-answer a m label d) ((App.update a) m ((App.from-world a) label d)))
 
-(claim app-schermo (∀ ((M Type) (Msg Type)) (→ (App M Msg) M (Schermo Msg))))
-(define (app-schermo a m) ((App.mostra a) m))
+(claim app-screen (∀ ((M Type) (Msg Type)) (→ (App M Msg) M (Screen Msg))))
+(define (app-screen a m) ((App.render a) m))
 
 ; Lo schermo come testo: il titolo, poi una riga per riga.
-(claim scritte (∀ ((Msg Type)) (→ (List (Riga Msg)) String)))
-(define (scritte rs)
+(claim captions (∀ ((Msg Type)) (→ (List (Row Msg)) String)))
+(define (captions rs)
   (match rs
     (nil "")
-    ((:: r resto) (concat "\n" (concat (Riga.scritta r) (scritte resto))))))
+    ((:: r rest) (concat "\n" (concat (Row.caption r) (captions rest))))))
 
-(claim testo-dello-schermo (∀ ((Msg Type)) (→ (Schermo Msg) String)))
-(define (testo-dello-schermo s) (concat (Schermo.titolo s) (scritte (Schermo.righe s))))
+(claim screen-text (∀ ((Msg Type)) (→ (Screen Msg) String)))
+(define (screen-text s) (concat (Screen.title s) (captions (Screen.rows s))))

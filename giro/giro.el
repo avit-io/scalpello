@@ -3,17 +3,17 @@
 ;;; Commentary:
 ;; One run of everything, end to end, on clusters that exist.
 ;;
-;; A git repository declares a work, "negozio", on two production clusters:
-;; api and cassa (services) and code (a worker).  Then, step by step:
+;; A git repository declares a work, "shop", on two production clusters:
+;; api and checkout (services) and queue (a worker).  Then, step by step:
 ;;
-;;   - before any sync, every component is "da sincronizzare"
+;;   - before any sync, every component is "unsynced"
 ;;   - after the sync the clusters converge, and nothing is warned about
 ;;   - a forbidden change (one replica in production, a `latest' image) is
 ;;     refused, and nothing is written
 ;;   - an allowed change is written, read back, committed; git is ahead of
 ;;     the cluster until the sync, then the cluster converges
-;;   - cassa is paused on one cluster: the other holds, no warning
-;;   - cassa is paused on both: the change is allowed, and the work warns
+;;   - checkout is paused on one cluster: the other holds, no warning
+;;   - checkout is paused on both: the change is allowed, and the stack warns
 ;;     that it no longer promises to sell
 ;;
 ;; Nothing here writes to a cluster except `giro-sync', which plays ArgoCD:
@@ -50,7 +50,7 @@
   "The Deployment of component NAME, of KIND, with REPLICAS copies, as JSON text."
   ;; `json-serialize' wants symbols for keys, also for those with dots and slashes
   (let ((labels `((,(intern "app.kubernetes.io/name") . ,name)
-                  (,(intern "app.kubernetes.io/part-of") . "negozio")
+                  (,(intern "app.kubernetes.io/part-of") . "shop")
                   (,(intern "app.kubernetes.io/component") . ,kind))))
     (json-serialize
      `((apiVersion . "apps/v1")
@@ -62,23 +62,23 @@
                              (spec . ((containers . [((name . ,name) (image . ,giro-image))])))))))))))
 
 (defun giro--make-repo ()
-  "A new git repository declaring negozio on every cluster.  Returns its directory."
+  "A new git repository declaring shop on every cluster.  Returns its directory."
   (let ((repo (make-temp-file "giro-repo-" t)))
     (scalpello-opere--git repo "init" "-q")
     (scalpello-opere--git repo "config" "user.name" "giro")
     (scalpello-opere--git repo "config" "user.email" "giro@example.invalid")
     (with-temp-file (expand-file-name "opere.eld" repo)
-      (prin1 `(:cluster ,(mapcar (lambda (c) (cons c "produzione")) giro-clusters)
-               :opere (("negozio" ("vendere" "api" "cassa"))))
+      (prin1 `(:cluster ,(mapcar (lambda (c) (cons c "production")) giro-clusters)
+               :opere (("shop" ("sell" "api" "checkout"))))
              (current-buffer)))
     (dolist (cluster giro-clusters)
       (make-directory (expand-file-name cluster repo))
-      (pcase-dolist (`(,name ,kind ,replicas) '(("api" "servizio" 2) ("cassa" "servizio" 2) ("code" "worker" 1)))
+      (pcase-dolist (`(,name ,kind ,replicas) '(("api" "service" 2) ("checkout" "service" 2) ("queue" "worker" 1)))
         (with-temp-file (scalpello-opere--file repo cluster name)
           (insert (giro--manifest name kind replicas))
           (json-pretty-print-buffer))))
     (scalpello-opere--git repo "add" ".")
-    (scalpello-opere--git repo "commit" "-q" "-m" "negozio, on two clusters")
+    (scalpello-opere--git repo "commit" "-q" "-m" "shop, on two clusters")
     repo))
 
 (defun giro-sync (cluster)
@@ -92,7 +92,7 @@
   (cdr (assoc name (scalpello-opere-salute giro--repo cluster))))
 
 (defun giro--warnings ()
-  (cdr (assoc "negozio" (scalpello-opere-avvisi giro--repo))))
+  (cdr (assoc "shop" (scalpello-opere-avvisi giro--repo))))
 
 (defun giro--commits ()
   (string-to-number (scalpello-opere--git giro--repo "rev-list" "--count" "HEAD")))
@@ -130,64 +130,64 @@
         giro--repo (giro--make-repo))
   (pcase-let ((`(,eu ,us) giro-clusters))
     (message "1. git declares, the clusters have nothing yet")
-    (giro--check "api on eu is to be synced" (equal (giro--health eu "api") "da sincronizzare")
+    (giro--check "api on eu is to be synced" (equal (giro--health eu "api") "unsynced")
                  (giro--health eu "api"))
 
     (message "2. sync: the clusters converge")
     (mapc #'giro-sync giro-clusters)
     (dolist (cluster giro-clusters)
-      (dolist (name '("api" "cassa" "code"))
+      (dolist (name '("api" "checkout" "queue"))
         (giro--wait (format "%s on %s is aligned" name cluster)
-                    (lambda () (equal (giro--health cluster name) "allineato")))))
-    (giro--check "the work warns of nothing" (null (giro--warnings)) (giro--warnings))
+                    (lambda () (equal (giro--health cluster name) "aligned")))))
+    (giro--check "the stack warns of nothing" (null (giro--warnings)) (giro--warnings))
 
     (message "3. what is forbidden is not written")
-    (giro--refused "one replica of a service in production" "almeno 2 copie"
+    (giro--refused "one replica of a service in production" "at least 2 replicas"
                    (lambda () (scalpello-opere-cambia giro--repo eu "api" (list giro-image 1))))
     (giro--refused "a `latest' image" "latest"
                    (lambda () (scalpello-opere-cambia giro--repo eu "api" '("registry.k8s.io/pause:latest" 2))))
-    (giro--refused "a pause with no reason" "almeno 2 copie"
+    (giro--refused "a pause with no reason" "at least 2 replicas"
                    (lambda () (scalpello-opere-cambia giro--repo eu "api" (list giro-image ""))))
 
     (message "4. a change: written, read back, committed; then synced")
     (let ((before (giro--commits)))
       (scalpello-opere-cambia giro--repo eu "api" (list giro-image 3))
       (giro--check "one commit more" (= (giro--commits) (1+ before)) (giro--commits)))
-    (giro--check "git is ahead of the cluster" (equal (giro--health eu "api") "da sincronizzare")
+    (giro--check "git is ahead of the cluster" (equal (giro--health eu "api") "unsynced")
                  (giro--health eu "api"))
     (giro-sync eu)
     (giro--wait "three replicas of api on eu, aligned"
-                (lambda () (equal (giro--health eu "api") "allineato")))
-    (giro--check "us was not touched" (equal (giro--health us "api") "allineato") (giro--health us "api"))
+                (lambda () (equal (giro--health eu "api") "aligned")))
+    (giro--check "us was not touched" (equal (giro--health us "api") "aligned") (giro--health us "api"))
 
     (message "5. a newer image")
     (scalpello-opere-cambia giro--repo us "api" (list giro-newer-image 2))
     (giro-sync us)
     (giro--wait "api on us runs the newer image, aligned"
-                (lambda () (equal (giro--health us "api") "allineato")))
+                (lambda () (equal (giro--health us "api") "aligned")))
 
     (message "6. a declared pause on one cluster: the other holds")
-    (scalpello-opere-cambia giro--repo eu "cassa" (list giro-image "manutenzione"))
+    (scalpello-opere-cambia giro--repo eu "checkout" (list giro-image "maintenance"))
     (giro-sync eu)
-    (giro--wait "cassa on eu is still, as declared"
-                (lambda () (equal (giro--health eu "cassa") "fermo")))
+    (giro--wait "checkout on eu is still, as declared"
+                (lambda () (equal (giro--health eu "checkout") "resting")))
     (giro--check "no warning: us still sells" (null (giro--warnings)) (giro--warnings))
 
-    (message "7. a pause on both: allowed, and the work warns")
-    (scalpello-opere-cambia giro--repo us "cassa" (list giro-image "manutenzione"))
+    (message "7. a pause on both: allowed, and the stack warns")
+    (scalpello-opere-cambia giro--repo us "checkout" (list giro-image "maintenance"))
     (giro--check "warned before the sync, from what git declares"
-                 (equal (giro--warnings) '("non promette «vendere»: in pausa cassa"))
+                 (equal (giro--warnings) '("does not undertake «sell»: paused checkout"))
                  (giro--warnings))
     (giro-sync us)
-    (giro--wait "cassa on us is still"
-                (lambda () (equal (giro--health us "cassa") "fermo")))
+    (giro--wait "checkout on us is still"
+                (lambda () (equal (giro--health us "checkout") "resting")))
 
     (message "8. back to work")
-    (scalpello-opere-cambia giro--repo eu "cassa" (list giro-image 2))
+    (scalpello-opere-cambia giro--repo eu "checkout" (list giro-image 2))
     (giro-sync eu)
-    (giro--wait "cassa on eu is aligned again"
-                (lambda () (equal (giro--health eu "cassa") "allineato")))
-    (giro--check "the promise holds again" (null (giro--warnings)) (giro--warnings)))
+    (giro--wait "checkout on eu is aligned again"
+                (lambda () (equal (giro--health eu "checkout") "aligned")))
+    (giro--check "the pledge holds again" (null (giro--warnings)) (giro--warnings)))
   (message "%s" (if (zerop giro--failures) "The loop closed." (format "%d steps failed." giro--failures)))
   giro--failures)
 

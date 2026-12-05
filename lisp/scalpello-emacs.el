@@ -10,7 +10,7 @@
 ;;
 ;; - Osservare: `scalpello-emacs-osserva' legge dal buffer vero pochi
 ;;   numeri (taglia, punto, segno, la riga del punto) e ne fa una Vista.
-;; - Eseguire: `scalpello-emacs-comando' passa comando e vista al cuore,
+;; - Eseguire: `scalpello-sdk-command' passa comando e vista al cuore,
 ;;   che risponde con una lista di ritocchi già in ordine, dal fondo verso
 ;;   la testa, oppure con la ragione per cui non si può; e li esegue.
 ;;
@@ -21,7 +21,7 @@
 ;; Per chi comincia — che cosa si impara leggendo questo file:
 ;;
 ;; - `pcase' con il backquote riconosce la forma di una lista e ne lega i
-;;   pezzi: `(ritocca ,da ,a ,testo) vale per (ritocca 0 4 "x").  È il
+;;   pezzi: `(retouch ,da ,a ,testo) vale per (ritocca 0 4 "x").  È il
 ;;   `match' di bottega, dal lato di Emacs.
 ;; - `save-excursion' rimette il punto dov'era, anche se intorno il testo
 ;;   è cambiato: il punto resta attaccato al suo carattere.
@@ -32,34 +32,34 @@
 
 ;;; Code:
 
-(require 'scalpello-emacs-comando)
+(require 'scalpello-sdk-command)
 
 (defun scalpello-emacs-osserva ()
   "Il buffer corrente come lo vede l'SDK: una Vista.
 Gli scarti partono da `point-min', quindi di un buffer ristretto con
 `narrow-to-region' si vede solo la parte visibile."
   (let ((scarto (lambda (p) (- p (point-min)))))
-    (scalpello-emacs-comando-osserva
+    (scalpello-sdk-command-observe
      (- (point-max) (point-min))
      (funcall scarto (point))
      (and (mark t) (list (funcall scarto (mark t))))
      (funcall scarto (line-beginning-position))
      (funcall scarto (line-end-position)))))
 
-(defun scalpello-emacs-comando (comando)
+(defun scalpello-sdk-command (comando)
   "Esegue sul buffer corrente COMANDO, un comando scritto sull'SDK.
 COMANDO è il dato che una funzione compilata da bottega restituisce:
 una lista di modifiche."
-  (let ((grezze (scalpello-emacs-comando-esegui comando (scalpello-emacs-osserva))))
+  (let ((grezze (scalpello-sdk-command-execute comando (scalpello-emacs-osserva))))
     (atomic-change-group
       (save-excursion
         (dolist (g grezze)
           (pcase g
-            (`(ritocca ,da ,a ,testo)
+            (`(retouch ,da ,a ,testo)
              (goto-char (+ (point-min) da))
              (delete-region (point) (+ (point-min) a))
              (insert testo))
-            (`(messaggio ,s) (user-error "%s" (concat (upcase (substring s 0 1)) (substring s 1))))
+            (`(message ,s) (user-error "%s" (concat (upcase (substring s 0 1)) (substring s 1))))
             (_ (error "Il guscio non conosce questa azione: %S" g))))))))
 
 (provide 'scalpello-emacs)

@@ -1,6 +1,6 @@
 #lang scribble/manual
 @(require racket/runtime-path "comune.rkt" "elisp.rkt")
-@(define-runtime-path jira "../cuore/jira.rkt")
+@(define-runtime-path jira "../core/jira.rkt")
 
 @title[#:tag "applicazione"]{La prima applicazione}
 
@@ -125,8 +125,8 @@ minibuffer.
        (mapcar #'cadr (plist-get (scalpello-app-guarda "*issue*") :righe)))
 (nth 2 (car (plist-get (scalpello-app-guarda "*issue*") :righe)))
 (plist-get (scalpello-app-premi "s" "AV-1" "*issue*") :domanda)
-(condition-case e (scalpello-app-rispondi "fatta" "*issue*") (user-error (cadr e)))
-(plist-get (scalpello-app-rispondi "in corso" "*issue*") :detto)
+(condition-case e (scalpello-app-rispondi "done" "*issue*") (user-error (cadr e)))
+(plist-get (scalpello-app-rispondi "in progress" "*issue*") :detto)
 (mapcar #'cadr (plist-get (scalpello-app-premi "RET" "AV-2" "*issue*") :righe))
 }|
 

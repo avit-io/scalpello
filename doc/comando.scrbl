@@ -1,6 +1,6 @@
 #lang scribble/manual
 @(require racket/runtime-path "comune.rkt" "elisp.rkt")
-@(define-runtime-path comandi "../cuore/comandi.rkt")
+@(define-runtime-path comandi "../core/commands.rkt")
 
 @title[#:tag "comando"]{Il primo comando}
 
@@ -101,28 +101,28 @@ file compilato. Resta da dargli il vestito di un comando di Emacs, in
 (defun scalpello-avvolgi ()
   "Mette la regione fra parentesi."
   (interactive)
-  (scalpello-emacs-comando (scalpello-comandi-cuore-avvolgi)))
+  (scalpello-sdk-command (scalpello-commands-core-wrap)))
 }|
 
-@tt{scalpello-emacs-comando} è il guscio dell'SDK. Osserva il buffer
+@tt{scalpello-sdk-command} è il guscio dell'SDK. Osserva il buffer
 vero, passa comando e osservazione al cuore, e ne riceve i ritocchi già
 in ordine, dal fondo verso la testa; poi li esegue. Qui sotto la stessa
 cosa tre volte: sul buffer finto, in un buffer vero, e i ritocchi che il
 cuore consegna al guscio.
 
 @elisp|{
-(scalpello-emacs-prova-prova (scalpello-comandi-cuore-avvolgi) "ciao |mondo|")
+(scalpello-sdk-fake-buffer-run-on (scalpello-commands-core-wrap) "hello |world|")
 (with-temp-buffer
-  (insert "ciao mondo")
+  (insert "hello world")
   (set-mark 6)
   (goto-char 11)
   (scalpello-avvolgi)
   (buffer-string))
 (with-temp-buffer
-  (insert "ciao mondo")
+  (insert "hello world")
   (set-mark 6)
   (goto-char 11)
-  (scalpello-emacs-comando-esegui (scalpello-comandi-cuore-avvolgi)
+  (scalpello-sdk-command-execute (scalpello-commands-core-wrap)
                                   (scalpello-emacs-osserva)))
 }|
 
