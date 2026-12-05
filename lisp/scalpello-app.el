@@ -187,7 +187,8 @@ in `scalpello-app-look' and is answered with `scalpello-app-answer'.")
   "Non-nil while the pending steps are being taken in.")
 
 (defun scalpello-app--enter (buffer make-step)
-  "Hand BUFFER a step to take in: MAKE-STEP computes it from the model of that moment."
+  "Hand BUFFER a step to take in.
+MAKE-STEP computes it, when its turn comes, from the model of that moment."
   (when (buffer-live-p buffer)
     (with-current-buffer buffer
       (setq scalpello-app--pending (nconc scalpello-app--pending (list make-step)))

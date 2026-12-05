@@ -320,7 +320,7 @@ nil to be asked each time."
 CALLBACK gets (t . OUTPUT) when kubectl is done, or (nil . REASON).")
 
 (defun scalpello-stacks--kubectl-async (context arguments callback)
-  "Call kubectl on CONTEXT with ARGUMENTS; CALLBACK gets the outcome when it ends.
+  "Call kubectl on CONTEXT with ARGUMENTS; CALLBACK gets the outcome.
 Emacs runs it as a process of its own and goes on; the sentinel calls
 back.  A kubectl replaced in `scalpello-stacks-kubectl-function' (the
 tests do) is asked directly, and answers at once."
@@ -378,7 +378,7 @@ of the stack there, each as `scalpello-stacks--raw-components' gives it."
      (plist-get charter :stacks))))
 
 (defun scalpello-stacks-read-all (repo reply)
-  "Read what REPO declares and what its clusters have; give it to REPLY when ready.
+  "Read what REPO declares and what its clusters have; give it to REPLY.
 Every cluster is asked at once and none is waited for: REPLY is called
 when the last has answered, with the data for the page, or with the
 reason, a string, if something could not be read."
@@ -423,7 +423,7 @@ A Deployment that was deleted reads as asked for nothing and absent."
             (scalpello-stacks--observed object)))))
 
 (defun scalpello-stacks--take-events (emit)
-  "Give EMIT every whole event at the start of the current buffer, and remove it.
+  "Give EMIT every whole event at the start of the buffer, and remove it.
 What is left is the beginning of an event still arriving."
   (goto-char (point-min))
   (while (condition-case nil
@@ -442,7 +442,7 @@ EMIT gets (NAME REQUESTED OBSERVED) each time a Deployment of a stack
 changes, and a string, the reason, if the listening ends by itself.")
 
 (defun scalpello-stacks--watch (context emit)
-  "Listen to CONTEXT with a kubectl that stays; EMIT gets each change as it is told.
+  "Listen to CONTEXT with a kubectl that stays; EMIT gets each change.
 Emacs keeps the process and calls the filter when it speaks: nothing is
 asked again.  Return the function that stops it."
   (let* ((buffer (generate-new-buffer " *kubectl-watch*"))
