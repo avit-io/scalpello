@@ -13,7 +13,8 @@
 ;
 ; It does not ask again to know what changed. Once read, it listens: each cluster reports its own
 ; changes as they happen, and the page follows one component at a time. If a cluster stops
-; reporting, what is shown is old, and the page says so.
+; reporting, what is shown is old, and the page says so. What git declares is files: when they
+; change the page hears it, and reads again.
 
 ; --- the stacks, and how they arrive from the world ---
 ; The shell hands over what it read (git and the clusters) in the shapes stacks.rkt already reads
@@ -77,8 +78,16 @@
     (_ (unreadable "a stack needs its name, its pledges, and where it runs"))))
 
 ; §model
+; Whether a reading is on its way. Asked again while one is, it is not asked twice: the one that
+; arrives will be old, and one more follows it.
+(data Asking
+  (at-rest)
+  (asked)
+  (asked-again))
+
 (record Model
   (stacks (Remote (List Stack)))        ; what is known of them, at this moment
+  (asking Asking)
   (watching Bool)                       ; the clusters are being listened to
   (opened (Maybe String)))              ; the component whose states are shown
 
@@ -87,6 +96,7 @@
   (failed-to-read String)               ; they could not be: why
   (changed String String Datum Datum)   ; a cluster reports: the component, what it is asked, what is observed
   (watch-ended String)                  ; a cluster stopped reporting: why
+  (declared-changed)                    ; what git declares changed: its files did
   (open String)                         ; RET on a component
   (reload))                             ; the buffer is reverted: g
 ; §
@@ -111,11 +121,13 @@
 (define (from-world label d)
   (if (same? label "reload")
       reload
-      (if (same? label "changes")
-          (from-change d)
-          (match d
-            ((text why) (failed-to-read why))
-            (_ (from-stacks (all-read stack-from d)))))))
+      (if (same? label "declared")
+          declared-changed
+          (if (same? label "changes")
+              (from-change d)
+              (match d
+                ((text why) (failed-to-read why))
+                (_ (from-stacks (all-read stack-from d))))))))
 
 (claim read-again Request)
 (define read-again (call "stacks" "stacks/read" nil))
@@ -154,22 +166,42 @@
 ; §
 
 ; §update
+; To read again: at once if nothing is on its way; otherwise after what is.
+(claim ask-to-read (→ Model (Step Model)))
+(define (ask-to-read m)
+  (match (Model.asking m)
+    (at-rest (step (model (Model.stacks m) asked (Model.watching m) (Model.opened m))
+                   (list read-again)))
+    (_ (step (model (Model.stacks m) asked-again (Model.watching m) (Model.opened m)) nil))))
+
+; An answer came: if in the meantime it was asked again, one more reading follows.
+(claim answered (→ Asking (Remote (List Stack)) Bool (Maybe String) (List Request) (Step Model)))
+(define (answered was stacks watching opened saying)
+  (match was
+    (asked-again (step (model stacks asked watching opened) (++ saying (list read-again))))
+    (_ (step (model stacks at-rest watching opened) saying))))
+
 (claim update (→ Model Message (Step Model)))
 (define (update m msg)
   (match msg
-    ((arrived ss) (step (model (now ss (Model.stacks m)) true (Model.opened m)) nil))
+    ((arrived ss)
+     (answered (Model.asking m) (now ss (Model.stacks m)) true (Model.opened m) nil))
     ((failed-to-read why)
-     (step (model (lost why (Model.stacks m)) (Model.watching m) (Model.opened m))
-           (list (say (concat "the stacks cannot be read: " why)))))
-    ((changed cluster name asked observed)
-     (step (model (amend (renew-all cluster name asked observed) (Model.stacks m))
-                  (Model.watching m) (Model.opened m))
+     (answered (Model.asking m) (lost why (Model.stacks m)) (Model.watching m) (Model.opened m)
+               (list (say (concat "the stacks cannot be read: " why)))))
+    ((changed cluster name asked-of-it observed)
+     (step (model (amend (renew-all cluster name asked-of-it observed) (Model.stacks m))
+                  (Model.asking m) (Model.watching m) (Model.opened m))
            nil))
     ((watch-ended why)
-     (step (model (lost why (Model.stacks m)) false (Model.opened m))
+     (step (model (lost why (Model.stacks m)) (Model.asking m) false (Model.opened m))
            (list (say (concat "no longer listening: " why)))))
-    ((open k) (step (model (Model.stacks m) (Model.watching m) (toggle k (Model.opened m))) nil))
-    (reload (step m (list read-again)))))
+    ((open k)
+     (step (model (Model.stacks m) (Model.asking m) (Model.watching m)
+                  (toggle k (Model.opened m)))
+           nil))
+    (declared-changed (ask-to-read m))
+    (reload (ask-to-read m))))
 ; §
 
 ; --- in words ---
@@ -429,18 +461,20 @@
     (true (map watch-of (clusters-of ss nil)))
     (false nil)))
 
-; What the page listens to, as the model stands: the buffer being reverted, always; and, once the
-; stacks are read, every cluster they run on. When a cluster stops reporting the page no longer
-; listens to any, until it is read again: asking again is the user's, with g.
+; What the page listens to, as the model stands: the buffer being reverted and the files of what
+; git declares, always; and, once the stacks are read, every cluster they run on. When a cluster
+; stops reporting the page no longer listens to any, until it is read again: asking again is the
+; user's, with g.
 (claim listening (→ Model (List Subscription)))
 (define (listening m)
   (:: (on-revert "reload")
-      (watches (Model.watching m) (stacks-or-none (known (Model.stacks m))))))
+      (:: (listen "declared" "stacks/declared" nil)
+          (watches (Model.watching m) (stacks-or-none (known (Model.stacks m)))))))
 ; §
 
 (claim fleet (App Model Message))
 (define fleet
-  (app (step (model waiting false nothing) (list read-again))
+  (app (step (model waiting asked false nothing) (list read-again))
        update
        render
        from-world
@@ -570,12 +604,26 @@
 (claim listens-once-read
   (≡ (listening (model (fresh (list (stack-of "shop" nil (list (on-cluster "eu" "production" nil)
                                                                (on-cluster "us" "production" nil)))))
-                       true nothing))
+                       at-rest true nothing))
      (list (on-revert "reload")
+           (listen "declared" "stacks/declared" nil)
            (listen "changes" "stacks/watch" (list "eu"))
            (listen "changes" "stacks/watch" (list "us")))))
 (define listens-once-read auto)
 
-(claim not-before-reading (≡ (listening (model waiting false nothing)) (list (on-revert "reload"))))
+(claim not-before-reading
+  (≡ (listening (model waiting asked false nothing))
+     (list (on-revert "reload") (listen "declared" "stacks/declared" nil))))
 (define not-before-reading auto)
+
+; Told twice that git changed while a reading is on its way, it does not ask twice: it waits for
+; the answer, and then reads once more.
+(claim not-asked-twice
+  (≡ (Step.requests (update (model waiting asked false nothing) declared-changed)) nil))
+(define not-asked-twice auto)
+
+(claim once-more-after
+  (≡ (Step.requests (update (model waiting asked-again false nothing) (arrived nil)))
+     (list read-again)))
+(define once-more-after auto)
 ; §

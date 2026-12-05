@@ -211,7 +211,7 @@ stringhe vengono da fuori, e ciò che si può dimostrare per ogni tabella
 componenti è piccolo (intestazione, nota, tabella con dettagli) e cresce
 solo quando una pagina vera lo chiede. L'obiettivo è uno per tutti i
 servizi. La pagina si rilegge quando lo si
-chiede, e aspetta Prometheus mentre lo fa. Da una riga non si arriva
+chiede, con @key{g}: Prometheus non avvisa nessuno, risponde e basta. Da una riga non si arriva
 ancora alla domanda che l'ha prodotta, né a un intervallo di tempo
 diverso. La pagina delle opere per ora guarda soltanto: cambiare ciò che
 è dichiarato si fa ancora chiamando una funzione.

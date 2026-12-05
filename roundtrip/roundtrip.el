@@ -16,8 +16,9 @@
 ;;   - checkout is paused on both: the change is allowed, and the stack warns
 ;;     that it no longer undertakes to sell
 ;;   - twice along the way the page of the stacks (core/stacks-view.rkt) is
-;;     opened, and must say the same; once it stays open while a cluster
-;;     catches up, and must follow with no key pressed, told by the cluster
+;;     opened, and must say the same; once it stays open while git changes
+;;     and a cluster catches up, and must follow with no key pressed: told
+;;     by the files, and then by the cluster
 ;;
 ;; Nothing here writes to a cluster except `roundtrip-sync', which plays ArgoCD:
 ;; it applies what git declares.  Scalpello itself only reads clusters and
@@ -131,27 +132,32 @@
   "The text of ROW in the page of the stacks, the current buffer."
   (or (nth 1 (assoc row (plist-get (scalpello-app-look) :rows))) ""))
 
+(defun roundtrip--listen-until (done)
+  "Let Emacs hear its processes and its files until DONE answers non-nil, or patience ends.
+Nothing is asked here: a filter, a sentinel or a file notification must bring the news."
+  (let ((deadline (time-add (current-time) (* roundtrip-patience (max roundtrip-rest 1)))))
+    (while (and (not (funcall done)) (time-less-p (current-time) deadline))
+      (read-event nil nil 0.1)
+      (accept-process-output nil 0.1))
+    (funcall done)))
+
 (defun roundtrip--open-page ()
   "Open the page of the stacks and return its buffer, once the clusters have answered.
 The page does not wait for them: here we do, letting Emacs hear its processes."
-  (let ((buffer (let ((inhibit-message t)) (scalpello-stacks roundtrip--repo)))
-        (tries 0))
+  (let ((buffer (let ((inhibit-message t)) (scalpello-stacks roundtrip--repo))))
     (with-current-buffer buffer
-      (while (and (equal (plist-get (scalpello-app-look) :title) "Stacks: reading...")
-                  (< tries (* 10 roundtrip-patience)))
-        (setq tries (1+ tries))
-        (accept-process-output nil 0.2)))
+      (roundtrip--listen-until
+       (lambda () (not (equal (plist-get (scalpello-app-look) :title) "Stacks: reading...")))))
     buffer))
 
 (defun roundtrip--page-follows (what row caption)
   "With the page open, wait until ROW reads like CAPTION: no key is pressed.
-The clusters tell their changes, and the page must follow.  WHAT names the step."
-  (let ((tries 0))
-    (while (and (not (string-match-p caption (roundtrip--row row)))
-                (< tries (* 10 roundtrip-patience)))
-      (setq tries (1+ tries))
-      (accept-process-output nil 0.2))
-    (roundtrip--check what (string-match-p caption (roundtrip--row row)) (roundtrip--row row))))
+The clusters and the files tell their changes, and the page must follow.
+WHAT names the step."
+  (roundtrip--check what
+                    (roundtrip--listen-until
+                     (lambda () (string-match-p caption (roundtrip--row row))))
+                    (roundtrip--row row)))
 
 (defun roundtrip--page (what title row caption)
   "Open the page of the stacks; check its TITLE and that ROW reads like CAPTION.
@@ -203,21 +209,22 @@ RET on the row must then show its state on every cluster.  WHAT names the step."
                    (lambda () (scalpello-stacks-change roundtrip--repo eu "api" (list roundtrip-image ""))))
 
     (message "4. a change: written, read back, committed; then synced")
-    (let ((before (roundtrip--commits)))
-      (scalpello-stacks-change roundtrip--repo eu "api" (list roundtrip-image 3))
-      (roundtrip--check "one commit more" (= (roundtrip--commits) (1+ before)) (roundtrip--commits)))
-    (roundtrip--check "git is ahead of the cluster" (equal (roundtrip--health eu "api") "unsynced")
-                 (roundtrip--health eu "api"))
-    ;; the page is open while the cluster catches up: it is told, and follows by itself
+    ;; the page stays open through it all, and no key is pressed: it hears the files of what is
+    ;; declared change, and then the cluster catch up
     (save-window-excursion
       (with-current-buffer (roundtrip--open-page)
         (unwind-protect
-            (progn
-              (roundtrip--check "the page: api on eu is unsynced"
-                                (string-match-p "\\`api +unsynced +aligned\\'" (roundtrip--row "shop/api"))
-                                (roundtrip--row "shop/api"))
+            (let ((before (roundtrip--commits)))
+              (let ((inhibit-message t))
+                (scalpello-stacks-change roundtrip--repo eu "api" (list roundtrip-image 3)))
+              (roundtrip--check "one commit more" (= (roundtrip--commits) (1+ before)) (roundtrip--commits))
+              (roundtrip--page-follows "the page hears that git changed: api on eu is unsynced"
+                                       "shop/api" "\\`api +unsynced +aligned\\'")
+              (roundtrip--check "git is ahead of the cluster"
+                                (equal (roundtrip--health eu "api") "unsynced")
+                                (roundtrip--health eu "api"))
               (roundtrip-sync eu)
-              (roundtrip--page-follows "the page follows the cluster, with no key pressed"
+              (roundtrip--page-follows "the page follows the cluster until it is aligned"
                                        "shop/api" "\\`api +aligned +aligned\\'"))
           (kill-buffer))))
     (roundtrip--wait "three replicas of api on eu, aligned"

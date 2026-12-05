@@ -543,6 +543,20 @@ Inside BODY, `eu' and `us' are the clusters and `reads' counts how often kubectl
               (should (scalpello-test--row "shop/api")))
           (kill-buffer))))))
 
+(ert-deftest scalpello-stacks-the-page-hears-what-is-declared ()
+  "What git declares is files: when one changes, Emacs says so, and the page reads again."
+  (skip-unless (and (require 'filenotify nil t) file-notify--library))
+  (scalpello-test--with-the-stacks
+    (should (= reads 2))
+    (should-not (string-match-p "unsynced" (scalpello-test--row "shop/api")))
+    ;; a change is declared, as `scalpello-stacks-change' does it: a file is written, and committed
+    (scalpello-stacks-change roundtrip--repo eu "api" (list roundtrip-image 3))
+    (let ((deadline (time-add (current-time) 10)))
+      (while (and (= reads 2) (time-less-p (current-time) deadline))
+        (read-event nil nil 0.1)))
+    (should (> reads 2))
+    (should (string-match-p "\\`api +unsynced " (scalpello-test--row "shop/api")))))
+
 (ert-deftest scalpello-stacks-the-page-follows-the-clusters ()
   "Once read, the page listens: a cluster tells a change, and one row changes.
 Nothing is read again unless the buffer is reverted."
@@ -595,10 +609,25 @@ Nothing is read again unless the buffer is reverted."
           (scalpello-test--vector "service" '("api" . "12") '("checkout" . "1.5")
                                   '("reports" . "0") '("search" . "5"))))))
 
+(defun scalpello-test--prometheus (answer)
+  "A Prometheus that answers at once what ANSWER, a function of the query, returns.
+If ANSWER signals an error, that is the reason no answer comes."
+  (lambda (query time callback)
+    (funcall callback
+             (condition-case err
+                 (cons t (funcall answer query time))
+               (error (cons nil (error-message-string err)))))))
+
+(defun scalpello-test--read-all ()
+  "What `scalpello-limes-read-all' gives, from a Prometheus that answers at once."
+  (let (readings)
+    (scalpello-limes-read-all (lambda (r) (setq readings r)))
+    readings))
+
 (defmacro scalpello-test--with-the-watch (query-function &rest body)
   "Run BODY in the watch's buffer, with QUERY-FUNCTION playing Prometheus."
   (declare (indent 1))
-  `(let ((scalpello-limes-query-function ,query-function)
+  `(let ((scalpello-limes-query-function (scalpello-test--prometheus ,query-function))
          (scalpello-limes-probes
           (append scalpello-limes-probes
                   '((:name "queue" :label "queue"
@@ -613,25 +642,47 @@ Nothing is read again unless the buffer is reverted."
 
 (ert-deftest scalpello-limes-reads-the-probes ()
   "Fractions become whole numbers; what a probe does not measure stays unmeasured."
-  (let ((scalpello-limes-query-function #'scalpello-test--bad-night))
-    (should (equal (scalpello-limes--readings (car scalpello-limes-probes))
+  (let ((scalpello-limes-query-function (scalpello-test--prometheus #'scalpello-test--bad-night)))
+    (should (equal (scalpello-test--read-all)
                    '(("api" 720 1 120) ("checkout" 90 72 840)
                      ;; no traffic: no error ratio, and a NaN percentile is no measure
                      ("reports" 0 nil nil) ("search" 300 2 450))))
-    (should (equal (scalpello-limes--readings
-                    '(:name "queue" :label "queue"
-                      :rate "sum by (queue) (rate(queue_messages_total[%w]))"))
-                   '(("queue" 40 nil nil))))))
+    (let ((scalpello-limes-probes
+           '((:name "queue" :label "queue"
+              :rate "sum by (queue) (rate(queue_messages_total[%w]))"))))
+      (should (equal (scalpello-test--read-all) '(("queue" 40 nil nil)))))))
 
 (ert-deftest scalpello-limes-one-window-one-instant ()
   (let* (asked
          (scalpello-limes-window "1m")
-         (scalpello-limes-query-function (lambda (q time) (push (cons q time) asked) [])))
-    (scalpello-limes-read-all)
+         (scalpello-limes-query-function
+          (lambda (q time callback) (push (cons q time) asked) (funcall callback '(t . [])))))
+    (scalpello-test--read-all)
     (should (= (length asked) 3))
     (should (cl-every (lambda (a) (string-search "[1m]" (car a))) asked))
     ;; one reading is one instant: asked a moment apart, errors and requests do not add up
     (should (= 1 (length (delete-dups (mapcar #'cdr asked)))))))
+
+(ert-deftest scalpello-limes-nothing-is-waited-for ()
+  "Prometheus is asked everything at once, and the page says it is waiting until all is there."
+  (let* ((inhibit-message t)
+         answers
+         (scalpello-limes-query-function
+          (lambda (query time callback)
+            (push (lambda () (funcall callback (cons t (scalpello-test--bad-night query time))))
+                  answers))))
+    (save-window-excursion
+      (with-current-buffer (scalpello-limes)
+        (unwind-protect
+            (progn
+              (should (= (length answers) 3))
+              (should (equal (plist-get (scalpello-app-look) :title) "Limes: reading..."))
+              (funcall (pop answers))
+              (funcall (pop answers))
+              (should (equal (plist-get (scalpello-app-look) :title) "Limes: reading..."))
+              (funcall (pop answers))
+              (should (string-prefix-p "1 suffering" (plist-get (scalpello-app-look) :title))))
+          (kill-buffer))))))
 
 (ert-deftest scalpello-limes-fake-and-real-agree ()
   "The page bottega proves for a bad night is the page Emacs draws from Prometheus."

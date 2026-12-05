@@ -33,9 +33,26 @@
     (setq limes-roundtrip--failures (1+ limes-roundtrip--failures))
     (message "  FAIL  %s%s" what (if found (format "  — found: %S" found) ""))))
 
+(defun limes-roundtrip--listen-until (done)
+  "Let Emacs hear its connections until DONE answers non-nil, or fifteen seconds pass."
+  (let ((deadline (time-add (current-time) 15)))
+    (while (and (not (funcall done)) (time-less-p (current-time) deadline))
+      (accept-process-output nil 0.1))
+    (funcall done)))
+
 (defun limes-roundtrip--readings ()
-  "What the probes read now, or nil if Prometheus cannot be asked yet."
-  (ignore-errors (scalpello-limes-read-all)))
+  "What the probes read now, or nil if Prometheus cannot be asked yet.
+Limes does not wait for Prometheus; here we do."
+  (let ((answer 'none))
+    (scalpello-limes-read-all (lambda (readings) (setq answer readings)))
+    (limes-roundtrip--listen-until (lambda () (not (eq answer 'none))))
+    (and (listp answer) answer)))
+
+(defun limes-roundtrip--settled-page ()
+  "What is seen in the page, once it no longer says that it is reading."
+  (limes-roundtrip--listen-until
+   (lambda () (not (equal (plist-get (scalpello-app-look) :title) "Limes: reading..."))))
+  (scalpello-app-look))
 
 (defun limes-roundtrip--settled (readings)
   "Non-nil once READINGS has both services with their errors measured."
@@ -76,7 +93,7 @@
 
     (message "2. the page: one suffers, and comes first")
     (with-current-buffer (let ((inhibit-message t)) (scalpello-limes))
-      (let ((seen (scalpello-app-look)))
+      (let ((seen (limes-roundtrip--settled-page)))
         (message "%s" (buffer-substring-no-properties (point-min) (point-max)))
         (limes-roundtrip--check "the title counts what is at stake, then who suffers"
                                 (string-prefix-p "1 pledge at risk, 1 pledge unvouched, 1 suffering, of "
@@ -108,7 +125,11 @@
 
       (message "4. Prometheus stops answering")
       (let* ((scalpello-limes-prometheus "http://127.0.0.1:9")
-             (seen (let ((inhibit-message t)) (scalpello-app-press "g"))))
+             (seen (progn
+                     (let ((inhibit-message t)) (scalpello-app-press "g"))
+                     (limes-roundtrip--listen-until
+                      (lambda () (string-match-p "stale" (plist-get (scalpello-app-look) :title))))
+                     (scalpello-app-look))))
         (limes-roundtrip--check "the page keeps the reading, and says it is stale"
                                 (string-match-p " 1 suffering, of .* (stale: Prometheus does not answer"
                                                 (plist-get seen :title))

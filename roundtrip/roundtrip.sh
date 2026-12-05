@@ -8,4 +8,4 @@ for cluster in roundtrip-eu roundtrip-us; do
   kind get clusters 2>/dev/null | grep -qx "$cluster" || kind create cluster --name "$cluster" --wait 180s
 done
 
-emacs --batch -Q -L lisp -L roundtrip -l roundtrip -f roundtrip-run-and-exit
+emacs --batch -Q -L lisp -L roundtrip -l roundtrip -f roundtrip-run-and-exit < /dev/null

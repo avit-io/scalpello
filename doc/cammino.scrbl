@@ -40,8 +40,6 @@ dove andrebbe il rimedio.
  (list "Compilazione anticipata" "byte e native compile della configurazione nel derivato Nix" @tt{nix/})
  (list "Un Jira vero" @elem{i due servizi con la rete e i segreti di Emacs (@tt{url}, @tt{auth-source}), e leggere il JSON che torna} @elem{@tt{jira}, bottega})
  (list "Il tramite: a Emacs ciò che è di Emacs" @elem{le tabelle a @tt{tabulated-list} o @tt{vtable} invece di spazi contati, le voci che si piegano con i mezzi di Emacs, i tasti per riga come proprietà del testo; senza toccare ciò che le applicazioni scrivono} @tt{app})
- (list "Limes senza aspettare" @elem{le domande a Prometheus con @tt{url-retrieve}, che richiama quando la risposta c'è} @tt{limes})
- (list "Ascoltare ciò che è dichiarato" @elem{il repository delle opere è fatto di file: quando cambia, Emacs lo sa (@tt{filenotify})} @tt{stacks})
  (list "Cambiare dalla pagina delle opere" @elem{i tasti per dichiarare un cambio: il giudizio del modello, la conferma, il commit; e un obiettivo per servizio in Limes} @elem{@tt{stacks}, @tt{limes}})
  (list "L'allineamento, dimostrato" @elem{la larghezza di una colonna non è mai minore di una sua cella: la parte del layout che è fatta di numeri} @tt{sdk/})
  (list "Testi lunghi in un'applicazione" @elem{aprire un buffer normale per scrivere, e riceverne il testo come messaggio} @tt{app})

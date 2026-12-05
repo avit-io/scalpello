@@ -332,10 +332,12 @@ alla luce degli attriti annotati nel frattempo.
    meccanismo; la pagina dice che ciò che mostra è vecchio, e riascoltare
    è di chi guarda, con @key{g}.}
  #:consequences @elem{La pagina delle opere segue i cluster un componente
-   alla volta, con un @tt{kubectl} che resta in ascolto. Limes non ha
-   niente da ascoltare, perché Prometheus risponde e basta, e per ora
-   aspetta ancora la sua risposta. Ciò che è dichiarato in git cambia
-   senza che la pagina lo sappia: è un file, e si ascolterà come tale.}]
+   alla volta, con un @tt{kubectl} che resta in ascolto, e sente quando
+   cambiano i file di ciò che è dichiarato. Limes non ha niente da
+   ascoltare, perché Prometheus risponde e basta: gli chiede tutto
+   insieme senza aspettarlo, e si rilegge con @key{g}. Una domanda a cui
+   Prometheus non risponde mai lascia la pagina in attesa: un tempo
+   massimo sarebbe un meccanismo, e non c'è.}]
 
 @decision[#:number 19
  #:title "Tre posti: ciò che Emacs offre, ciò che se ne lavora, l'affresco"

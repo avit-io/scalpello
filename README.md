@@ -131,7 +131,7 @@ promessa è a rischio, non solo quale servizio soffre.
 Nessuna applicazione aspetta: una richiesta risponde dopo, con un messaggio, e ciò che si vuole sapere
 del mondo si ascolta invece di richiederlo. Si ascolta solo ciò che Emacs offre (il `revert-buffer` del
 tasto `g`, un processo che parla, un file che cambia): la pagina delle opere, una volta letta, segue i
-cluster con un `kubectl` che resta in ascolto. Scalpello non parla mai con il sistema operativo: passa
+cluster con un `kubectl` che resta in ascolto, e sente quando cambiano i file di ciò che è dichiarato. Scalpello non parla mai con il sistema operativo: passa
 sempre da Emacs.
 
 Il backend è sul ramo `verso-emacs` di bottega.

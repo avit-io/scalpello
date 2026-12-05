@@ -27,9 +27,10 @@
 ;;
 ;; For beginners -- what reading this file teaches:
 ;;
-;; - `url-retrieve-synchronously' fetches a URL and returns a buffer with
-;;   the answer, headers included; the body starts after the first empty
-;;   line.  Emacs already speaks HTTP: no curl needed.
+;; - `url-retrieve' fetches a URL without waiting: it returns at once,
+;;   and calls the function it was given when the answer is there, in a
+;;   buffer that holds it, headers included; the body starts after the
+;;   first empty line.  Emacs already speaks HTTP: no curl needed.
 ;; - `condition-case' with `error' catches whatever went wrong and lets
 ;;   us answer with the reason instead of leaving the page half-drawn.
 ;; - Prometheus writes every value as a string, and for a percentile
@@ -97,14 +98,10 @@ takes from the value of LABEL the name the stacks know the component by
   :type '(repeat plist))
 
 (defvar scalpello-limes-query-function #'scalpello-limes--query
-  "Function (QUERY TIME) → the result vector of an instant query at TIME.
-TIME is in seconds since the epoch.  Tests replace it.")
-
-(defvar scalpello-limes--instant nil
-  "The instant every query of the reading under way is asked at.
-One reading is one instant: errors and requests asked a moment apart do
-not add up, and a service can then seem to fail more requests than it
-received.")
+  "Function (QUERY TIME CALLBACK) that asks an instant query, evaluated at TIME.
+TIME is in seconds since the epoch.  It does not wait: CALLBACK gets
+\(t . RESULT-VECTOR) when the answer is there, or (nil . REASON).
+Tests replace it.")
 
 ;;;; Asking Prometheus
 
@@ -115,22 +112,36 @@ received.")
       (error "Prometheus: %s" (or (gethash "error" answer) "the query failed")))
     (gethash "result" (gethash "data" answer))))
 
-(defun scalpello-limes--query (query time)
-  "Ask Prometheus the instant QUERY, evaluated at TIME; return its result vector."
-  (let* ((url (format "%s/api/v1/query?query=%s&time=%.3f"
-                      (string-remove-suffix "/" scalpello-limes-prometheus)
-                      (url-hexify-string query)
-                      time))
-         (buffer (or (ignore-errors (url-retrieve-synchronously url t t 10))
-                     (error "Prometheus does not answer at %s" scalpello-limes-prometheus))))
-    (unwind-protect
-        (with-current-buffer buffer
-          (goto-char (point-min))
-          (unless (re-search-forward "\n\r?\n" nil t)
-            (error "Prometheus does not answer at %s" scalpello-limes-prometheus))
-          (scalpello-limes--parse
-           (decode-coding-string (buffer-substring-no-properties (point) (point-max)) 'utf-8)))
-      (kill-buffer buffer))))
+(defun scalpello-limes--query (query time callback)
+  "Ask Prometheus the instant QUERY, evaluated at TIME; CALLBACK gets the outcome.
+Emacs fetches it (`url-retrieve') and goes on: CALLBACK is called when
+the answer has arrived, or when it is clear that none will."
+  (let* ((where scalpello-limes-prometheus)
+         (silence (cons nil (format "Prometheus does not answer at %s" where)))
+         (url (format "%s/api/v1/query?query=%s&time=%.3f"
+                      (string-remove-suffix "/" where) (url-hexify-string query) time)))
+    (condition-case nil
+        (url-retrieve
+         url
+         (lambda (_status)
+           (let* ((buffer (current-buffer))
+                  (outcome
+                   (condition-case err
+                       (progn
+                         (goto-char (point-min))
+                         ;; whatever the status, what Prometheus wrote says it best
+                         (if (re-search-forward "\n\r?\n" nil t)
+                             (cons t (scalpello-limes--parse
+                                      (decode-coding-string
+                                       (buffer-substring-no-properties (point) (point-max))
+                                       'utf-8)))
+                           silence))
+                     (json-parse-error silence)
+                     (error (cons nil (error-message-string err))))))
+             (kill-buffer buffer)
+             (funcall callback outcome)))
+         nil t t)
+      (error (funcall callback silence)))))
 
 (defun scalpello-limes--component (probe name)
   "NAME as the stacks know it, by the :component regexp of PROBE if it has one."
@@ -139,60 +150,86 @@ received.")
         (match-string 1 name)
       name)))
 
-(defun scalpello-limes--series (probe signal)
-  "What PROBE measures for SIGNAL: alist SERVICE → number, or nil if it does not.
+(defun scalpello-limes--series (probe result)
+  "What RESULT, answering a query of PROBE, measures: alist SERVICE → number.
 NaN and infinities are left out."
-  (when-let ((template (plist-get probe signal)))
-    (let ((query (string-replace "%w" scalpello-limes-window template))
-          (label (plist-get probe :label)))
-      (cl-loop for sample across (funcall scalpello-limes-query-function query
-                                          (or scalpello-limes--instant (float-time)))
-               for service = (scalpello-limes--component
-                              probe (gethash label (gethash "metric" sample)))
-               for written = (aref (gethash "value" sample) 1)
-               ;; Prometheus writes "NaN" and "+Inf" too, and those are not measures
-               when (and service (string-match-p "\\`[-+]?[0-9.]" written))
-               collect (cons service (string-to-number written))))))
+  (let ((label (plist-get probe :label)))
+    (cl-loop for sample across result
+             for service = (scalpello-limes--component
+                            probe (gethash label (gethash "metric" sample)))
+             for written = (aref (gethash "value" sample) 1)
+             ;; Prometheus writes "NaN" and "+Inf" too, and those are not measures
+             when (and service (string-match-p "\\`[-+]?[0-9.]" written))
+             collect (cons service (string-to-number written)))))
 
 ;;;; From fractions to whole numbers
 
-(defun scalpello-limes--readings (probe)
+(defun scalpello-limes--readings (probe rates errors durations)
   "The readings of PROBE: a list of (SERVICE PER-MINUTE PER-THOUSAND MILLISECONDS).
-A signal that was not measured is nil."
-  (let ((rates (scalpello-limes--series probe :rate))
-        (errors (scalpello-limes--series probe :errors))
-        (durations (scalpello-limes--series probe :duration)))
-    (mapcar
-     (lambda (service)
-       (let ((rate (cdr (assoc service rates)))
-             (failed (cdr (assoc service errors)))
-             (seconds (cdr (assoc service durations))))
-         (list service
-               ;; rounded up: one request an hour is not silence
-               (and rate (ceiling (* 60 rate)))
-               ;; no failed series among requests that do arrive means none failed
-               (and (plist-get probe :errors) rate (> rate 0)
-                    (round (/ (* 1000.0 (or failed 0)) rate)))
-               (and seconds (round (* 1000 seconds))))))
-     (delete-dups (mapcar #'car (append rates errors durations))))))
+RATES, ERRORS and DURATIONS are what it measured, each an alist SERVICE
+→ number.  A signal that was not measured is nil."
+  (mapcar
+   (lambda (service)
+     (let ((rate (cdr (assoc service rates)))
+           (failed (cdr (assoc service errors)))
+           (seconds (cdr (assoc service durations))))
+       (list service
+             ;; rounded up: one request an hour is not silence
+             (and rate (ceiling (* 60 rate)))
+             ;; no failed series among requests that do arrive means none failed
+             (and (plist-get probe :errors) rate (> rate 0)
+                  (round (/ (* 1000.0 (or failed 0)) rate)))
+             (and seconds (round (* 1000 seconds))))))
+   (delete-dups (mapcar #'car (append rates errors durations)))))
 
-(defun scalpello-limes-read-all ()
-  "The readings of every probe, in order of service name."
+(defun scalpello-limes--assemble (answers)
+  "The readings of every probe, in order of service name.
+ANSWERS is an alist ((PROBE . SIGNAL) . RESULT-VECTOR): what was asked,
+and what Prometheus answered."
   ;; ponytail: a service two probes see is read from the first; say whose, when it matters.
-  (let ((scalpello-limes--instant (float-time)))
+  (let ((series (lambda (probe signal)
+                  (when-let ((answer (cl-assoc (cons probe signal) answers :test #'equal)))
+                    (scalpello-limes--series probe (cdr answer))))))
     (sort (cl-remove-duplicates
-           (mapcan #'scalpello-limes--readings scalpello-limes-probes)
+           (mapcan (lambda (probe)
+                     (scalpello-limes--readings probe
+                                                (funcall series probe :rate)
+                                                (funcall series probe :errors)
+                                                (funcall series probe :duration)))
+                   scalpello-limes-probes)
            :key #'car :test #'equal :from-end t)
           (lambda (a b) (string< (car a) (car b))))))
 
-(defun scalpello-limes--read (_arguments reply)
-  "The service \"limes/read\": give REPLY the readings.
-If they cannot be read, give it the reason instead, as a string."
-  ;; ponytail: it waits for Prometheus; `url-retrieve' when the wait is felt.
-  (funcall reply
-           (condition-case err
-               (scalpello-limes-read-all)
-             (error (error-message-string err)))))
+(defun scalpello-limes-read-all (reply)
+  "Ask every probe its signals, and give REPLY the readings when all have answered.
+Every query is asked at once, of the same instant, and none is waited
+for.  One reading is one instant: errors and requests asked a moment
+apart do not add up, and a service can then seem to fail more requests
+than it received.  If a query fails REPLY gets the reason, a string."
+  (let* ((instant (float-time))
+         (asks (cl-loop for probe in scalpello-limes-probes
+                        append (cl-loop for signal in '(:rate :errors :duration)
+                                        when (plist-get probe signal)
+                                        collect (cons probe signal))))
+         (awaited (length asks))
+         answers failure)
+    (if (null asks)
+        (funcall reply nil)
+      (dolist (ask asks)
+        (funcall scalpello-limes-query-function
+                 (string-replace "%w" scalpello-limes-window (plist-get (car ask) (cdr ask)))
+                 instant
+                 (lambda (outcome)
+                   (if (car outcome)
+                       (push (cons ask (cdr outcome)) answers)
+                     (setq failure (or failure (cdr outcome))))
+                   (setq awaited (1- awaited))
+                   (when (zerop awaited)
+                     (funcall reply
+                              (or failure
+                                  (condition-case err
+                                      (scalpello-limes--assemble answers)
+                                    (error (error-message-string err))))))))))))
 
 (defun scalpello-limes--pledges ()
   "The pledges to look after: those set by hand, or those of the charter."
@@ -214,7 +251,7 @@ If they cannot be read, give it the reason instead, as a string."
                         scalpello-limes-max-duration
                         (mapcar (lambda (p) (scalpello-limes-core-pledge-named (car p) (cdr p)))
                                 (scalpello-limes--pledges)))
-                       '(("limes/read" . scalpello-limes--read))))
+                       `(("limes/read" . ,(lambda (_arguments reply) (scalpello-limes-read-all reply))))))
 
 (provide 'scalpello-limes)
 ;;; scalpello-limes.el ends here

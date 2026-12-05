@@ -40,6 +40,7 @@
 (require 'cl-lib)
 (require 'subr-x)
 (require 'json)
+(require 'filenotify)
 (require 'scalpello-app)                ; to translate Emacs values into Datum
 (require 'scalpello-stacks-core)
 (require 'scalpello-stacks-view-core)
@@ -475,11 +476,35 @@ asked again.  Return the function that stops it."
       (setq stopped t)
       (when (process-live-p process) (delete-process process)))))
 
+;;;; Listening to what is declared: files, and Emacs knows when files change
+
+(defvar scalpello-stacks-declared-watch-function #'scalpello-stacks--watch-declared
+  "Function (REPO EMIT) that listens to what REPO declares.
+It returns the function that stops it.
+EMIT is called, with nil, each time a file of what is declared changes.")
+
+(defun scalpello-stacks--watch-declared (repo emit)
+  "Call EMIT with nil when REPO's charter or a manifest of a cluster changes.
+The watching is Emacs's (`file-notify-add-watch'): the directory of the
+repository, for the charter, and one directory per cluster.  Return the
+function that stops it."
+  (let* ((clusters (ignore-errors (mapcar #'car (scalpello-stacks-clusters repo))))
+         (directories (cons (expand-file-name repo)
+                            (mapcar (lambda (c) (expand-file-name c repo)) clusters)))
+         (watches (delq nil
+                        (mapcar (lambda (directory)
+                                  (ignore-errors
+                                    (file-notify-add-watch
+                                     directory '(change) (lambda (_event) (funcall emit nil)))))
+                                directories))))
+    (lambda () (mapc #'file-notify-rm-watch watches))))
+
 ;;;###autoload
 (defun scalpello-stacks (repo)
   "Open the page of the stacks REPO declares, on every cluster at once.
 The page is read once, without waiting; then each cluster tells its own
-changes, and the page follows.  g reads everything again."
+changes, and the files of what is declared tell theirs, and the page
+follows.  g reads everything again."
   (interactive
    (list (or scalpello-stacks-repository
              (read-directory-name "Repository that declares the stacks: "))))
@@ -487,7 +512,10 @@ changes, and the page follows.  g reads everything again."
    "*stacks*"
    (scalpello-stacks-view-core-fleet)
    `(("stacks/read" . ,(lambda (_arguments reply) (scalpello-stacks-read-all repo reply))))
-   `(("stacks/watch"
+   `(("stacks/declared"
+      . ,(lambda (_arguments emit)
+           (funcall scalpello-stacks-declared-watch-function repo emit)))
+     ("stacks/watch"
       . ,(lambda (arguments emit)
            (let ((cluster (car arguments)))
              (funcall scalpello-stacks-watch-function cluster
