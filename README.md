@@ -1,0 +1,87 @@
+<p align="center"><img src="logo.svg" width="200" alt="Scalpello: un blocco di marmo da cui affiora una sfera, e uno scalpello posato sul pavimento, a puntini"></p>
+
+# Scalpello
+
+Un Emacs già configurato, che sta sul banco di [garzoncello](https://github.com/avit-io/garzoncello)
+e di [bottega](https://github.com/avit-io/bottega). È fatto per chi arriva da Neovim e dal modo di
+lavorare di Primeagen: un progetto per sessione di tmux, pochi file a portata di un tasto, una ricerca
+che non fa aspettare, uno schermo senza ornamenti. Non rifà Neovim dentro Emacs: ne prende le idee e
+le realizza in Lisp, che in Emacs è il materiale di cui è fatto tutto.
+
+Il codice è scritto per chi comincia. Ogni file si apre con una pagina che spiega le forme di Emacs
+Lisp che vi compaiono, e il sito accompagna chi viene da garzoncello dal Racket del libro all'Emacs
+Lisp di tutti i giorni.
+
+Nelle botteghe lo scalpellino si batteva da sé i ferri alla forgia. Questo è un ferro di quel genere.
+
+## Provarlo
+
+Serve [Nix](https://nixos.org) con i flake.
+
+```
+nix run github:avit-io/scalpello              # Emacs, già pronto, nel terminale
+nix run github:avit-io/scalpello#sessionizer  # scegli un progetto e aprine la sessione
+```
+
+Per tenerlo, si installa il pacchetto (`packages.default`, o `overlays.default` per NixOS e
+home-manager) e si include in tmux il frammento che porta con sé:
+
+```
+source-file ~/.nix-profile/share/scalpello/tmux/scalpello.conf
+source-file ~/.nix-profile/share/scalpello/tmux/ocra.conf
+```
+
+Senza Nix si clona il repository in `~/.config/emacs`: i pacchetti arrivano da ELPA e MELPA al primo
+avvio, e il sessionizer si compila con `go install ./cmd/scalpello-sessionizer`.
+
+## I tasti
+
+I tasti di Emacs restano tutti. Si aggiunge una mappa su `C-z`, che dopo mezzo secondo di esitazione
+mostra da sé che cosa contiene.
+
+| | |
+|---|---|
+| `prefix f`, `C-z f` | il sessionizer: un progetto, una sessione, un daemon di Emacs |
+| `C-z p f`, `C-z p s` | trovare un file, cercare nel progetto |
+| `C-z a`, `C-z e`, `M-1`…`M-4` | l'arpione: fissare un file, vedere l'elenco, saltarci |
+| `C-z r`, `C-z q` | il banco: le ricette del progetto, il quaderno di Racket |
+| `C-z o` | Ocra chiara o scura |
+| `C-z g`, `C-z u` | magit, l'albero degli annullamenti |
+
+## Il repository
+
+| | |
+|---|---|
+| `early-init.el`, `init.el` | l'avvio: che cosa si carica e in che ordine |
+| `lisp/` | i moduli: configurazione (`nucleo`, `aspetto`, `ricerca`, `codice`, `tasti`) e librerie di casa (`ocra`, `arpione`, `tmux`, `banco`) |
+| `test/` | i test delle librerie di casa, con ERT |
+| `cmd/scalpello-sessionizer/` | il sessionizer, in Go |
+| `tmux/` | il frammento di configurazione per tmux |
+| `doc/` | il sito, in [Scribble](https://docs.racket-lang.org/scribble/) |
+| `tools/` | i colori presi da Ocra, e il logo, disegnato a puntini |
+| `nix/`, `flake.nix` | il pacchetto, il sito, i controlli |
+
+## Il sito
+
+```
+nix build .#site        # in result/index.html
+make sito               # senza Nix, con Racket ed Emacs
+```
+
+Come nel libro di garzoncello, ogni esempio di Emacs Lisp del sito viene valutato da un Emacs vero
+mentre il sito si costruisce (`doc/elisp.rkt`): un esempio che solleva un errore ferma il build, e il
+testo non può allontanarsi dal codice. Si pubblica su https://avit-io.github.io/scalpello/ con il
+workflow `site`.
+
+## Controllare
+
+```
+nix flake check         # test di Lisp e di Go, i colori allineati a Ocra, il sito
+make test               # senza Nix: i soli test
+```
+
+## Il nome
+
+Michelangelo distingueva la scultura che si fa «per via di porre», aggiungendo creta, da quella che si
+fa «per forza di levare», togliendo marmo finché resta la figura. Una configurazione di Emacs si fa
+quasi sempre aggiungendo; questa prova a farsi togliendo.

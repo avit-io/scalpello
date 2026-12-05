@@ -1,0 +1,16 @@
+# Prodotti di build
+*.elc
+/result
+/result-*
+/_build/
+/doc/compiled/
+
+# Se il repo è clonato in ~/.config/emacs, Emacs può scrivere qui ciò che
+# Scalpello non ha ancora spostato in $XDG_STATE_HOME/scalpello.
+/elpa/
+/eln-cache/
+/tree-sitter/
+/auto-save-list/
+/transient/
+/custom.el
+/.cache/

@@ -1,0 +1,91 @@
+{
+  description = "Scalpello: Emacs già configurato, il banco di lavoro di garzoncello e bottega";
+
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+  # Di bottega serve solo Ocra (ocra/main.rkt): i colori del tema Emacs, di tmux e della
+  # documentazione. Come sorgente, senza valutarne il flake.
+  inputs.bottega = { url = "github:avit-io/bottega"; flake = false; };
+
+  outputs = { self, nixpkgs, bottega }:
+    let
+      # ponytail: solo x86_64-linux, come bottega e garzoncello; genAttrs sui sistemi quando serve.
+      system = "x86_64-linux";
+      pkgs = import nixpkgs { inherit system; overlays = [ self.overlays.default ]; };
+      ocra = "${bottega}/ocra/main.rkt";
+    in
+    {
+      # Per chi vuole Scalpello nel proprio nixpkgs (NixOS, home-manager…).
+      overlays.default = final: prev: {
+        scalpello-sessionizer = final.callPackage ./nix/sessionizer.nix { };
+        scalpello = final.callPackage ./nix/scalpello.nix { emacs = final.emacs-nox; inherit ocra; };
+        scalpello-gui = final.callPackage ./nix/scalpello.nix { emacs = final.emacs; inherit ocra; };
+        scalpello-site = final.callPackage ./nix/site.nix { inherit ocra; };
+      };
+
+      packages.${system} = {
+        default = pkgs.scalpello;
+        site = pkgs.scalpello-site;
+        inherit (pkgs) scalpello scalpello-gui scalpello-sessionizer;
+      };
+
+      # nix run github:avit-io/scalpello              → Emacs nel terminale
+      # nix run github:avit-io/scalpello#sessionizer  → scegli un progetto
+      # nix run .#ocra > lisp/scalpello-ocra-colori.eld → rigenera i colori da Ocra
+      apps.${system} = {
+        default = { type = "app"; program = "${pkgs.scalpello}/bin/scalpello"; };
+        sessionizer = { type = "app"; program = "${pkgs.scalpello}/bin/scalpello-sessionizer"; };
+        ocra = {
+          type = "app";
+          program = toString (pkgs.writeShellScript "scalpello-ocra" ''
+            exec ${pkgs.racket}/bin/racket ${./tools/ocra-emacs.rkt} ${ocra}
+          '');
+        };
+      };
+
+      checks.${system} = {
+        # I test Go girano nella checkPhase di buildGoModule.
+        sessionizer = pkgs.scalpello-sessionizer;
+
+        lisp = pkgs.runCommand "scalpello-test-lisp"
+          {
+            nativeBuildInputs = [ pkgs.emacs-nox ];
+            src = pkgs.lib.fileset.toSource {
+              root = ./.;
+              fileset = pkgs.lib.fileset.unions [ ./lisp ./test ];
+            };
+          } ''
+          export HOME=$TMPDIR
+          emacs --batch -Q -L $src/lisp -l $src/test/scalpello-test.el \
+            -f ert-run-tests-batch-and-exit
+          touch $out
+        '';
+
+        # I colori nel repo sono quelli di Ocra: se bottega li cambia, questo fallisce
+        # finché non si esegue `nix run .#ocra > lisp/scalpello-ocra-colori.eld`.
+        ocra = pkgs.runCommand "scalpello-ocra-allineata" { nativeBuildInputs = [ pkgs.racket ]; } ''
+          export HOME=$TMPDIR
+          racket ${./tools/ocra-emacs.rkt} ${ocra} > generati.eld
+          diff -u ${./lisp/scalpello-ocra-colori.eld} generati.eld
+          touch $out
+        '';
+
+        # Il sito: ogni esempio di Emacs Lisp vi è valutato.
+        site = pkgs.scalpello-site;
+      };
+
+      devShells.${system}.default = pkgs.mkShell {
+        packages = [
+          pkgs.scalpello
+          pkgs.go
+          pkgs.gopls
+          pkgs.racket
+          pkgs.tmux
+          pkgs.fzf
+          pkgs.ripgrep
+          pkgs.gnumake
+        ];
+      };
+
+      formatter.${system} = pkgs.nixpkgs-fmt;
+    };
+}

@@ -1,0 +1,216 @@
+;;; scalpello-test.el --- Test delle librerie di casa  -*- lexical-binding: t; -*-
+
+;;; Commentary:
+;; Si eseguono senza pacchetti esterni e senza tmux:
+;;   emacs --batch -L lisp -l test/scalpello-test.el -f ert-run-tests-batch-and-exit
+
+;;; Code:
+
+(require 'ert)
+(require 'scalpello-arpione)
+(require 'scalpello-tmux)
+(require 'scalpello-ocra)
+(require 'scalpello-banco)
+
+;;;; Arpione
+
+(defmacro scalpello-test--con-progetto (&rest corpo)
+  "Esegue CORPO con un progetto finto in una cartella temporanea.
+Dentro CORPO, `radice' è la cartella e i file a.el b.el c.el esistono."
+  (declare (indent 0))
+  `(let* ((radice (file-name-as-directory (make-temp-file "scalpello-" t)))
+          (scalpello-arpione-file (expand-file-name "stato/arpione.eld" radice))
+          (scalpello-arpione-radice-funzione (lambda () radice))
+          (scalpello-arpione--liste nil)
+          (scalpello-arpione--caricato nil))
+     (dolist (f '("a.el" "b.el" "c.el"))
+       (write-region "" nil (expand-file-name f radice)))
+     (unwind-protect
+         (progn ,@corpo)
+       (dolist (b (buffer-list))
+         (when (and (buffer-file-name b)
+                    (string-prefix-p radice (buffer-file-name b)))
+           (kill-buffer b)))
+       (delete-directory radice t))))
+
+(defun scalpello-test--visita (radice file)
+  "Visita FILE sotto RADICE e restituisce il buffer."
+  (find-file-noselect (expand-file-name file radice)))
+
+(defun scalpello-test--aggiungi (radice file)
+  "Aggiunge FILE all'arpione come farebbe l'utente."
+  (with-current-buffer (scalpello-test--visita radice file)
+    (scalpello-arpione-aggiungi)))
+
+(ert-deftest scalpello-arpione-aggiunge-in-ordine-senza-doppioni ()
+  (scalpello-test--con-progetto
+    (scalpello-test--aggiungi radice "a.el")
+    (scalpello-test--aggiungi radice "b.el")
+    (scalpello-test--aggiungi radice "a.el")
+    (should (equal (scalpello-arpione-lista radice) '("a.el" "b.el")))))
+
+(ert-deftest scalpello-arpione-salta-al-posto ()
+  (scalpello-test--con-progetto
+    (scalpello-test--aggiungi radice "a.el")
+    (scalpello-test--aggiungi radice "c.el")
+    (with-current-buffer (scalpello-test--visita radice "b.el")
+      (scalpello-arpione-vai-2)
+      (should (equal (file-name-nondirectory buffer-file-name) "c.el")))
+    (with-current-buffer (scalpello-test--visita radice "b.el")
+      (should-error (scalpello-arpione-vai 3) :type 'user-error))))
+
+(ert-deftest scalpello-arpione-sopravvive-al-riavvio ()
+  (scalpello-test--con-progetto
+    (scalpello-test--aggiungi radice "b.el")
+    (should (file-exists-p scalpello-arpione-file))
+    ;; Come se Emacs ripartisse: stato in memoria azzerato.
+    (setq scalpello-arpione--liste nil
+          scalpello-arpione--caricato nil)
+    (should (equal (scalpello-arpione-lista radice) '("b.el")))))
+
+(ert-deftest scalpello-arpione-menu-riordina-e-cancella ()
+  (scalpello-test--con-progetto
+    (dolist (f '("a.el" "b.el" "c.el"))
+      (scalpello-test--aggiungi radice f))
+    (with-current-buffer (scalpello-test--visita radice "a.el")
+      (scalpello-arpione-menu))
+    (with-current-buffer "*arpione*"
+      (should (equal (buffer-string) "a.el\nb.el\nc.el\n"))
+      (erase-buffer)
+      (insert "c.el\n\n  a.el  \nc.el\n")
+      (scalpello-arpione-menu-conferma))
+    (should (equal (scalpello-arpione-lista radice) '("c.el" "a.el")))))
+
+(ert-deftest scalpello-arpione-indicatore-in-mode-line ()
+  (scalpello-test--con-progetto
+    (scalpello-test--aggiungi radice "a.el")
+    (scalpello-test--aggiungi radice "b.el")
+    (with-current-buffer (scalpello-test--visita radice "b.el")
+      (should (equal (scalpello-arpione-indicatore) "⚓2")))
+    (with-current-buffer (scalpello-test--visita radice "c.el")
+      (should-not (scalpello-arpione-indicatore)))))
+
+;;;; tmux
+
+(ert-deftest scalpello-tmux-argomenti ()
+  (let ((scalpello-tmux-popup '("-w" "80%"))
+        (scalpello-tmux-sessionizer "s"))
+    (should (equal (scalpello-tmux--argomenti-sessionizer)
+                   '("display-popup" "-E" "-w" "80%" "s"))))
+  (should (equal (scalpello-tmux--argomenti-finestra "/p/" "go test ./...")
+                 '("new-window" "-c" "/p/" "go test ./...")))
+  (should (equal (scalpello-tmux--argomenti-finestra "/p/")
+                 '("new-window" "-c" "/p/")))
+  (should (equal (scalpello-tmux--bersaglio-completo ":2" "scalpello")
+                 "scalpello:2"))
+  (should (equal (scalpello-tmux--bersaglio-completo "%7" "scalpello") "%7"))
+  (should (equal (scalpello-tmux--argomenti-invia "x:2" "make")
+                 '(("send-keys" "-t" "x:2" "-l" "make")
+                   ("send-keys" "-t" "x:2" "Enter")))))
+
+(ert-deftest scalpello-tmux-invia-riga-corrente ()
+  (let ((chiamate nil)
+        (process-environment (cons "TMUX=/tmp/finto,1,0" process-environment)))
+    (let ((scalpello-tmux-esegui-funzione
+           (lambda (argomenti &optional _)
+             (push argomenti chiamate)
+             (when (equal (car argomenti) "display-message") "lavoro"))))
+      (with-temp-buffer
+        (insert "prima\n(+ 1 2)   \nultima")
+        (goto-char (point-min))
+        (forward-line 1)
+        (scalpello-tmux-invia ":2")))
+    (should (member '("send-keys" "-t" "lavoro:2" "-l" "(+ 1 2)") chiamate))
+    (should (member '("send-keys" "-t" "lavoro:2" "Enter") chiamate))))
+
+(ert-deftest scalpello-tmux-osc52 ()
+  (should (equal (scalpello-tmux--osc52 "ciao") "\e]52;c;Y2lhbw==\a"))
+  (should (equal (scalpello-tmux--osc52 "è") "\e]52;c;w6g=\a")))
+
+(ert-deftest scalpello-tmux-appunti-mode-reversibile ()
+  (let ((interprogram-cut-function #'ignore)
+        (scalpello-tmux--taglio-precedente nil))
+    (scalpello-tmux-appunti-mode 1)
+    (scalpello-tmux-appunti-mode 1)     ; due volte: nessuna ricorsione
+    (should (eq interprogram-cut-function #'scalpello-tmux-copia))
+    (should (eq scalpello-tmux--taglio-precedente #'ignore))
+    (scalpello-tmux-appunti-mode -1)
+    (should (eq interprogram-cut-function #'ignore))))
+
+;;;; Ocra
+
+(ert-deftest scalpello-ocra-tavolozza-completa ()
+  "Ogni ruolo usato dalla tabella delle face esiste in Ocra."
+  (let ((nomi (mapcar #'car (scalpello-ocra-leggi))))
+    (dolist (riga scalpello-ocra-facce)
+      (dolist (ruolo (list (nth 1 riga) (nth 2 riga)))
+        (when ruolo
+          (should (memq ruolo nomi)))))))
+
+(ert-deftest scalpello-ocra-attributi ()
+  (should (equal (scalpello-ocra--attributi '(x ink surface grassetto corsivo) 'chiara)
+                 '(:foreground "#15130f" :background "#efe0b4"
+                   :weight bold :slant italic)))
+  (should (equal (scalpello-ocra--attributi '(x nil nil (onda cinabro)) 'scura)
+                 '(:underline (:style wave :color "#ee8f78"))))
+  (should-error (scalpello-ocra--attributi '(x nil nil luccicante) 'scura)))
+
+(ert-deftest scalpello-ocra-temi-si-alternano ()
+  (let ((custom-enabled-themes custom-enabled-themes))
+    (scalpello-ocra-attiva 'scura)
+    (should (equal custom-enabled-themes '(ocra-scura)))
+    (should (equal (face-background 'default) "#2a2418"))
+    (scalpello-ocra-alterna)
+    (should (equal custom-enabled-themes '(ocra)))
+    (should (equal (face-foreground 'font-lock-string-face) "#38641f"))
+    (disable-theme 'ocra)))
+
+;;;; Banco
+
+(defconst scalpello-test--botteghe
+  '((garzoncello :segno "libro/garzoncello.scrbl")
+    (bottega     :segno "bottega/core/kernel.rkt")))
+
+(ert-deftest scalpello-banco-riconosce-la-bottega ()
+  (let ((radice (file-name-as-directory (make-temp-file "banco-" t))))
+    (unwind-protect
+        (progn
+          (should-not (scalpello-banco--riconosci radice scalpello-test--botteghe))
+          (make-directory (expand-file-name "bottega/core" radice) t)
+          (write-region "" nil (expand-file-name "bottega/core/kernel.rkt" radice))
+          (should (eq (car (scalpello-banco--riconosci radice scalpello-test--botteghe))
+                      'bottega)))
+      (delete-directory radice t))))
+
+(ert-deftest scalpello-banco-comando ()
+  (should (equal (scalpello-banco--comando '("t" "make test") nil "/p/")
+                 "make test"))
+  (should (equal (scalpello-banco--comando '("c" "raco make -v %f") "/p/book/a b.rkt" "/p/")
+                 "raco make -v book/a\\ b.rkt"))
+  (should-error (scalpello-banco--comando '("c" "raco make %f") nil "/p/")
+                :type 'user-error)
+  (should (equal (scalpello-banco--comando '("t" "raco test tests/") nil "/p/"
+                                           "nix develop --command sh -c %s")
+                 "nix develop --command sh -c raco\\ test\\ tests/")))
+
+(ert-deftest scalpello-banco-serve-nix ()
+  (let ((radice (file-name-as-directory (make-temp-file "banco-" t))))
+    (unwind-protect
+        (progn
+          (should-not (scalpello-banco--serve-nix-p radice nil))
+          (write-region "" nil (expand-file-name "flake.nix" radice))
+          (should (scalpello-banco--serve-nix-p radice '("HOME=/h")))
+          (should-not (scalpello-banco--serve-nix-p radice '("IN_NIX_SHELL=impure"))))
+      (delete-directory radice t))))
+
+(ert-deftest scalpello-banco-le-botteghe-di-avit-io ()
+  "Le ricette predefinite sono ben formate."
+  (dolist (voce scalpello-banco-botteghe)
+    (should (stringp (plist-get (cdr voce) :segno)))
+    (should (stringp (plist-get (cdr voce) :lingua)))
+    (dolist (ricetta (plist-get (cdr voce) :ricette))
+      (should (stringp (nth 0 ricetta)))
+      (should (stringp (nth 1 ricetta)))
+      (should (memq (nth 2 ricetta) '(nil compila tmux))))))
+
+;;; scalpello-test.el ends here

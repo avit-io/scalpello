@@ -1,0 +1,190 @@
+#lang scribble/manual
+@(require "comune.rkt")
+
+@title[#:tag "architettura"]{Architettura}
+
+Una bottega del Quattrocento non era una stanza sola. C'era la parte che
+dava sulla strada, dove si riceveva e si vendeva; c'era il retro, dove si
+macinavano i colori e si preparavano le tavole; e c'era il banco, che
+stava in mezzo e su cui passava tutto. Ognuno sapeva in quale parte si
+faceva che cosa, e per questo in poche braccia si lavorava senza
+pestarsi i piedi.
+
+Scalpello ha tre parti di questo genere. Ci sono i processi, cioè tmux e i
+daemon di Emacs, che tengono in piedi le sessioni di lavoro; ci sono i
+moduli di Lisp che vivono dentro ogni Emacs; e c'è il pacchetto Nix che
+consegna gli uni e gli altri. Questo capitolo le percorre in quell'ordine.
+
+@section{Processi}
+
+Ogni progetto ha la sua sessione di tmux e il suo daemon di Emacs, e i due
+hanno lo stesso nome, ricavato dalla cartella del progetto: @tt{avit.io}
+diventa @tt{avit_io}, perché tmux non ama i punti. Li crea insieme il
+sessionizer, la prima volta che si sceglie il progetto.
+
+@verbatim|{
+terminale
+└─ server tmux
+   ├─ sessione "garzoncello" ───────── daemon Emacs "garzoncello"
+   │  ├─ 1:editor  emacsclient -s garzoncello -t .
+   │  └─ 2:shell   nella radice del progetto
+   ├─ sessione "bottega" ───────────── daemon Emacs "bottega"
+   │  ├─ 1:editor
+   │  └─ 2:shell
+   └─ popup: scalpello-sessionizer     (prefix f  oppure  C-z f)
+}|
+
+Da questa forma vengono alcune comodità che non si sono dovute
+programmare. Chiudere la finestra @tt{editor} non perde nulla: il daemon
+resta vivo con i suoi buffer, e la finestra, quando Emacs esce, ricade su
+una shell invece di sparire. Un progetto non vede i buffer degli altri,
+come accade con istanze separate di nvim, e l'elenco dei buffer resta
+corto. Dentro Emacs @tt{(daemonp)} restituisce il nome del daemon, che è
+anche il nome della sessione: il modulo @tt{scalpello-tmux} sa così a chi
+parlare senza doverlo chiedere. E il ciclo di vita dei daemon non va
+gestito, perché @tt{emacsclient -s NOME -a ''} ne avvia uno da sé quando
+manca.
+
+@section{Moduli Lisp}
+
+Il file @tt{init.el} non configura niente. Elenca i moduli nell'ordine in
+cui vanno caricati e accende i modi delle librerie, e chi lo apre vede in
+dieci righe com'è fatto tutto il resto. I moduli sono di due specie.
+
+I moduli di @emph{configurazione} cambiano Emacs nel momento in cui si
+caricano: impostano variabili, accendono modi, configurano pacchetti
+esterni. Sono @tt{nucleo}, @tt{aspetto}, @tt{ricerca}, @tt{codice} e, per
+ultimo, @tt{tasti}.
+
+Le @emph{librerie di casa} invece, quando si caricano, si limitano a
+definire: funzioni, comandi, modi, ma nessuno di questi viene acceso.
+Dipendono solo da Emacs e l'una dall'altra, e hanno i loro test. Sono
+@tt{ocra}, @tt{arpione}, @tt{tmux} e @tt{banco}.
+
+@verbatim|{
+early-init.el   memoria all'avvio, niente barre, scalpello-stato-dir
+init.el         ordina i moduli
+  │
+  ├─ nucleo     impostazioni di base, pacchetti (Nix o package.el)
+  ├─ aspetto  ┐
+  ├─ ricerca  ├─ configurazione: cambiano Emacs quando si caricano
+  ├─ codice   ┘
+  │
+  ├─ ocra     ┐
+  ├─ arpione  │  librerie di casa: definiscono e basta,
+  ├─ tmux     │  dipendono solo da Emacs e l'una dall'altra,
+  ├─ banco    ┘  hanno i loro test
+  │
+  └─ tasti      l'unico modulo che tocca la mappa globale
+}|
+
+@tabella['("Modulo" "Di che cosa si occupa" "Che cosa usa")
+ (list @tt{nucleo} "abitudini di scrittura, stato, pacchetti" "solo Emacs")
+ (list @tt{aspetto} "tema, riga di stato, numeri di riga" @elem{@tt{ocra}})
+ (list @tt{ricerca} "completamento, progetto, dired" "vertico, orderless, marginalia, consult")
+ (list @tt{codice} "Racket, LSP, tree-sitter, git, l'ambiente del progetto" "racket-mode, eglot, envrc, magit e altri")
+ (list @tt{ocra} "i colori di Ocra come temi di Emacs" @elem{il file @tt{scalpello-ocra-colori.eld}})
+ (list @tt{arpione} "pochi file per progetto, e i salti" "project.el")
+ (list @tt{tmux} "sessionizer, finestre, testo verso la shell, appunti" "project.el")
+ (list @tt{banco} "ricette e quaderni dei progetti" @elem{project.el, @tt{tmux}})
+ (list @tt{tasti} "la mappa leader e i salti dell'arpione" "tutti i precedenti")]
+
+@subsection{Regole tra i moduli}
+
+Le regole sono poche, e ognuna ha una ragione.
+
+Una libreria non cambia nulla quando la si carica. @tt{(require
+'scalpello-arpione)} definisce funzioni e un modo, ma non lega tasti, non
+aggiunge hook, non assegna variabili globali; a questo pensano
+@tt{init.el} e i moduli di configurazione. La ragione è che così una
+libreria si può caricare da sola, in un Emacs vuoto, e mettere alla prova.
+
+Una libreria dipende solo da Emacs e dalle altre librerie di casa. Se a un
+certo punto avesse bisogno di un pacchetto esterno, quel pezzo di codice
+andrebbe spostato in un modulo di configurazione.
+
+I tasti globali stanno tutti in @tt{tasti}. Un modulo può dare tasti al
+proprio modo, come fa il menu dell'arpione, ma non tocca la mappa che vale
+ovunque. Così esiste una sola pagina che dice che cosa fa ogni tasto.
+
+Ciò che si può dire con un dato si dice con un dato: le face di Ocra e le
+ricette del banco sono tabelle, e le funzioni che le traducono sono pure.
+
+Ogni file che Emacs scrive ha il suo posto sotto @tt{scalpello-stato-dir},
+e ci arriva passando per la funzione @tt{scalpello-stato}.
+
+Se un pacchetto manca, Emacs parte comunque. use-package segnala che cosa
+non ha trovato e va avanti, le funzioni di casa restano tutte, e se i
+colori di Ocra non si caricano il tema ripiega su @tt{modus-vivendi}.
+
+Ciò che parla col mondo esterno passa per una funzione che si può
+sostituire. I test mettono al posto di tmux una funzione che annota le
+chiamate, e al posto del progetto vero una cartella temporanea.
+
+Ogni file, infine, insegna: comincia con una pagina per chi comincia, e i
+suoi commenti dicono il perché.
+
+@subsection{Dove mettere una cosa nuova}
+
+Una funzione piccola, nostra, che non ha bisogno di pacchetti va in una
+libreria nuova, con i suoi test. La configurazione di un pacchetto esterno
+va in @tt{ricerca}, in @tt{codice} o in un modulo di configurazione nuovo.
+Un comando che in un progetto si lancia sempre diventa una ricetta del
+banco. Un tasto globale va in @tt{tasti}. Un colore si cambia nella tabella
+@tt{scalpello-ocra-facce}, oppure, se riguarda tutti, in Ocra stessa,
+dentro bottega. Ciò che riguarda tmux va nel modulo omonimo o in
+@tt{tmux/scalpello.conf}.
+
+@section{Il pacchetto Nix}
+
+Il flake consegna un Emacs già configurato. Come bottega e garzoncello
+segue @tt{nixos-26.05} e per ora pensa soltanto a @tt{x86_64-linux}. Da
+bottega prende un file solo, @tt{ocra/main.rkt}, come sorgente, senza
+valutarne il flake.
+
+Il punto delicato è una catena di wrapper. Quando il sessionizer lancia
+@tt{emacsclient -a ''} e il daemon non c'è ancora, emacsclient cerca un
+programma che si chiami @tt{emacs} nel @tt{PATH} e lo avvia; bisogna che
+trovi il nostro, quello che conosce la configurazione, e non un altro
+Emacs installato sulla macchina.
+
+@verbatim|{
+scalpello-sessionizer   PATH += bin/ di scalpello, fzf
+  └─ emacsclient -s NOME -t -a '' .     PATH += bin/ di scalpello
+       └─ emacs --daemon=NOME           wrapper: --init-directory=share/scalpello
+            │                           PATH += racket, ripgrep, direnv
+            └─ Emacs + pacchetti + grammatiche (emacs.pkgs.withPackages)
+}|
+
+@tabella['("Uscita del flake" "Che cosa contiene")
+ (list @tt{packages.default} @elem{Emacs da terminale (@tt{emacs-nox}) configurato, con @tt{tmux/ocra.conf}})
+ (list @tt{packages.scalpello-gui} "lo stesso con l'Emacs grafico")
+ (list @tt{packages.scalpello-sessionizer} "il solo sessionizer")
+ (list @tt{packages.site} "questo sito, nei colori di Ocra")
+ (list @tt{apps.ocra} @elem{rigenera @tt{lisp/scalpello-ocra-colori.eld} da bottega})
+ (list @tt{overlays.default} "tutto quanto sopra, per NixOS o home-manager")
+ (list @tt{checks} "i test di Lisp e di Go, l'accordo con Ocra, il sito")
+ (list @tt{devShells.default} "Go, Racket, tmux, fzf e ripgrep, per lavorare sul repository")]
+
+Senza Nix la stessa configurazione funziona clonando il repository in
+@tt{~/.config/emacs}. @tt{scalpello-nucleo} se ne accorge, perché i
+pacchetti non sono già nel @tt{load-path}, e li scarica con package.el. I
+colori di Ocra sono già nel repository, e per vederli non serve Racket.
+
+I server LSP e il Racket con le collezioni di un progetto non fanno parte
+del pacchetto: li porta il devShell di ciascun progetto, letto da envrc.
+
+@section{Il sessionizer}
+
+Il sessionizer è scritto in Go: un binario senza dipendenze che parte
+all'istante. Tutto ciò che decide sta in una funzione pura, @tt{Piano},
+che dato lo stato delle cose (siamo dentro tmux? la sessione esiste già?)
+restituisce l'elenco dei comandi di tmux da eseguire. La funzione
+@tt{main} legge lo stato ed esegue il piano, e non fa altro; i test
+provano @tt{Piano} senza bisogno di tmux.
+
+Due variabili d'ambiente lo regolano. @tt{SCALPELLO_PROGETTI} elenca le
+cartelle che contengono i progetti, separate da due punti, e vale
+@tt{~/progetti:~/lavoro} se non la si imposta. @tt{SCALPELLO_EDITOR} è il
+comando della finestra @tt{editor}, dove @tt{{sessione}} viene sostituito
+dal nome; se manca è @tt{emacsclient -s {sessione} -t -a '' .}.
