@@ -22,6 +22,7 @@
 ;;               chiaro/scuro  C-z o     scalpello-ocra-alterna
 ;;               fra parentesi C-z (     scalpello-avvolgi
 ;;               commenta riga C-z ;     scalpello-commenta-riga
+;;               le issue      C-z i     scalpello-jira
 ;;
 ;; Questo è l'unico modulo che tocca la mappa globale.
 ;;
@@ -69,6 +70,8 @@
   ;; comandi scritti sull'SDK, in bottega (cuore/comandi.rkt)
   "(" #'scalpello-avvolgi
   ";" #'scalpello-commenta-riga
+  ;; applicazioni scritte sull'SDK (cuore/jira.rkt)
+  "i" #'scalpello-jira
   ;; aspetto
   "o" #'scalpello-ocra-alterna
   ;; strumenti

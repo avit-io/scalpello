@@ -38,6 +38,8 @@ dove andrebbe il rimedio.
  (list "Spostarsi tra finestre Emacs e pannelli tmux" "come vim-tmux-navigator, se si usano i pannelli" @tt{tmux})
  (list "Modulo home-manager" @elem{@tt{programs.scalpello.enable} che installa il pacchetto e include il frammento tmux} @tt{flake.nix})
  (list "Compilazione anticipata" "byte e native compile della configurazione nel derivato Nix" @tt{nix/})
+ (list "Un Jira vero" @elem{i due servizi con la rete e i segreti di Emacs (@tt{url}, @tt{auth-source}), e leggere il JSON che torna} @elem{@tt{jira}, bottega})
+ (list "Testi lunghi in un'applicazione" @elem{aprire un buffer normale per scrivere, e riceverne il testo come messaggio} @tt{app})
  (list "Vedere i buchi in Emacs" @elem{un @tt{bottega-mode}: controllare il modulo e leggere l'obiettivo di un @tt{TODO} senza uscire dal buffer} @tt{codice})
  (list "Comandi che guardano il testo" @elem{una vista che porta anche il testo della riga o della regione, per «duplica la riga» e simili} @tt{emacs/})
  (list "Il punto, dopo un comando" @elem{dire dove lasciare il punto, e mostrarlo nel buffer finto} @tt{emacs/})

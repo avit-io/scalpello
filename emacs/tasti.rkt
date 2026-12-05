@@ -143,6 +143,7 @@
          (lega (cz "b") "consult-buffer")
          (lega (cz "(") "scalpello-avvolgi")            ; scritti sull'SDK: cuore/comandi.rkt
          (lega (cz ";") "scalpello-commenta-riga")
+         (lega (cz "i") "scalpello-jira")               ; un'applicazione: cuore/jira.rkt
          (lega (:: (meta "1") nil) "scalpello-arpione-vai-1")
          (lega (:: (meta "2") nil) "scalpello-arpione-vai-2")
          (lega (:: (meta "3") nil) "scalpello-arpione-vai-3")

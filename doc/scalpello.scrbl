@@ -23,7 +23,7 @@ realizza con ciò che Emacs sa fare meglio di qualunque altro editor:
 essere un programma Lisp che si può cambiare mentre lo si usa.
 
 È anche scritto per essere letto, da chi apre Emacs per la prima volta.
-I primi sei capitoli sono per chi lo usa. @secref["primo-giorno"] mette
+I primi sette capitoli sono per chi lo usa. @secref["primo-giorno"] mette
 in fila le poche astrazioni su cui Emacs è costruito (il buffer, il punto,
 la finestra, il minibuffer, i modi), e conviene leggerlo con Emacs aperto
 accanto. @secref["flusso"] racconta una giornata di lavoro.
@@ -32,7 +32,8 @@ all'Emacs Lisp di tutti i giorni, @secref["banco"] dice come Scalpello
 lavora nella bottega. @secref["cuore"] mostra i pezzi scritti in bottega,
 con i tipi dipendenti, dimostrati e poi compilati in Emacs Lisp, e
 @secref["comando"] insegna a scriverne uno con l'SDK, senza dimostrare
-niente. Gli altri quattro capitoli sono per chi vuole
+niente; @secref["applicazione"] sale di un piano, a un programma intero
+con il suo buffer. Gli altri quattro capitoli sono per chi vuole
 capire com'è fatto, o cambiarlo: i principi, l'architettura, le decisioni
 e il cammino che resta. Come nel libro, ogni esempio di codice di queste
 pagine è stato valutato da un Emacs vero mentre il sito veniva costruito.
@@ -52,6 +53,7 @@ nix run github:avit-io/scalpello#sessionizer  # scegli un progetto e aprine la s
 @include-section["banco.scrbl"]
 @include-section["cuore.scrbl"]
 @include-section["comando.scrbl"]
+@include-section["applicazione.scrbl"]
 @include-section["principi.scrbl"]
 @include-section["architettura.scrbl"]
 @include-section["decisioni.scrbl"]

@@ -89,6 +89,8 @@ init.el         ordina i moduli
  (list @tt{emacs-…} @elem{l'SDK, scritto in bottega: posizioni, luoghi e modifiche, il buffer finto, i tasti (@secref["comando"])} "nulla: sono compilati da bottega")
  (list @tt{emacs} "il guscio dell'SDK: osserva il buffer, esegue i ritocchi che il cuore consegna" @elem{@tt{emacs-comando}})
  (list @tt{comandi} @elem{i comandi scritti sull'SDK (@tt{cuore/comandi.rkt}), vestiti da comandi di Emacs} @elem{@tt{emacs}, @tt{comandi-cuore}})
+ (list @tt{app} @elem{il guscio delle applicazioni: un buffer, i tasti, le richieste; guardare e premere (@secref["applicazione"])} @elem{@tt{emacs-app}})
+ (list @tt{jira} @elem{le issue: i due servizi che l'applicazione chiama (@tt{cuore/jira.rkt})} @elem{@tt{app}, @tt{jira-cuore}})
  (list @tt{tasti} "la mappa leader e i salti dell'arpione" "tutti i precedenti")]
 
 @subsection{Regole tra i moduli}

@@ -9,10 +9,12 @@ OCRA   ?= ../bottega/ocra/main.rkt
 BOTTEGA ?= ../bottega
 
 # I moduli scritti in bottega e compilati: non si toccano a mano (make cuore).
-CUORI    = lisp/scalpello-arpione-cuore.el lisp/scalpello-comandi-cuore.el lisp/scalpello-emacs-posizione.el \
-           lisp/scalpello-emacs-comando.el lisp/scalpello-emacs-prova.el lisp/scalpello-emacs-tasti.el
-LIBRERIE = $(CUORI) lisp/scalpello-emacs.el lisp/scalpello-comandi.el lisp/scalpello-arpione.el \
-           lisp/scalpello-tmux.el lisp/scalpello-ocra.el lisp/scalpello-banco.el
+SDK      = posizione comando prova tasti app sessione
+SOPRA    = arpione comandi jira
+CUORI    = $(foreach m,$(SDK),lisp/scalpello-emacs-$(m).el) $(foreach m,$(SOPRA),lisp/scalpello-$(m)-cuore.el)
+LIBRERIE = $(CUORI) lisp/scalpello-emacs.el lisp/scalpello-comandi.el lisp/scalpello-app.el \
+           lisp/scalpello-jira.el lisp/scalpello-arpione.el lisp/scalpello-tmux.el \
+           lisp/scalpello-ocra.el lisp/scalpello-banco.el
 
 .PHONY: test test-lisp test-go compila sito logo ocra cuore pulisci
 
@@ -51,10 +53,10 @@ ocra:
 #   cuore/NOME.rkt  → lisp/scalpello-NOME-cuore.el   ciò che Scalpello ci scrive sopra
 BOTTEGA_RACKET = PLTCOLLECTS="$(abspath $(BOTTEGA)):" $(RACKET) -l bottega/elisp --
 cuore:
-	for m in posizione comando prova tasti; do \
+	for m in $(SDK); do \
 	  $(BOTTEGA_RACKET) emacs/$$m.rkt scalpello-emacs-$$m > lisp/scalpello-emacs-$$m.el || exit 1; \
 	done
-	for m in arpione comandi; do \
+	for m in $(SOPRA); do \
 	  $(BOTTEGA_RACKET) cuore/$$m.rkt scalpello-$$m-cuore > lisp/scalpello-$$m-cuore.el || exit 1; \
 	done
 

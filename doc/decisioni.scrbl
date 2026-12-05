@@ -236,3 +236,29 @@ alla luce degli attriti annotati nel frattempo.
    (manca il segno, due modifiche sullo stesso tratto) e non quando lo si
    scrive: il comando si rifiuta per intero e lo dice. Un comando non può
    ancora guardare il testo.}]
+
+@decisione[#:numero 15
+ #:titolo "Le applicazioni hanno la forma di Elm, e tutto ciò che passa è un dato"
+ #:stato "provvisoria"
+ #:contesto @elem{Oltre ai comandi servono programmi con un buffer loro
+   (l'elenco delle issue è il primo), che parlano con la rete e aspettano
+   risposte. Ogni programma del genere rischia di reinventare lo stesso
+   giro, e bottega, che è totale e pura, quel giro non lo può fare.}
+ #:scelta @elem{Un'applicazione è un modello, dei messaggi, @tt{aggiorna}
+   e @tt{mostra} (@tt{emacs/app.rkt}). Richieste, schermo e risposte sono
+   dati; un guscio solo, in Emacs Lisp, li esegue per tutte. L'SDK è un
+   tramite verso ciò che Emacs ha già (minibuffer, messaggi, movimento,
+   rete) e non lo rifà. Le richieste portano un'etichetta invece di una
+   funzione, così si possono stampare e rifare. Tre funzioni,
+   guarda, premi e rispondi, bastano a guidare un'applicazione da fuori,
+   e un mondo finto a dimostrarne le sessioni.}
+ #:alternative @elem{@bold{Componenti annidati}, ognuno con il suo
+   piccolo giro: è dove questa forma diventa burocrazia.
+   @bold{Modellare anche i buffer in cui si scrive}: quel testo è di
+   Emacs, e a ogni tasto si lotterebbe con lui. @bold{Scrivere le
+   applicazioni direttamente in Emacs Lisp}: niente sessioni dimostrate,
+   e il flusso di lavoro affidato alla disciplina.}
+ #:conseguenze @elem{Ridisegnare vuol dire riscrivere il buffer: basta
+   per un elenco, non per migliaia di righe. I vocabolari crescono solo
+   quando un'applicazione vera lo chiede; la seconda dirà che cosa è
+   davvero comune.}]

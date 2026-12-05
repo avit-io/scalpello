@@ -194,43 +194,50 @@
                                             "scalpello-commenta-riga")
                                           (cons
                                             (scalpello-emacs-tasti-lega
-                                              (cons (scalpello-emacs-tasti-meta "1") nil)
-                                              "scalpello-arpione-vai-1")
+                                              (scalpello-emacs-tasti-cz "i")
+                                              "scalpello-jira")
                                             (cons
                                               (scalpello-emacs-tasti-lega
-                                                (cons (scalpello-emacs-tasti-meta "2") nil)
-                                                "scalpello-arpione-vai-2")
+                                                (cons (scalpello-emacs-tasti-meta "1") nil)
+                                                "scalpello-arpione-vai-1")
                                               (cons
                                                 (scalpello-emacs-tasti-lega
-                                                  (cons (scalpello-emacs-tasti-meta "3") nil)
-                                                  "scalpello-arpione-vai-3")
+                                                  (cons (scalpello-emacs-tasti-meta "2") nil)
+                                                  "scalpello-arpione-vai-2")
                                                 (cons
                                                   (scalpello-emacs-tasti-lega
-                                                    (cons (scalpello-emacs-tasti-meta "4") nil)
-                                                    "scalpello-arpione-vai-4")
+                                                    (cons (scalpello-emacs-tasti-meta "3") nil)
+                                                    "scalpello-arpione-vai-3")
                                                   (cons
                                                     (scalpello-emacs-tasti-lega
                                                       (cons
-                                                        (scalpello-emacs-tasti-ctrl "x")
-                                                        (cons
-                                                          (scalpello-emacs-tasti-ctrl "b")
-                                                          nil))
-                                                      "ibuffer")
+                                                        (scalpello-emacs-tasti-meta "4")
+                                                        nil)
+                                                      "scalpello-arpione-vai-4")
                                                     (cons
                                                       (scalpello-emacs-tasti-lega
                                                         (cons
                                                           (scalpello-emacs-tasti-ctrl "x")
                                                           (cons
-                                                            (scalpello-emacs-tasti-semplice "b")
+                                                            (scalpello-emacs-tasti-ctrl "b")
                                                             nil))
-                                                        "consult-buffer")
+                                                        "ibuffer")
                                                       (cons
                                                         (scalpello-emacs-tasti-lega
                                                           (cons
-                                                            (scalpello-emacs-tasti-meta "y")
-                                                            nil)
-                                                          "consult-yank-pop")
-                                                        nil))))))))))))))))))))))))))
+                                                            (scalpello-emacs-tasti-ctrl "x")
+                                                            (cons
+                                                              (scalpello-emacs-tasti-semplice
+                                                                "b")
+                                                              nil))
+                                                          "consult-buffer")
+                                                        (cons
+                                                          (scalpello-emacs-tasti-lega
+                                                            (cons
+                                                              (scalpello-emacs-tasti-meta "y")
+                                                              nil)
+                                                            "consult-yank-pop")
+                                                          nil)))))))))))))))))))))))))))
     (list 'refl nil)))
 
 (defun scalpello-emacs-tasti-Legame.comando (a_58)

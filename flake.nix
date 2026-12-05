@@ -22,9 +22,9 @@
       # ci scrive sopra (cuore/).
       cuori =
         map (m: { modulo = "emacs/${m}.rkt"; nome = "scalpello-emacs-${m}"; })
-          [ "posizione" "comando" "prova" "tasti" ]
+          [ "posizione" "comando" "prova" "tasti" "app" "sessione" ]
         ++ map (m: { modulo = "cuore/${m}.rkt"; nome = "scalpello-${m}-cuore"; })
-          [ "arpione" "comandi" ];
+          [ "arpione" "comandi" "jira" ];
       ricompila-tutti = dest: pkgs.lib.concatMapStrings (c: ''
         ${compila-cuore c.modulo c.nome} > ${dest}/${c.nome}.el
       '') cuori;

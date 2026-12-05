@@ -19,6 +19,8 @@
 ;;     emacs    il guscio dell'SDK: osserva il buffer, esegue ciò che il
 ;;              cuore decide (emacs/*.rkt, compilati in scalpello-emacs-*.el)
 ;;     comandi  i comandi scritti sull'SDK (cuore/comandi.rkt)
+;;     app      il guscio delle applicazioni: un buffer, i tasti, le richieste
+;;     jira     le issue: la prima applicazione (cuore/jira.rkt)
 ;;
 ;; Le regole tra i moduli sono in doc/architettura.scrbl.
 ;;
@@ -46,6 +48,7 @@
 (require 'scalpello-tmux)
 (require 'scalpello-banco)
 (require 'scalpello-comandi)    ; i comandi scritti sull'SDK, in bottega
+(require 'scalpello-jira)       ; un'applicazione scritta sull'SDK
 (require 'scalpello-tasti)
 
 ;; Le librerie non fanno nulla quando vengono caricate: si accendono qui.

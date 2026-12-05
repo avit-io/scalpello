@@ -15,6 +15,8 @@
 (require 'scalpello-emacs)
 (require 'scalpello-emacs-prova)
 (require 'scalpello-comandi)
+(require 'scalpello-jira)
+(require 'scalpello-emacs-sessione)
 (require 'scalpello-emacs-tasti)
 
 ;;;; Arpione
@@ -329,5 +331,100 @@ guscio su un buffer vero devono dare lo stesso testo."
             (comando (intern (scalpello-emacs-tasti-Legame.comando l))))
         (should (equal (cons tasti (keymap-lookup nil tasti))
                        (cons tasti comando)))))))
+
+;;;; Le applicazioni (emacs/app.rkt) e la prima, le issue (cuore/jira.rkt)
+
+(defmacro scalpello-test--con-le-issue (&rest corpo)
+  "Esegue CORPO nel buffer dell'applicazione, con un Jira finto appena nato."
+  (declare (indent 0))
+  `(let ((scalpello-jira-finto
+          (list (list "AV-1" "Il sito non si costruisce" "da fare" "Manca il flake.lock.")
+                (list "AV-2" "Il logo è storto" "in corso" "La sfera esce dal blocco.")
+                (list "AV-3" "Scrivere il README" "fatta" "Fatto in dicembre.")))
+         (inhibit-message t))
+     (save-window-excursion
+       (with-current-buffer (scalpello-jira)
+         (unwind-protect (progn ,@corpo)
+           (kill-buffer))))))
+
+(defun scalpello-test--racconto ()
+  "Ciò che si vede, come lo racconta `sessione' in bottega: lo schermo, poi i detti."
+  (concat (buffer-substring-no-properties (point-min) (point-max))
+          (mapconcat (lambda (s) (concat "\n» " s)) (reverse scalpello-app--detti) "")))
+
+(ert-deftest scalpello-app-finta-e-vera-sono-d-accordo ()
+  "La sessione che bottega dimostra nel mondo finto è quella che accade in Emacs.
+Ogni caso: i tasti da premere (con la riga, e la risposta se segue una
+domanda), e i messaggi corrispondenti per `sessione' nel mondo finto."
+  (let ((casi
+         '((() ())
+           ((("RET" "AV-2")) ((apri "AV-2")))
+           ((("s" "AV-1" "in corso")) ((sposta "AV-1")))
+           ((("s" "AV-3")) ((sposta "AV-3")))
+           ((("RET" "AV-2") ("RET" "AV-2") ("s" "AV-2" "da fare") ("s" "AV-2" "in corso"))
+            ((apri "AV-2") (apri "AV-2") (sposta "AV-2") (sposta "AV-2"))))))
+    (dolist (caso casi)
+      (pcase-let ((`(,tasti ,messaggi) caso))
+        (scalpello-test--con-le-issue
+          (dolist (tasto tasti)
+            (scalpello-app-premi (nth 0 tasto) (nth 1 tasto))
+            (when (nth 2 tasto)
+              (scalpello-app-rispondi (nth 2 tasto))))
+          (should (equal (scalpello-test--racconto)
+                         (scalpello-emacs-sessione-sessione
+                          (scalpello-jira-cuore-jira) #'scalpello-jira-cuore-jira-finto messaggi))))))))
+
+(ert-deftest scalpello-app-la-domanda-in-sospeso ()
+  "Guidata da fuori, una domanda aspetta: la si vede, e vale solo una delle sue scelte."
+  (scalpello-test--con-le-issue
+    (let ((visto (scalpello-app-premi "s" "AV-1")))
+      (should (equal (plist-get visto :domanda) '("Sposta AV-1 in" ("in corso")))))
+    ;; finché aspetta non si premono altri tasti, come con il minibuffer aperto
+    (should-error (scalpello-app-premi "RET" "AV-2") :type 'user-error)
+    ;; «fatta» da «da fare» non è offerta: la risposta non passa
+    (should-error (scalpello-app-rispondi "fatta") :type 'user-error)
+    (let ((visto (scalpello-app-rispondi "in corso")))
+      (should-not (plist-get visto :domanda))
+      (should (equal (plist-get visto :detto) "AV-1: ora è «in corso»")))
+    (should-error (scalpello-app-rispondi "in corso") :type 'user-error)))
+
+(ert-deftest scalpello-app-guarda-e-premi ()
+  "Chi può solo guardare e premere vede lo schermo come dato, e i tasti di ogni riga."
+  (scalpello-test--con-le-issue
+    (let ((visto (scalpello-app-guarda)))
+      (should (equal (plist-get visto :titolo) "Le mie issue"))
+      (should (equal (mapcar #'car (plist-get visto :righe)) '("AV-1" "AV-2" "AV-3")))
+      (should (equal (nth 2 (car (plist-get visto :righe))) '(("RET" . "apri") ("s" . "sposta"))))
+      (should (equal (plist-get visto :ovunque) '(("g" . "ricarica")))))
+    ;; i tasti di Emacs restano di Emacs: C-n scende di una riga
+    (should (equal (plist-get (scalpello-app-premi "C-n" "AV-1") :punto) "AV-2"))
+    ;; una riga che non c'è, e un tasto che lì non vale
+    (should-error (scalpello-app-premi "RET" "AV-9") :type 'user-error)
+    (scalpello-app-premi "RET" "AV-2")
+    (should-error (scalpello-app-premi "s" "AV-2/descrizione") :type 'user-error)))
+
+(ert-deftest scalpello-app-il-punto-resta-sulla-sua-riga ()
+  "Dopo che lo schermo è stato ridisegnato il punto è ancora sulla stessa issue."
+  (scalpello-test--con-le-issue
+    (scalpello-app-premi "RET" "AV-1")           ; si apre AV-1: sotto compare una riga in più
+    (scalpello-app--vai-alla-riga "AV-3")
+    (scalpello-app-premi "RET" "AV-1")           ; si richiude: le righe sotto risalgono
+    (should (equal (plist-get (scalpello-app-guarda) :punto) "AV-1"))
+    (scalpello-app--vai-alla-riga "AV-3")
+    (scalpello-app-tasto "g")                    ; ricarica: tutto lo schermo è riscritto
+    (should (looking-at "AV-3"))))
+
+(ert-deftest scalpello-app-la-domanda-e-di-emacs ()
+  "Senza risposte pronte, a chiedere è il minibuffer di Emacs, con le sole scelte ammesse."
+  (scalpello-test--con-le-issue
+    (let (chiesto)
+      (cl-letf (((symbol-function 'completing-read)
+                 (lambda (domanda scelte &rest _)
+                   (setq chiesto (list domanda scelte))
+                   "in revisione")))
+        (scalpello-app--vai-alla-riga "AV-2")
+        (scalpello-app-tasto "s"))               ; come dalla tastiera
+      (should (equal chiesto '("Sposta AV-2 in: " ("da fare" "in revisione"))))
+      (should (equal (nth 2 (assoc "AV-2" scalpello-jira-finto)) "in revisione")))))
 
 ;;; scalpello-test.el ends here

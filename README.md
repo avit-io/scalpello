@@ -97,6 +97,19 @@ comando su un buffer finto. Trovare i posti, ordinare le modifiche, controllare 
 lavoro dell'SDK, che le prove le ha fatte una volta. Il tutorial è nel sito, al capitolo «Il primo
 comando».
 
+Un piano più su ci sono le applicazioni, programmi con un buffer loro, nella forma di Elm: un
+modello, dei messaggi, `aggiorna` e `mostra` (`emacs/app.rkt`). La prima è l'elenco delle issue
+(`cuore/jira.rkt`, `C-z i`), per ora con un Jira finto: gli stati e i passaggi ammessi stanno nei
+tipi, e le sessioni intere sono esempi dimostrati. Richieste, schermo e risposte sono dati, e un
+guscio solo li esegue passando a Emacs ciò che Emacs sa già fare (il minibuffer, i messaggi, il
+movimento). Per questo un'applicazione si guida anche da fuori, con tre funzioni:
+
+```
+emacsclient -e '(scalpello-app-guarda "*issue*")'           ; lo schermo, come dato
+emacsclient -e '(scalpello-app-premi "s" "AV-1" "*issue*")'  ; un tasto, su una riga
+emacsclient -e '(scalpello-app-rispondi "in corso" "*issue*")'
+```
+
 Il backend è sul ramo `verso-emacs` di bottega.
 
 ## Il sito

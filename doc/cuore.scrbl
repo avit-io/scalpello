@@ -125,6 +125,9 @@ una lista di ritocchi con la prova che nessuno tocca il tratto di un
 altro; un comando che non passa quel controllo non arriva a Emacs.
 @tt{prova.rkt} è il buffer finto su cui gli esempi diventano fatti, e
 @tt{tasti.rkt} tiene le mappe, con la prova che i tasti non si urtano.
+Sopra, @tt{app.rkt} dà la forma di un'applicazione con un buffer suo, e
+@tt{sessione.rkt} il mondo finto in cui farla girare
+(@secref["applicazione"]).
 
 Chi scrive un comando non vede quasi niente di tutto questo. È la regola
 con cui l'SDK è fatto: le prove le scrive l'SDK, e chi lo usa trova
