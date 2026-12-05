@@ -896,6 +896,20 @@ If ANSWER signals an error, that is the reason no answer comes."
   (should (equal (car (scalpello-test--ask nil '(run-process "no-such-program-here" nil)))
                  'refuses)))
 
+(ert-deftest scalpello-asking-letters-in-their-charsets ()
+  "A letter is bytes: headers in 8 bits, a body in Latin-1 or quoted-printable, all read right."
+  (let ((latin (concat "From: a@b.c\nTo: me@avit.io\nSubject: L'intonaco è pronto\n"
+                       "Content-Type: text/plain; charset=iso-8859-1\n\n"
+                       (decode-coding-string (encode-coding-string "finché è fresco" 'latin-1)
+                                             'utf-8)))
+        (qp (concat "From: a@b.c\nTo: me@avit.io\nSubject: =?utf-8?q?Perch=C3=A9?=\n"
+                    "Content-Type: text/plain; charset=utf-8\n"
+                    "Content-Transfer-Encoding: quoted-printable\n\nfinch=C3=A9 =C3=A8 fresco")))
+    (should (equal (nth 2 (scalpello-asking--parse latin)) "L'intonaco è pronto"))
+    (should (equal (nth 6 (scalpello-asking--parse latin)) "finché è fresco"))
+    (should (equal (nth 2 (scalpello-asking--parse qp)) "Perché"))
+    (should (equal (nth 6 (scalpello-asking--parse qp)) "finché è fresco"))))
+
 (ert-deftest scalpello-asking-letters-there-and-back ()
   "A letter Emacs composes, Emacs reads back as it was written."
   (let ((text (scalpello-asking--compose "me@avit.io" '("anna@bottega.it" "bob@bottega.it")

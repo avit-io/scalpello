@@ -50,13 +50,15 @@ Signal an error if the root is unknown or a step would lead out of it."
 ;;;; Letters, as Emacs reads and writes them
 
 (defun scalpello-asking--header (name)
-  "The header NAME of the letter in the current buffer, decoded; \"\" if none."
+  "The header NAME of the letter in the current buffer, decoded; \"\" if none.
+The buffer holds the letter's bytes: a header written in 8 bits is taken
+as UTF-8, one encoded as RFC 2047 is decoded as it says."
   (save-excursion
     (save-restriction
       (goto-char (point-min))
       (narrow-to-region (point-min) (if (search-forward "\n\n" nil t) (point) (point-max)))
       (let ((value (mail-fetch-field name)))
-        (if value (rfc2047-decode-string value) "")))))
+        (if value (rfc2047-decode-string (decode-coding-string value 'utf-8)) "")))))
 
 (defun scalpello-asking--addresses (field)
   "The addresses in FIELD, a header."
@@ -69,10 +71,22 @@ Signal an error if the root is unknown or a step would lead out of it."
         ((bufferp (car handle))
          (and (equal (mm-handle-media-type handle) "text/plain") handle))))
 
+(defun scalpello-asking--text-of (part)
+  "The text of PART, a text/plain part.
+Its transfer encoding is undone, and its charset decoded."
+  (let ((charset (mail-content-type-get (mm-handle-type part) 'charset)))
+    (string-trim-right
+     (decode-coding-string (mm-get-part part)
+                           (or (and charset (mm-charset-to-coding-system charset nil t))
+                               'utf-8)))))
+
 (defun scalpello-asking--parse (text)
-  "TEXT, a letter: (FROM TO SUBJECT DATE TIME MESSAGE-ID BODY)."
+  "TEXT, a letter: (FROM TO SUBJECT DATE TIME MESSAGE-ID BODY).
+A letter is bytes, each part in its own charset: TEXT goes back to the
+bytes it was read from, and Emacs's MIME library decodes it."
   (with-temp-buffer
-    (insert text)
+    (set-buffer-multibyte nil)
+    (insert (encode-coding-string text 'utf-8))
     (let* ((date (scalpello-asking--header "Date"))
            (time (ignore-errors (date-to-time date)))
            (handle (save-excursion (mm-dissect-buffer t t)))
@@ -84,8 +98,7 @@ Signal an error if the root is unknown or a step would lead out of it."
                 (if time (format-time-string "%b %d" time) "")
                 (if time (time-convert time 'integer) 0)
                 (scalpello-asking--header "Message-ID")
-                (if plain (with-temp-buffer (mm-insert-part plain) (string-trim-right (buffer-string)))
-                  ""))
+                (if plain (scalpello-asking--text-of plain) ""))
         (when handle (mm-destroy-parts handle))))))
 
 (defun scalpello-asking--compose (from to subject answering body)
