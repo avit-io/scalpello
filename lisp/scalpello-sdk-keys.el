@@ -182,7 +182,7 @@
                                           (cons
                                             (scalpello-sdk-keys-bind
                                               (scalpello-sdk-keys-cz "w")
-                                              "scalpello-perimeter")
+                                              "scalpello-limes")
                                             (cons
                                               (scalpello-sdk-keys-bind
                                                 (scalpello-sdk-keys-cz "i")

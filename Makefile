@@ -9,11 +9,11 @@ OCRA   ?= ../bottega/ocra/main.rkt
 BOTTEGA ?= ../bottega
 
 # The modules written in bottega and compiled: not to be touched by hand (make core).
-SDK       = position command fake-buffer keys app session
-ON_TOP    = harpoon commands jira stacks perimeter
+SDK       = position command fake-buffer keys app boundary listing session
+ON_TOP    = harpoon commands jira stacks limes
 COMPILED  = $(foreach m,$(SDK),lisp/scalpello-sdk-$(m).el) $(foreach m,$(ON_TOP),lisp/scalpello-$(m)-core.el)
 LIBRARIES = $(COMPILED) lisp/scalpello-sdk.el lisp/scalpello-commands.el lisp/scalpello-app.el \
-            lisp/scalpello-jira.el lisp/scalpello-stacks.el lisp/scalpello-perimeter.el lisp/scalpello-harpoon.el \
+            lisp/scalpello-jira.el lisp/scalpello-stacks.el lisp/scalpello-limes.el lisp/scalpello-harpoon.el \
             lisp/scalpello-tmux.el lisp/scalpello-ocra.el lisp/scalpello-bench.el
 
 .PHONY: test test-lisp test-go compile site logo ocra core roundtrip clean

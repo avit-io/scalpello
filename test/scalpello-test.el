@@ -17,7 +17,7 @@
 (require 'scalpello-commands)
 (require 'scalpello-jira)
 (require 'scalpello-stacks)
-(require 'scalpello-perimeter)
+(require 'scalpello-limes)
 (require 'roundtrip)
 (require 'scalpello-sdk-session)
 (require 'scalpello-sdk-keys)
@@ -473,7 +473,7 @@ follows), and the matching messages for `session' in the fake world."
     (should (equal (scalpello-stacks--observed (funcall deployment 3 3 3)) '(3 "(updating)")))
     (should (equal (scalpello-stacks--observed (funcall deployment 2 1 4)) '(2 "(updating)")))))
 
-;;;; The watch (core/perimeter.rkt): Prometheus, played by a function
+;;;; The watch (core/limes.rkt): Prometheus, played by a function
 
 (defun scalpello-test--vector (label &rest samples)
   "The JSON Prometheus answers for SAMPLES, pairs (NAME . VALUE-AS-WRITTEN), under LABEL."
@@ -484,8 +484,8 @@ follows), and the matching messages for `session' in the fake world."
                      samples ",")))
 
 (defun scalpello-test--bad-night (query)
-  "A Prometheus on a bad night: the same night as `bad-night' in core/perimeter.rkt."
-  (scalpello-perimeter--parse
+  "A Prometheus on a bad night: the same night as `bad-night' in core/limes.rkt."
+  (scalpello-limes--parse
    (cond ((string-search "queue_messages_total" query)
           (scalpello-test--vector "queue" '("queue" . "0.6666")))
          ((string-search "duration_seconds_bucket" query)
@@ -501,45 +501,45 @@ follows), and the matching messages for `session' in the fake world."
 (defmacro scalpello-test--with-the-watch (query-function &rest body)
   "Run BODY in the watch's buffer, with QUERY-FUNCTION playing Prometheus."
   (declare (indent 1))
-  `(let ((scalpello-perimeter-query-function ,query-function)
-         (scalpello-perimeter-probes
-          (append scalpello-perimeter-probes
+  `(let ((scalpello-limes-query-function ,query-function)
+         (scalpello-limes-probes
+          (append scalpello-limes-probes
                   '((:name "queue" :label "queue"
                      :rate "sum by (queue) (rate(queue_messages_total[%w]))"))))
-         (scalpello-perimeter-max-errors 10)
-         (scalpello-perimeter-max-duration 500)
+         (scalpello-limes-max-errors 10)
+         (scalpello-limes-max-duration 500)
          (inhibit-message t))
      (save-window-excursion
-       (with-current-buffer (scalpello-perimeter)
+       (with-current-buffer (scalpello-limes)
          (unwind-protect (progn ,@body)
            (kill-buffer))))))
 
-(ert-deftest scalpello-perimeter-reads-the-probes ()
+(ert-deftest scalpello-limes-reads-the-probes ()
   "Fractions become whole numbers; what a probe does not measure stays unmeasured."
-  (let ((scalpello-perimeter-query-function #'scalpello-test--bad-night))
-    (should (equal (scalpello-perimeter--readings (car scalpello-perimeter-probes))
+  (let ((scalpello-limes-query-function #'scalpello-test--bad-night))
+    (should (equal (scalpello-limes--readings (car scalpello-limes-probes))
                    '(("api" 720 1 120) ("checkout" 90 72 840)
                      ;; no traffic: no error ratio, and a NaN percentile is no measure
                      ("reports" 0 nil nil) ("search" 300 2 450))))
-    (should (equal (scalpello-perimeter--readings
+    (should (equal (scalpello-limes--readings
                     '(:name "queue" :label "queue"
                       :rate "sum by (queue) (rate(queue_messages_total[%w]))"))
                    '(("queue" 40 nil nil))))))
 
-(ert-deftest scalpello-perimeter-the-window-is-in-the-query ()
+(ert-deftest scalpello-limes-the-window-is-in-the-query ()
   (let* (asked
-         (scalpello-perimeter-window "1m")
-         (scalpello-perimeter-query-function (lambda (q) (push q asked) [])))
-    (scalpello-perimeter-read-all)
+         (scalpello-limes-window "1m")
+         (scalpello-limes-query-function (lambda (q) (push q asked) [])))
+    (scalpello-limes-read-all)
     (should (= (length asked) 3))
     (should (cl-every (lambda (q) (string-search "[1m]" q)) asked))))
 
-(ert-deftest scalpello-perimeter-fake-and-real-agree ()
+(ert-deftest scalpello-limes-fake-and-real-agree ()
   "The page bottega proves for a bad night is the page Emacs draws from Prometheus."
   (scalpello-test--with-the-watch #'scalpello-test--bad-night
     (should (equal (buffer-substring-no-properties (point-min) (point-max))
                    (scalpello-sdk-session-session
-                    (scalpello-perimeter-core-watch) #'scalpello-perimeter-core-bad-night nil)))
+                    (scalpello-limes-core-watch) #'scalpello-limes-core-bad-night nil)))
     (should (equal (plist-get (scalpello-app-look) :title)
                    "1 suffering, 1 silent, 1 blind, 1 strained, of 5 services"))
     ;; the worst is where point lands, and RET shows its signals
@@ -549,7 +549,7 @@ follows), and the matching messages for `session' in the fake world."
                      '("checkout" "checkout/rate" "checkout/errors" "checkout/p95"
                        "reports" "queue" "search" "api"))))))
 
-(ert-deftest scalpello-perimeter-does-not-pretend ()
+(ert-deftest scalpello-limes-does-not-pretend ()
   "If Prometheus cannot be asked, the page says so; what was read before is kept, as stale."
   (let ((answers t))
     (scalpello-test--with-the-watch
@@ -560,14 +560,14 @@ follows), and the matching messages for `session' in the fake world."
                        (concat "1 suffering, 1 silent, 1 blind, 1 strained, of 5 services"
                                " (stale: Connection refused)")))
         (should (equal (plist-get seen :said)
-                       "the perimeter cannot be read: Connection refused")))))
+                       "the limes cannot be read: Connection refused")))))
   (scalpello-test--with-the-watch (lambda (_q) (error "Connection refused"))
     (should (equal (plist-get (scalpello-app-look) :title)
-                   "The perimeter cannot be read: Connection refused"))))
+                   "The limes cannot be read: Connection refused"))))
 
-(ert-deftest scalpello-perimeter-a-failed-query-is-an-error ()
+(ert-deftest scalpello-limes-a-failed-query-is-an-error ()
   (should-error
-   (scalpello-perimeter--parse
+   (scalpello-limes--parse
     "{\"status\":\"error\",\"errorType\":\"bad_data\",\"error\":\"parse error\"}")))
 
 ;;; scalpello-test.el ends here

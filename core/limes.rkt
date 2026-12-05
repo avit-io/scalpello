@@ -1,6 +1,10 @@
 #lang bottega
-(require bottega/lib/text "../sdk/position.rkt" "../sdk/app.rkt" "../sdk/session.rkt")
-; The perimeter: is everything well, and if not, where does it hurt?
+(require bottega/lib/text "../sdk/position.rkt" "../sdk/app.rkt" "../sdk/boundary.rkt"
+         "../sdk/listing.rkt" "../sdk/session.rkt")
+; Limes: is everything well, and if not, where does it hurt?
+;
+; The limes was the frontier of Rome: a line of watchtowers, each in sight of the next. Here it is
+; the edge of a system, where its users meet it.
 ;
 ; A landing page for whoever is on call. Every service is looked at from its edge, where its users
 ; meet it, through the three signals of RED: the Rate of requests, the Errors among them, the
@@ -8,7 +12,7 @@
 ; worst first; RET on one shows every signal against its objective.
 ;
 ; Where the numbers come from cannot be seen from here. The shell offers one service,
-; "perimeter/read", and behind it stand the PROBES: each knows how to ask Prometheus for the
+; "limes/read", and behind it stand the PROBES: each knows how to ask Prometheus for the
 ; signals of what it guards (the first is Traefik, the ingress of a cluster). A probe that cannot
 ; measure a signal says nothing about it, and nothing is not zero.
 
@@ -163,14 +167,7 @@
 
 ; --- the readings, and how they arrive from the world ---
 
-; A measure is a number, or nothing at all; anything else is not a measure.
-(claim measure-from (→ Datum (Maybe (Maybe Nat))))
-(define (measure-from d)
-  (match d
-    (none (just nothing))
-    ((number n) (just (just n)))
-    (_ nothing)))
-
+; A measure is a number, or is missing; anything else is not a measure, and not a reading.
 (claim reading-with (→ String (Maybe (Maybe Nat)) (Maybe (Maybe Nat)) (Maybe (Maybe Nat))
                        (Maybe Reading)))
 (define (reading-with s r e d)
@@ -182,20 +179,7 @@
 (define (reading-from d)
   (match d
     ((cell (text s) (cell r (cell e (cell du none))))
-     (reading-with s (measure-from r) (measure-from e) (measure-from du)))
-    (_ nothing)))
-
-(claim together (→ (Maybe Reading) (Maybe (List Reading)) (Maybe (List Reading))))
-(define (together r rs)
-  (match* (r rs)
-    (((just x) (just xs)) (just (:: x xs)))
-    ((_ _) nothing)))
-
-(claim list-from (→ Datum (Maybe (List Reading))))
-(define (list-from d)
-  (match d
-    (none (just nil))
-    ((cell x rest) (together (reading-from x) (list-from rest)))
+     (reading-with s (optional number-from r) (optional number-from e) (optional number-from du)))
     (_ nothing)))
 
 ; §model
@@ -215,7 +199,7 @@
 
 (claim from-readings (→ Datum Message))
 (define (from-readings d)
-  (match (list-from d)
+  (match (all-of reading-from d)
     (nothing not-understood)
     ((just rs) (arrived rs))))
 
@@ -226,14 +210,8 @@
     ((text why) (unreachable why))
     (_ (from-readings d))))
 
-(claim toggle (→ String (Maybe String) (Maybe String)))
-(define (toggle k opened)
-  (match opened
-    (nothing (just k))
-    ((just j) (if (same? j k) nothing (just k)))))
-
 (claim read-again Request)
-(define read-again (call "readings" "perimeter/read" nil))
+(define read-again (call "readings" "limes/read" nil))
 
 ; §update
 (claim update (→ Model Message (Step Model)))
@@ -243,7 +221,7 @@
      (step (model (Model.objective m) (just rs) nothing (Model.opened m)) nil))
     ((unreachable why)
      (step (model (Model.objective m) (Model.readings m) (just why) (Model.opened m))
-           (list (say (concat "the perimeter cannot be read: " why)))))
+           (list (say (concat "the limes cannot be read: " why)))))
     (not-understood
      (step (model (Model.objective m) (Model.readings m)
                   (just "the answer does not have the shape of a list of readings")
@@ -343,9 +321,6 @@
 
 ; --- rendering ---
 
-(claim pad (→ String Nat String))            ; s, and spaces up to n characters
-(define (pad s n) (concat s (substring "                        " 0 (∸ n (string-length s)))))
-
 ; One signal against its limit, for the opened service.
 (claim against (→ Nat Nat String))
 (define (against lim x)
@@ -372,22 +347,16 @@
         (row (concat (Reading.service r) "/p95")
              (signal-line the-duration (just (Objective.max-duration o)) (Reading.duration r)) nil)))
 
-(claim rows-of-reading (→ Objective Reading (Maybe String) (List (Row Message))))
-(define (rows-of-reading o r opened)
-  (:: (row (Reading.service r)
-           (concat (pad (Reading.service r) 18)
-                   (concat (pad (condition-word (judge o r)) 11)
-                           (reason (judge o r) r)))
-           (list (action "RET" "signals" (open (Reading.service r)))))
-      (match opened
-        (nothing nil)
-        ((just k) (if (same? k (Reading.service r)) (detail-rows o r) nil)))))
+(claim reading-row (→ Objective Reading (Row Message)))
+(define (reading-row o r)
+  (row (Reading.service r)
+       (concat (pad (Reading.service r) 18)
+               (concat (pad (condition-word (judge o r)) 11)
+                       (reason (judge o r) r)))
+       (list (action "RET" "signals" (open (Reading.service r))))))
 
-(claim rows-of (→ Objective (List Reading) (Maybe String) (List (Row Message))))
-(define (rows-of o rs opened)
-  (match rs
-    (nil nil)
-    ((:: r rest) (++ (rows-of-reading o r opened) (rows-of o rest opened)))))
+(claim reading-id (→ Reading String))
+(define (reading-id r) (Reading.service r))
 
 ; §headline
 ; How many services are in a condition of that rank.
@@ -406,7 +375,7 @@
 (define (summary total parts)
   (match parts
     (nil (if (nat=? total 0)
-             "The perimeter is empty: no service was read"
+             "The limes is empty: no service was read"
              (concat "All is well: " (concat (show total) " services within their objectives"))))
     ((:: p rest) (concat (join-with ", " (:: p rest))
                          (concat ", of " (concat (show total) " services"))))))
@@ -422,8 +391,8 @@
 (claim headline (→ Model String))
 (define (headline m)
   (match* ((Model.readings m) (Model.trouble m))
-    ((nothing nothing) "The perimeter: reading...")
-    ((nothing (just why)) (concat "The perimeter cannot be read: " why))
+    ((nothing nothing) "Limes: reading...")
+    ((nothing (just why)) (concat "The limes cannot be read: " why))
     (((just rs) nothing) (headline-of (Model.objective m) rs))
     (((just rs) (just why))
      (concat (headline-of (Model.objective m) rs) (concat " (stale: " (concat why ")"))))))
@@ -439,14 +408,16 @@
 (claim render (→ Model (Screen Message)))
 (define (render m)
   (screen (headline m)
-          (rows-of (Model.objective m)
+          (listing reading-id
+                   (reading-row (Model.objective m))
+                   (detail-rows (Model.objective m))
                    (worst-first (Model.objective m) (readings-or-none (Model.readings m)))
                    (Model.opened m))
           (list (action "g" "reload" reload))))
 
 ; The application, given the objective: errors out of a thousand, and milliseconds.
-(claim perimeter (→ Nat Nat (App Model Message)))
-(define (perimeter max-errors max-duration)
+(claim limes (→ Nat Nat (App Model Message)))
+(define (limes max-errors max-duration)
   (app (step (model (objective max-errors max-duration) nothing nothing nothing)
              (list read-again))
        update
@@ -499,7 +470,7 @@
 ; §
 
 (claim watch (App Model Message))
-(define watch (perimeter 10 500))
+(define watch (limes 10 500))
 
 ; §examples
 ; When all is well the title says so, and that is the whole page.
@@ -523,6 +494,6 @@
 ; If Prometheus does not answer, the page does not pretend that all is well.
 (claim not-reachable
   (≡ (session watch no-prometheus nil)
-     "The perimeter cannot be read: connection refused\n» the perimeter cannot be read: connection refused"))
+     "The limes cannot be read: connection refused\n» the limes cannot be read: connection refused"))
 (define not-reachable auto)
 ; §

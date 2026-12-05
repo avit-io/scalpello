@@ -1,5 +1,6 @@
 #lang bottega
-(require bottega/lib/text "../sdk/position.rkt" "../sdk/app.rkt" "../sdk/session.rkt")
+(require bottega/lib/text "../sdk/position.rkt" "../sdk/app.rkt" "../sdk/boundary.rkt"
+         "../sdk/listing.rkt" "../sdk/session.rkt")
 ; The issues, from Emacs: the first application written on the layer of sdk/app.rkt.
 ; A list of issues; RET opens one, s moves it to another status, g reloads.
 ; There is no network here: the shell offers two services, "jira/list" and "jira/move", and
@@ -83,19 +84,6 @@
      (issue-with k t descr (status-from s)))
     (_ nothing)))
 
-(claim together (→ (Maybe Issue) (Maybe (List Issue)) (Maybe (List Issue))))
-(define (together i is)
-  (match* (i is)
-    (((just x) (just xs)) (just (:: x xs)))
-    ((_ _) nothing)))
-
-(claim list-from (→ Datum (Maybe (List Issue))))
-(define (list-from d)
-  (match d
-    (none (just nil))
-    ((cell x rest) (together (issue-from x) (list-from rest)))
-    (_ nothing)))
-
 (claim find (→ String (List Issue) (Maybe Issue)))
 (define (find k is)
   (match is
@@ -121,7 +109,7 @@
 
 (claim from-list (→ Datum Message))
 (define (from-list d)
-  (match (list-from d)
+  (match (all-of issue-from d)
     (nothing (not-understood "the list of issues"))
     ((just is) (arrived is))))
 
@@ -154,12 +142,6 @@
 
 (claim saying (→ Model String (Step Model)))
 (define (saying m s) (step m (list (say s))))
-
-(claim toggle (→ String (Maybe String) (Maybe String)))
-(define (toggle k opened)
-  (match opened
-    (nothing (just k))
-    ((just j) (if (same? j k) nothing (just k)))))
 
 (claim quoted (→ Status String))
 (define (quoted s) (concat "«" (concat (name-of s) "»")))
@@ -246,35 +228,28 @@
 
 ; --- rendering ---
 
-(claim pad (→ String Nat String))            ; s, and spaces up to n characters
-(define (pad s n) (concat s (substring "                    " 0 (∸ n (string-length s)))))
+(claim issue-row (→ Issue (Row Message)))
+(define (issue-row i)
+  (row (Issue.id i)
+       (concat (pad (Issue.id i) 6)
+               (concat (pad (name-of (Issue.status i)) 14) (Issue.title i)))
+       (list (action "RET" "open" (open (Issue.id i)))
+             (action "s" "move" (move (Issue.id i))))))
 
-(claim rows-of-issue (→ Issue (Maybe String) (List (Row Message))))
-(define (rows-of-issue i opened)
-  (:: (row (Issue.id i)
-            (concat (pad (Issue.id i) 6)
-                    (concat (pad (name-of (Issue.status i)) 14) (Issue.title i)))
-            (list (action "RET" "open" (open (Issue.id i)))
-                  (action "s" "move" (move (Issue.id i)))))
-      (match opened
-        (nothing nil)
-        ((just k) (if (same? k (Issue.id i))
-                      (list (row (concat k "/description")
-                                  (concat "      " (Issue.description i))
-                                  nil))
-                      nil)))))
+(claim issue-details (→ Issue (List (Row Message))))
+(define (issue-details i)
+  (list (row (concat (Issue.id i) "/description")
+             (concat "      " (Issue.description i))
+             nil)))
 
-(claim rows-of (→ (List Issue) (Maybe String) (List (Row Message))))
-(define (rows-of is opened)
-  (match is
-    (nil nil)
-    ((:: i rest) (++ (rows-of-issue i opened) (rows-of rest opened)))))
+(claim issue-id (→ Issue String))
+(define (issue-id i) (Issue.id i))
 
 ; §render
 (claim render (→ Model (Screen Message)))
 (define (render m)
   (screen "My issues"
-           (rows-of (Model.items m) (Model.opened m))
+           (listing issue-id issue-row issue-details (Model.items m) (Model.opened m))
            (list (action "g" "reload" reload))))
 
 (claim jira (App Model Message))

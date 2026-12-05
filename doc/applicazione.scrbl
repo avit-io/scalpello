@@ -47,6 +47,14 @@ successivo e rimette il punto dov'era.
 
 @(excerpt jira "render")
 
+L'elenco non è scritto qui. @tt{listing} è dell'SDK
+(@tt{sdk/listing.rkt}): gli si dà come si chiama un elemento, qual è la
+sua riga e quali righe compaiono sotto quando è aperto, e lui compone la
+pagina. Allo stesso modo ciò che arriva dal mondo si legge con i lettori
+di @tt{sdk/boundary.rkt}: l'applicazione scrive come si riconosce una
+issue, e @tt{all-of} ne fa il lettore di un elenco, che o ha la forma
+giusta per intero o non è un elenco.
+
 @section{Che cosa resta a Emacs}
 
 L'SDK non rifà Emacs: gli passa le cose. Le richieste sono tre, e ognuna
