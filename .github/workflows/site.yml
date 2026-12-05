@@ -1,11 +1,11 @@
 # Il sito, https://avit-io.github.io/scalpello/: nix build .#site, poi GitHub Pages.
 # Il build è quello di nix flake check: ogni esempio di Emacs Lisp vi è valutato.
-# ponytail: si lancia a mano finché Pages non è acceso (Settings → Pages → Source: GitHub Actions);
-# poi si aggiunge
-#   push: { branches: [main] }
+# Parte a ogni push su main, e a mano da Actions → site → Run workflow.
 name: site
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
