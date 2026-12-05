@@ -24,7 +24,7 @@
         map (m: { modulo = "emacs/${m}.rkt"; nome = "scalpello-emacs-${m}"; })
           [ "posizione" "comando" "prova" "tasti" "app" "sessione" ]
         ++ map (m: { modulo = "cuore/${m}.rkt"; nome = "scalpello-${m}-cuore"; })
-          [ "arpione" "comandi" "jira" ];
+          [ "arpione" "comandi" "jira" "opere" ];
       ricompila-tutti = dest: pkgs.lib.concatMapStrings (c: ''
         ${compila-cuore c.modulo c.nome} > ${dest}/${c.nome}.el
       '') cuori;
@@ -69,14 +69,15 @@
 
         lisp = pkgs.runCommand "scalpello-test-lisp"
           {
-            nativeBuildInputs = [ pkgs.emacs-nox ];
+            # git: the loop on pretend clusters (giro/) commits to a repository of its own
+            nativeBuildInputs = [ pkgs.emacs-nox pkgs.git ];
             src = pkgs.lib.fileset.toSource {
               root = ./.;
-              fileset = pkgs.lib.fileset.unions [ ./lisp ./test ];
+              fileset = pkgs.lib.fileset.unions [ ./lisp ./test ./giro ];
             };
           } ''
           export HOME=$TMPDIR
-          emacs --batch -Q -L $src/lisp -l $src/test/scalpello-test.el \
+          emacs --batch -Q -L $src/lisp -L $src/giro -l $src/test/scalpello-test.el \
             -f ert-run-tests-batch-and-exit
           touch $out
         '';
@@ -103,6 +104,11 @@
 
         # Il sito: ogni esempio di Emacs Lisp vi è valutato.
         site = pkgs.scalpello-site;
+      };
+
+      # The loop on real clusters (giro/giro.sh): kind, kubectl, and an Emacs to run the steps.
+      devShells.${system}.giro = pkgs.mkShell {
+        packages = [ pkgs.kind pkgs.kubectl pkgs.emacs-nox pkgs.git ];
       };
 
       devShells.${system}.default = pkgs.mkShell {

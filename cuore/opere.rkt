@@ -1,5 +1,5 @@
 #lang bottega
-(require bottega/lib/text "../emacs/posizione.rkt")
+(require bottega/lib/text "../emacs/posizione.rkt" "../emacs/app.rkt")
 ; Il modello di ciò che gira sui cluster. È una proposta da discutere: per ora ci sono solo i tipi
 ; e le regole, non l'applicazione che li mostra, e niente di qui è ancora compilato per Emacs.
 ;
@@ -428,6 +428,171 @@
   (giudizio-su (ammesso? a g n) (regola a g) (fuori-facoltà f g v n)))
 ; §
 
+; §confine
+; Dal mondo arrivano dati, non componenti. Chi li porta (il lettore dei cluster, l'adattatore del
+; repository) li dà in una forma semplice, e qui diventano valori del modello solo se ne hanno la
+; forma; altrimenti si dice che cosa non va.
+;
+;   dichiarato di chi gira sempre   ("immagine:versione" 3)  oppure  ("immagine:versione" "ragione della pausa")
+;   dichiarato di un job            ("immagine:versione")    oppure  ("immagine:versione" "ragione della pausa")
+;   osservato di chi gira sempre    (2 "immagine:versione")           le copie pronte, e che cosa gira
+;   osservato di un job             ("riuscito" "immagine:versione")
+(data Letto : (→ Type Type)
+  (letto : (→ A (Letto A)))
+  (illeggibile : (→ String (Letto A))))
+
+(claim immagine-letta (→ String (Maybe Immagine) (Letto Immagine)))
+(define (immagine-letta testo i)
+  (match i
+    ((just x) (letto x))
+    (nothing (illeggibile (concat "«" (concat testo "» non si può dichiarare: serve un'immagine con una versione vera, non «latest»"))))))
+
+(claim con-presenza (→ (Letto Immagine) Presenza (Letto Stabile)))
+(define (con-presenza i p)
+  (match i
+    ((letto x) (letto (stabile x p)))
+    ((illeggibile perché) (illeggibile perché))))
+
+(claim stabile-da (→ Dato (Letto Stabile)))
+(define (stabile-da d)
+  (match d
+    ((coppia (stringa i) (coppia (numero n) nulla)) (con-presenza (immagine-letta i (immagine-da i)) (attive n)))
+    ((coppia (stringa i) (coppia (stringa r) nulla)) (con-presenza (immagine-letta i (immagine-da i)) (in-pausa r)))
+    (_ (illeggibile "non ha la forma di un dichiarato: servono l'immagine e le copie, o la ragione della pausa"))))
+
+(claim con-pausa (→ (Letto Immagine) (Maybe String) (Letto ATermine)))
+(define (con-pausa i p)
+  (match i
+    ((letto x) (letto (aTermine x p)))
+    ((illeggibile perché) (illeggibile perché))))
+
+(claim a-termine-da (→ Dato (Letto ATermine)))
+(define (a-termine-da d)
+  (match d
+    ((coppia (stringa i) nulla) (con-pausa (immagine-letta i (immagine-da i)) nothing))
+    ((coppia (stringa i) (coppia (stringa r) nulla)) (con-pausa (immagine-letta i (immagine-da i)) (just r)))
+    (_ (illeggibile "non ha la forma del dichiarato di un job: serve l'immagine, e la ragione se è in pausa"))))
+
+(claim dichiarato-da (Π ((g Genere)) (→ Dato (Letto (Dichiarato g)))))
+(define (dichiarato-da g d)
+  (match g
+    (servizio (stabile-da d))
+    (worker (stabile-da d))
+    (job (a-termine-da d))))
+
+(claim girano-da (→ Dato (Letto Girano)))
+(define (girano-da d)
+  (match d
+    ((coppia (numero n) (coppia (stringa i) nulla)) (letto (girano n i)))
+    (_ (illeggibile "non ha la forma di un osservato: servono le copie pronte e l'immagine"))))
+
+(claim esito-da (→ String Esito))
+(define (esito-da s)
+  (if (same? s "riuscito") riuscito
+      (if (same? s "fallito") fallito
+          (if (same? s "in corso") in-corso mai-partito))))
+
+(claim corso-da (→ Dato (Letto Corso)))
+(define (corso-da d)
+  (match d
+    ((coppia (stringa e) (coppia (stringa i) nulla)) (letto (corso (esito-da e) i)))
+    (_ (illeggibile "non ha la forma dell'osservato di un job: servono l'esito e l'immagine"))))
+
+(claim osservato-da (Π ((g Genere)) (→ Dato (Letto (Osservato g)))))
+(define (osservato-da g d)
+  (match g
+    (servizio (girano-da d))
+    (worker (girano-da d))
+    (job (corso-da d))))
+
+(claim genere-da (→ String (Letto Genere)))
+(define (genere-da s)
+  (if (same? s "servizio") (letto servizio)
+      (if (same? s "worker") (letto worker)
+          (if (same? s "job") (letto job)
+              (illeggibile (concat "«" (concat s "» non è un genere: servizio, worker o job")))))))
+
+; Un componente è sincronizzato quando ciò che git dichiara e ciò che al cluster è stato chiesto
+; non differiscono in nessun aspetto: è lo stesso confronto che dice che cosa tocca un cambio.
+(claim componente-letto (Π ((nome String) (g Genere))
+                           (→ (Letto (Dichiarato g)) (Letto (Dichiarato g)) (Letto (Osservato g)) (Letto Componente))))
+(define (componente-letto nome g dichiarato chiesto osservato)
+  (match* (dichiarato chiesto osservato)
+    (((letto d) (letto c) (letto o)) (letto (componente nome g d (nessuno? (toccati g d c)) o)))
+    (((illeggibile perché) _ _) (illeggibile (concat nome (concat ", in git: " perché))))
+    ((_ (illeggibile perché) _) (illeggibile (concat nome (concat ", sul cluster: " perché))))
+    ((_ _ (illeggibile perché)) (illeggibile (concat nome (concat ", osservato: " perché))))))
+
+(claim del-genere (→ String (Letto Genere) Dato Dato Dato (Letto Componente)))
+(define (del-genere nome g dichiarato chiesto osservato)
+  (match g
+    ((illeggibile perché) (illeggibile (concat nome (concat ": " perché))))
+    ((letto x) (componente-letto nome x (dichiarato-da x dichiarato) (dichiarato-da x chiesto) (osservato-da x osservato)))))
+
+; Ciò che il guscio chiama: il nome, il genere a parole, e i tre dati.
+(claim leggi-componente (→ String String Dato Dato Dato (Letto Componente)))
+(define (leggi-componente nome genere dichiarato chiesto osservato)
+  (del-genere nome (genere-da genere) dichiarato chiesto osservato))
+
+(claim salute-in-parole (→ Componente String))
+(define (salute-in-parole c)
+  (match (salute c)
+    (allineato "allineato")
+    (fermo "fermo")
+    (da-sincronizzare "da sincronizzare")
+    (in-convergenza "in convergenza")
+    (guasto "guasto")))
+
+(claim ambiente-da (→ String Ambiente))
+(define (ambiente-da s) (if (same? s "produzione") produzione prova))
+
+(claim in-cluster (→ String String (List Componente) Dispiegamento))
+(define (in-cluster cluster ambiente cs) (dispiegamento cluster (ambiente-da ambiente) cs))
+
+(claim promessa-di (→ String (List String) Capacità))
+(define (promessa-di nome richiede) (capacità nome richiede))
+
+(claim opera-di (→ String (List Capacità) (List Dispiegamento) Opera))
+(define (opera-di nome promette dove) (opera nome promette dove))
+
+; Un adattatore dichiara le sue facoltà a parole: "immagine", "copie", "pausa", genere per genere.
+; ponytail: una parola che non è un aspetto viene lasciata cadere in silenzio; dirlo, quando morde.
+(claim aspetto-da (→ String (List Aspetto)))
+(define (aspetto-da n)
+  (if (same? n "immagine") (list l-immagine)
+      (if (same? n "copie") (list le-copie)
+          (if (same? n "pausa") (list la-pausa) nil))))
+
+(claim aspetti-da (→ (List String) (List Aspetto)))
+(define (aspetti-da ns)
+  (match ns
+    (nil nil)
+    ((:: n resto) (++ (aspetto-da n) (aspetti-da resto)))))
+
+(claim facoltà-di (→ (List String) (List String) (List String) Facoltà))
+(define (facoltà-di del-servizio del-worker del-job)
+  (facoltà (aspetti-da del-servizio) (aspetti-da del-worker) (aspetti-da del-job)))
+
+; Il giudizio su un cambio, a partire dai dati: se il nuovo non si legge (un'immagine «latest»),
+; è vietato, e la ragione è quella della lettura.
+(claim giudizio-letto (Π ((f Facoltà) (a Ambiente) (g Genere)) (→ (Letto (Dichiarato g)) (Letto (Dichiarato g)) Giudizio)))
+(define (giudizio-letto f a g vecchio nuovo)
+  (match* (vecchio nuovo)
+    (((letto v) (letto n)) (giudica f a g v n))
+    ((_ (illeggibile perché)) (vietato perché))
+    (((illeggibile perché) _) (vietato (concat "ciò che c'è ora non si legge: " perché)))))
+
+(claim giudizio-del-genere (→ Facoltà Ambiente (Letto Genere) Dato Dato Giudizio))
+(define (giudizio-del-genere f a g vecchio nuovo)
+  (match g
+    ((illeggibile perché) (vietato perché))
+    ((letto x) (giudizio-letto f a x (dichiarato-da x vecchio) (dichiarato-da x nuovo)))))
+
+(claim giudica-i-dati (→ Facoltà String String Dato Dato Giudizio))
+(define (giudica-i-dati f ambiente genere vecchio nuovo)
+  (giudizio-del-genere f (ambiente-da ambiente) (genere-da genere) vecchio nuovo))
+; §
+
 ; --- un'opera di esempio, e i fatti ---
 
 (claim api-142 Immagine)
@@ -517,4 +682,27 @@
   (≡ (giudica di-casa produzione servizio (stabile api-142 (attive 3)) (stabile api-142 (attive 1)))
      (vietato "qui servono almeno 2 copie; per scendere sotto si dichiara una pausa, con la sua ragione")))
 (define una-copia-sola auto)
+; §
+
+; §fatti-al-confine
+(claim tre-copie Dato)
+(define tre-copie (coppia (stringa "api:1.4.2") (coppia (numero 3) nulla)))
+(claim una-copia Dato)
+(define una-copia (coppia (stringa "api:1.4.2") (coppia (numero 1) nulla)))
+(claim con-latest Dato)
+(define con-latest (coppia (stringa "api:latest") (coppia (numero 3) nulla)))
+
+; «latest» non arriva nemmeno a essere un cambio: il rifiuto dice perché.
+(claim latest-dal-mondo
+  (≡ (giudica-i-dati di-casa "produzione" "servizio" tre-copie con-latest)
+     (vietato "«api:latest» non si può dichiarare: serve un'immagine con una versione vera, non «latest»")))
+(define latest-dal-mondo auto)
+
+(claim una-copia-dal-mondo
+  (≡ (giudica-i-dati di-casa "produzione" "servizio" tre-copie una-copia)
+     (vietato "qui servono almeno 2 copie; per scendere sotto si dichiara una pausa, con la sua ragione")))
+(define una-copia-dal-mondo auto)
+
+(claim in-prova-una-copia-va (≡ (giudica-i-dati di-casa "prova" "servizio" tre-copie una-copia) si-può))
+(define in-prova-una-copia-va auto)
 ; §

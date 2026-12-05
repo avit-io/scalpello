@@ -16,6 +16,8 @@
 (require 'scalpello-emacs-prova)
 (require 'scalpello-comandi)
 (require 'scalpello-jira)
+(require 'scalpello-opere)
+(require 'giro)
 (require 'scalpello-emacs-sessione)
 (require 'scalpello-emacs-tasti)
 
@@ -426,5 +428,47 @@ domanda), e i messaggi corrispondenti per `sessione' nel mondo finto."
         (scalpello-app-tasto "s"))               ; come dalla tastiera
       (should (equal chiesto '("Sposta AV-2 in: " ("da fare" "in revisione"))))
       (should (equal (nth 2 (assoc "AV-2" scalpello-jira-finto)) "in revisione")))))
+
+;;;; Works on clusters (cuore/opere.rkt): the loop, on pretend clusters
+
+(ert-deftest scalpello-opere-the-loop-closes ()
+  "Declare in git, sync, observe, change, refuse: every step of giro/giro.el."
+  (let ((inhibit-message t))
+    (should (zerop (giro-run-fake)))))
+
+(ert-deftest scalpello-opere-an-adapter-is-not-believed ()
+  "What was written is read back: an adapter that writes something else is caught."
+  (require 'fake-cluster)
+  (fake-cluster-reset)
+  (let* ((inhibit-message t)
+         (scalpello-opere-kubectl-funzione #'fake-cluster-kubectl)
+         (repo (giro--make-repo))
+         (cluster (car giro-clusters))
+         (file (scalpello-opere--file repo cluster "api"))
+         (before (with-temp-buffer (insert-file-contents file) (buffer-string)))
+         (honest (symbol-function 'scalpello-opere--scrivi)))
+    ;; an adapter that always writes one replica less than it was asked
+    (cl-letf (((symbol-function 'scalpello-opere--scrivi)
+               (lambda (file new) (funcall honest file (list (nth 0 new) (1- (nth 1 new)))))))
+      (should-error (scalpello-opere-cambia repo cluster "api" (list giro-image 4)) :type 'error))
+    ;; nothing was committed, and the file is as it was
+    (should (equal (scalpello-opere--git repo "rev-list" "--count" "HEAD") "1"))
+    (should (equal (with-temp-buffer (insert-file-contents file) (buffer-string)) before))))
+
+(ert-deftest scalpello-opere-reads-what-kubectl-says ()
+  "A Deployment as a real cluster prints it, mid-rollout and settled."
+  (let* ((deployment
+          (lambda (ready updated observed)
+            (scalpello-opere--json
+             (format "{\"metadata\":{\"name\":\"api\",\"generation\":4},
+                       \"spec\":{\"replicas\":3,\"template\":{\"spec\":{\"containers\":[{\"image\":\"api:1.4.2\"}]}}},
+                       \"status\":{\"observedGeneration\":%d,\"updatedReplicas\":%d%s}}"
+                     observed updated (if ready (format ",\"readyReplicas\":%d" ready) ""))))))
+    (should (equal (scalpello-opere--chiesto (funcall deployment 3 3 4)) '("api:1.4.2" 3)))
+    (should (equal (scalpello-opere--osservato (funcall deployment 3 3 4)) '(3 "api:1.4.2")))
+    ;; no readyReplicas at all means none; an old generation or a rollout under way hides the image
+    (should (equal (scalpello-opere--osservato (funcall deployment nil 3 4)) '(0 "api:1.4.2")))
+    (should (equal (scalpello-opere--osservato (funcall deployment 3 3 3)) '(3 "(in aggiornamento)")))
+    (should (equal (scalpello-opere--osservato (funcall deployment 2 1 4)) '(2 "(in aggiornamento)")))))
 
 ;;; scalpello-test.el ends here

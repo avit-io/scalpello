@@ -10,18 +10,18 @@ BOTTEGA ?= ../bottega
 
 # I moduli scritti in bottega e compilati: non si toccano a mano (make cuore).
 SDK      = posizione comando prova tasti app sessione
-SOPRA    = arpione comandi jira
+SOPRA    = arpione comandi jira opere
 CUORI    = $(foreach m,$(SDK),lisp/scalpello-emacs-$(m).el) $(foreach m,$(SOPRA),lisp/scalpello-$(m)-cuore.el)
 LIBRERIE = $(CUORI) lisp/scalpello-emacs.el lisp/scalpello-comandi.el lisp/scalpello-app.el \
-           lisp/scalpello-jira.el lisp/scalpello-arpione.el lisp/scalpello-tmux.el \
+           lisp/scalpello-jira.el lisp/scalpello-opere.el lisp/scalpello-arpione.el lisp/scalpello-tmux.el \
            lisp/scalpello-ocra.el lisp/scalpello-banco.el
 
-.PHONY: test test-lisp test-go compila sito logo ocra cuore pulisci
+.PHONY: test test-lisp test-go compila sito logo ocra cuore giro pulisci
 
 test: test-lisp test-go
 
 test-lisp:
-	$(EMACS) --batch -Q -L lisp -l test/scalpello-test.el -f ert-run-tests-batch-and-exit
+	$(EMACS) --batch -Q -L lisp -L giro -l test/scalpello-test.el -f ert-run-tests-batch-and-exit
 
 test-go:
 	go vet ./...
@@ -59,6 +59,10 @@ cuore:
 	for m in $(SOPRA); do \
 	  $(BOTTEGA_RACKET) cuore/$$m.rkt scalpello-$$m-cuore > lisp/scalpello-$$m-cuore.el || exit 1; \
 	done
+
+# The whole loop on two kind clusters (needs docker). On pretend clusters it runs in make test.
+giro:
+	sh giro/giro.sh
 
 pulisci:
 	rm -rf _build lisp/*.elc result
