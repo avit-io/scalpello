@@ -1,5 +1,5 @@
 #lang bottega
-(require bottega/lib/text "../sdk/position.rkt" "../sdk/datum.rkt" "pledge.rkt")
+(require bottega/lib/text "../sdk/position.rkt" "../sdk/datum.rkt" "../sdk/request.rkt" "../mestica/plan.rkt" "pledge.rkt")
 ; The model of what runs on the clusters: the types and the rules. What touches the world (the
 ; cluster reader, the repository adapter) is in lisp/scalpello-stacks.el, and calls this module.
 ;
@@ -587,6 +587,110 @@
 (claim judge-data (→ Capabilities String String Datum Datum Verdict))
 (define (judge-data f environment kind old new)
   (verdict-of-kind f (environment-from environment) (kind-from kind) old new))
+; §
+
+; --- a change, as a plan ---
+
+; §change
+; Where a component is declared: the cluster, and its name.
+(claim where-it-is (→ String String (List Datum)))
+(define (where-it-is cluster name) (list (text cluster) (text name)))
+
+; Once the change is judged: write, read back what was written, and commit only if it is what was
+; wanted. Whatever fails once the writing has begun, the writing is undone. The check is a
+; parameter, so the laws below can speak of every answer it gives.
+(claim write-checked-by (→ (→ Datum Bool) (List Datum) Datum String (Cmd String)))
+(define (write-checked-by same? at new message)
+  (recover (then (ask (call "stacks/write" (:: new at)))
+                 (guard (ask (call "stacks/read-back" at))
+                        same?
+                        "what was written does not read back as what was wanted"
+                        (λ (_) (as (λ (_) message) (ask (call "stacks/commit" (:: (text message) at)))))))
+           (λ (why) (then (ask (call "stacks/undo" at)) (fail why)))))
+
+(claim write-checked (→ (List Datum) Datum String (Cmd String)))
+(define (write-checked at new message) (write-checked-by (same-datum? new) at new message))
+
+(claim by-the-verdict (→ String String Datum String Datum Verdict (Cmd String)))
+(define (by-the-verdict cluster name new message old v)
+  (match v
+    (permitted (if (same-datum? old new)
+                   (fail (concat name (concat " on " (concat cluster " is already so"))))
+                   (write-checked (where-it-is cluster name) new message)))
+    ((forbidden why) (fail (concat "forbidden: " why)))
+    ((inexpressible why) (fail (concat "cannot be written: " why)))))
+
+(claim judged (→ Capabilities String String Datum String Datum (Cmd String)))
+(define (judged f cluster name new message d)
+  (match d
+    ((cell (text environment) (cell (text kind) (cell old none)))
+     (by-the-verdict cluster name new message old (judge-data f environment kind old new)))
+    (_ (fail "what is declared now cannot be understood"))))
+
+; The whole change: ask what is declared now (the environment of the cluster, the kind of the
+; component, what it asks for), judge, and only then touch the repository. It ends with the
+; message of the commit.
+(claim changing (→ Capabilities String String Datum String (Cmd String)))
+(define (changing f cluster name new message)
+  (bind (ask (call "stacks/declared-now" (where-it-is cluster name)))
+        (judged f cluster name new message)))
+; §
+
+; §change-laws
+; What the laws say is about the plan, for every answer the repository may give: what is asked,
+; in which order, and how it ends. Not that git writes, nor that it commits (Principles: what is
+; proved, and what is not).
+(claim writing (→ (List Datum) Datum Request))
+(define (writing at new) (call "stacks/write" (:: new at)))
+
+(claim reading-back (→ (List Datum) Request))
+(define (reading-back at) (call "stacks/read-back" at))
+
+(claim not-believed-with (→ (List Datum) Datum String Datum Datum Datum (List Reply) Bool Type))
+(define (not-believed-with at new message w d u rest b)
+  (≡ (run (write-checked-by (λ (_) b) at new message)
+          (:: (gives w) (:: (gives d) (:: (gives u) rest))))
+     (trace (stopped "what was written does not read back as what was wanted")
+            (list (writing at new) (reading-back at) (call "stacks/undo" at))
+            rest)))
+
+; Read back as something else: the commit is never asked. What is asked is to write, to read back,
+; and to undo; and the plan stops saying why. For every place, every change, every answer.
+(claim not-believed
+  (Π ((at (List Datum)) (new Datum) (message String) (w Datum) (d Datum) (u Datum) (rest (List Reply)))
+    (→ (≡ (same-datum? new d) false)
+       (≡ (run (write-checked at new message) (:: (gives w) (:: (gives d) (:: (gives u) rest))))
+          (trace (stopped "what was written does not read back as what was wanted")
+                 (list (writing at new) (reading-back at) (call "stacks/undo" at))
+                 rest)))))
+(define (not-believed at new message w d u rest no)
+  (transport (sym no) (not-believed-with at new message w d u rest) refl))
+
+(claim believed-with (→ (List Datum) Datum String Datum Datum Datum (List Reply) Bool Type))
+(define (believed-with at new message w d c rest b)
+  (≡ (run (write-checked-by (λ (_) b) at new message)
+          (:: (gives w) (:: (gives d) (:: (gives c) rest))))
+     (trace (done message)
+            (list (writing at new) (reading-back at) (call "stacks/commit" (:: (text message) at)))
+            rest)))
+
+; Read back as wanted: then, and only then, the commit; and the plan ends with its message.
+(claim believed
+  (Π ((at (List Datum)) (new Datum) (message String) (w Datum) (d Datum) (c Datum) (rest (List Reply)))
+    (→ (≡ (same-datum? new d) true)
+       (≡ (run (write-checked at new message) (:: (gives w) (:: (gives d) (:: (gives c) rest))))
+          (trace (done message)
+                 (list (writing at new) (reading-back at) (call "stacks/commit" (:: (text message) at)))
+                 rest)))))
+(define (believed at new message w d c rest yes)
+  (transport (sym yes) (believed-with at new message w d c rest) refl))
+
+; A git that refuses the writing: it is undone all the same, and nothing more is asked.
+(claim a-refused-write
+  (Π ((at (List Datum)) (new Datum) (message String) (because String) (u Datum) (rest (List Reply)))
+    (≡ (run (write-checked at new message) (:: (refuses because) (:: (gives u) rest)))
+       (trace (stopped because) (list (writing at new) (call "stacks/undo" at)) rest))))
+(define (a-refused-write at new message because u rest) refl)
 ; §
 
 ; --- an example stack, and the facts ---

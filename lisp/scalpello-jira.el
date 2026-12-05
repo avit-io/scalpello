@@ -30,16 +30,18 @@
         (list "AV-3" "Write the README" "done" "Done in December."))
   "The issues of the fake Jira: KEY, TITLE, STATUS, DESCRIPTION.")
 
-(defun scalpello-jira--list (_arguments reply)
-  "The service \"jira/list\": every issue, handed to REPLY."
-  (funcall reply (copy-tree scalpello-jira-fake)))
+(defun scalpello-jira--list (_arguments give _refuse)
+  "The service \"jira/list\": GIVE every issue."
+  (funcall give (copy-tree scalpello-jira-fake)))
 
-(defun scalpello-jira--move (arguments reply)
+(defun scalpello-jira--move (arguments give refuse)
   "The service \"jira/move\": ARGUMENTS are the key and the new status.
-REPLY receives them back once the move is done."
+GIVE them back once the move is done; REFUSE if there is no such issue."
   (pcase-let ((`(,key ,status) arguments))
-    (setf (nth 2 (assoc key scalpello-jira-fake)) status)
-    (funcall reply (list key status))))
+    (if-let ((issue (assoc key scalpello-jira-fake)))
+        (progn (setf (nth 2 issue) status)
+               (funcall give (list key status)))
+      (funcall refuse (format "there is no issue %s" key)))))
 
 ;;;###autoload
 (defun scalpello-jira ()

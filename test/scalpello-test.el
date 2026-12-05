@@ -434,6 +434,25 @@ follows), and the matching messages for `session' in the fake world."
       (should (equal asked '("Move AV-2 to: " ("to do" "in review"))))
       (should (equal (nth 2 (assoc "AV-2" scalpello-jira-fake)) "in review")))))
 
+(ert-deftest scalpello-app-c-g-refuses-the-plan ()
+  "C-g in the minibuffer stops the plan: nothing is moved, and the application says why."
+  (scalpello-test--with-the-issues
+    (cl-letf (((symbol-function 'completing-read) (lambda (&rest _) (signal 'quit nil))))
+      (scalpello-app--go-to-row "AV-2")
+      (call-interactively (key-binding (kbd "s"))))
+    (should (equal (nth 2 (assoc "AV-2" scalpello-jira-fake)) "in progress"))
+    (should (equal (plist-get (scalpello-app-look) :said) "nothing was chosen"))))
+
+(ert-deftest scalpello-app-a-service-that-refuses ()
+  "A service that refuses ends the plan by the way it was recovered: here, saying why."
+  (scalpello-test--with-the-issues
+    (let ((scalpello-app--services
+           `(("jira/move" . ,(lambda (_arguments _give refuse) (funcall refuse "Jira is down"))))))
+      (scalpello-app-press "s" "AV-1")
+      (scalpello-app-answer "in progress"))
+    (should (equal (nth 2 (assoc "AV-1" scalpello-jira-fake)) "to do"))
+    (should (equal (plist-get (scalpello-app-look) :said) "Jira is down"))))
+
 ;;;; Stacks on clusters (core/stacks.rkt): the loop, on pretend clusters
 
 (ert-deftest scalpello-stacks-the-loop-closes ()
@@ -457,6 +476,26 @@ follows), and the matching messages for `session' in the fake world."
                (lambda (file new) (funcall honest file (list (nth 0 new) (1- (nth 1 new)))))))
       (should-error (scalpello-stacks-change repo cluster "api" (list roundtrip-image 4)) :type 'error))
     ;; nothing was committed, and the file is as it was
+    (should (equal (scalpello-stacks--git repo "rev-list" "--count" "HEAD") "1"))
+    (should (equal (with-temp-buffer (insert-file-contents file) (buffer-string)) before))))
+
+(ert-deftest scalpello-stacks-a-failed-commit-is-undone ()
+  "Whatever fails once the writing has begun, the writing is undone: here git refuses to commit."
+  (let* ((inhibit-message t)
+         (repo (roundtrip--make-repo))
+         (cluster (car roundtrip-clusters))
+         (file (scalpello-stacks--file repo cluster "api"))
+         (before (with-temp-buffer (insert-file-contents file) (buffer-string)))
+         (git (symbol-function 'scalpello-stacks--git)))
+    (cl-letf (((symbol-function 'scalpello-stacks--git)
+               (lambda (repo &rest arguments)
+                 (if (equal (car arguments) "commit")
+                     (error "Git: the index is locked")
+                   (apply git repo arguments)))))
+      (should (equal (cadr (should-error (scalpello-stacks-change repo cluster "api"
+                                                                   (list roundtrip-image 4))
+                                         :type 'user-error))
+                     "Git: the index is locked")))
     (should (equal (scalpello-stacks--git repo "rev-list" "--count" "HEAD") "1"))
     (should (equal (with-temp-buffer (insert-file-contents file) (buffer-string)) before))))
 
@@ -622,7 +661,7 @@ If ANSWER signals an error, that is the reason no answer comes."
 (defun scalpello-test--read-all ()
   "What `scalpello-limes-read-all' gives, from a Prometheus that answers at once."
   (let (readings)
-    (scalpello-limes-read-all (lambda (r) (setq readings r)))
+    (scalpello-limes-read-all (lambda (r) (setq readings r)) (lambda (why) (setq readings why)))
     readings))
 
 (defmacro scalpello-test--with-the-watch (query-function &rest body)

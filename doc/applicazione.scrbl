@@ -11,12 +11,14 @@ scriveva su un foglio che cosa serviva e mandava il garzone. Il garzone
 tornava con un cartoccio, oppure con la notizia che l'azzurro era finito,
 e il maestro, saputo questo, decideva che cosa fare. Il lavoro al
 cavalletto e le strade della città non si mescolavano mai: in mezzo
-c'erano un foglio all'andata e una risposta al ritorno.
+c'erano un foglio all'andata e una risposta al ritorno. E il foglio poteva
+dire anche il seguito: se l'azzurro è finito, torna; se lo speziale
+chiede quanta lacca, rispondi un'oncia, poi passa dal doratore.
 
 Un'applicazione di Scalpello è fatta così. È un programma che ha un
 buffer suo, come l'elenco delle issue di questo capitolo, ed è scritta in
 @bottega[] sul piano dell'affresco, @tt{affresco/app.rkt}. Non esce mai
-dalla bottega: quando le serve qualcosa dal mondo scrive una richiesta,
+dalla bottega: quando le serve qualcosa dal mondo scrive un @emph{piano},
 che è un dato, e il guscio in Emacs fa da garzone. La forma è quella che
 chi conosce Elm chiama la sua architettura, e che qui torna utile per la
 stessa ragione: in una lingua totale un programma non può aspettare né
@@ -32,8 +34,8 @@ risposta arrivata.
 @(excerpt jira "model")
 
 @tt{update} dice come un messaggio cambia il modello, e che cosa
-chiedere al mondo dopo. Restituisce un @emph{passo}: il modello nuovo e
-una lista di richieste. Il kernel controlla che ogni messaggio abbia il
+fare dopo. Restituisce un @emph{passo}: il modello nuovo e una lista di
+ordini, che sono due: dire una parola, o seguire un piano. Il kernel controlla che ogni messaggio abbia il
 suo caso: aggiungerne uno e dimenticare di trattarlo non si può.
 
 @(excerpt jira "update")
@@ -87,16 +89,20 @@ proprietà del testo, ed è Emacs a cercare il tasto dov'è il punto, come
 fa con i link e i bottoni. I tasti che valgono ovunque sono la mappa del
 buffer.
 
-L'SDK non rifà Emacs: gli passa le cose. Le richieste sono tre, e ognuna
-è un modo di chiedere a Emacs qualcosa che sa già fare.
+L'SDK non rifà Emacs: gli passa le cose. Ciò che si può chiedere è poco,
+e ognuna è un modo di chiedere a Emacs qualcosa che sa già fare.
 
-@headed-table['("Richiesta" "Chi la esegue")
+@headed-table['("Che cosa" "Chi la esegue")
  (list @tt{(say word)} @elem{la riga dei messaggi, con @tt{message}})
- (list @tt{(ask label what choices)} @elem{il minibuffer, con @tt{completing-read}: il completamento, e solo le scelte offerte})
- (list @tt{(call label service arguments)} @elem{una funzione di Emacs Lisp registrata con quel nome: la rete, un processo, un file})]
+ (list @tt{(choose what choices)} @elem{il minibuffer, con @tt{completing-read}: il completamento, e solo le scelte offerte; @key{C-g} è un rifiuto})
+ (list @tt{(call service arguments)} @elem{una funzione di Emacs Lisp registrata con quel nome: la rete, un processo, un file. Risponde quando è pronta, con il dato o con il motivo per cui non c'è})]
 
-Una richiesta che aspetta risposta porta un'etichetta, e la risposta
-torna con quella; @tt{from-world} la trasforma in un messaggio. E ci sono
+Le ultime due si chiedono dentro un piano (@secref["piano"]), che dice
+anche che cosa fare della risposta: con quale messaggio tornare, che cosa
+chiedere dopo, che cosa fare se il mondo rifiuta. Il modello non deve
+ricordarsi che cosa aveva chiesto. Gli eventi invece arrivano da soli,
+con l'etichetta che l'applicazione ha dato a ciò che ascolta, e
+@tt{heard} li trasforma in messaggi. E ci sono
 le cose che l'applicazione non chiede nemmeno, perché nel suo buffer
 valgono da sé: muoversi con @key{C-n} e @key{C-p}, cercare con
 @key{C-s}, chiudere la finestra con @key{q}, dividere lo schermo,
@@ -115,7 +121,15 @@ funzione che scrive la richiesta per il mondo ne vuole una:
 
 @(excerpt jira "move")
 
-Così un passaggio vietato non arriva a essere una richiesta. Chi scrive
+Così un passaggio vietato non arriva a essere una richiesta. E premere
+@key{s} è un piano solo: chiedere dove, guardare la risposta, e poi
+spostare la issue oppure dire perché no.
+
+@(excerpt jira "ask")
+
+Il piano è scritto per intero prima che parta, e il guscio lo segue: la
+domanda, il controllo, la richiesta a Jira sono passi di un dato, e
+l'applicazione vede soltanto il messaggio con cui il piano finisce. Chi scrive
 l'applicazione non dimostra niente nemmeno qui: @tt{legal?} fa il
 controllo e, quando riesce, consegna la prova insieme alla risposta.
 Quando si preme @key{s} su una issue, poi, la domanda offre soltanto
@@ -143,8 +157,8 @@ Anche i rifiuti si dimostrano.
 @section{In Emacs, dalla gabbia}
 
 Il guscio, @tt{lisp/scalpello-app.el}, è uno per tutte le applicazioni:
-dà loro un buffer, disegna lo schermo, fa dei tasti dei messaggi, esegue
-le richieste. Per le issue, @tt{lisp/scalpello-jira.el} aggiunge soltanto
+dà loro un buffer, disegna lo schermo, fa dei tasti dei messaggi, segue
+i piani. Per le issue, @tt{lisp/scalpello-jira.el} aggiunge soltanto
 i due servizi che l'applicazione chiama; per ora risponde un Jira finto,
 che tiene tre issue in una variabile. @key{C-z i} apre l'elenco.
 
@@ -178,8 +192,9 @@ racconto che @tt{session} dà nel mondo finto.
 
 Il Jira è finto: quello vero prenderà il suo posto cambiando le due
 funzioni dei servizi, con la rete e i segreti che Emacs ha già, e il
-cuore non se ne accorgerà. Un servizio risponde chiamando una funzione, e
-quindi può già rispondere più tardi, quando la rete ha finito. Mancano
+cuore non se ne accorgerà. Un servizio risponde chiamando una di due
+funzioni, con il dato o con il motivo per cui non c'è, e quindi può già
+rispondere più tardi, quando la rete ha finito. Mancano
 ancora il modo di leggere ciò che un servizio vero restituisce (JSON), le
 cose che accadono da sole col tempo, e i testi lunghi: per scrivere la
 descrizione di una issue l'applicazione dovrà aprire un buffer normale e

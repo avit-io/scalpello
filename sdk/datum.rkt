@@ -11,3 +11,13 @@
   (text String)
   (number Nat)
   (cell Datum Datum))
+
+; Two data are the same if they are built the same way: Emacs's `equal'.
+(claim same-datum? (→ Datum Datum Bool))
+(define (same-datum? a b)
+  (match* (a b)
+    ((none none) true)
+    (((text x) (text y)) (same? x y))
+    (((number m) (number n)) (nat=? m n))
+    (((cell x1 y1) (cell x2 y2)) (if (same-datum? x1 x2) (same-datum? y1 y2) false))
+    ((_ _) false)))

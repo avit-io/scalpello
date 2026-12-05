@@ -44,7 +44,8 @@
   "What the probes read now, or nil if Prometheus cannot be asked yet.
 Limes does not wait for Prometheus; here we do."
   (let ((answer 'none))
-    (scalpello-limes-read-all (lambda (readings) (setq answer readings)))
+    (scalpello-limes-read-all (lambda (readings) (setq answer readings))
+                              (lambda (why) (setq answer why)))
     (limes-roundtrip--listen-until (lambda () (not (eq answer 'none))))
     (and (listp answer) answer)))
 

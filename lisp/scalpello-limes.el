@@ -200,12 +200,12 @@ and what Prometheus answered."
            :key #'car :test #'equal :from-end t)
           (lambda (a b) (string< (car a) (car b))))))
 
-(defun scalpello-limes-read-all (reply)
-  "Ask every probe its signals, and give REPLY the readings when all have answered.
+(defun scalpello-limes-read-all (give refuse)
+  "Ask every probe its signals, and GIVE the readings when all have answered.
 Every query is asked at once, of the same instant, and none is waited
 for.  One reading is one instant: errors and requests asked a moment
 apart do not add up, and a service can then seem to fail more requests
-than it received.  If a query fails REPLY gets the reason, a string."
+than it received.  If a query fails, REFUSE is called with the reason."
   (let* ((instant (float-time))
          (asks (cl-loop for probe in scalpello-limes-probes
                         append (cl-loop for signal in '(:rate :errors :duration)
@@ -214,7 +214,7 @@ than it received.  If a query fails REPLY gets the reason, a string."
          (awaited (length asks))
          answers failure)
     (if (null asks)
-        (funcall reply nil)
+        (funcall give nil)
       (dolist (ask asks)
         (funcall scalpello-limes-query-function
                  (string-replace "%w" scalpello-limes-window (plist-get (car ask) (cdr ask)))
@@ -225,11 +225,11 @@ than it received.  If a query fails REPLY gets the reason, a string."
                      (setq failure (or failure (cdr outcome))))
                    (setq awaited (1- awaited))
                    (when (zerop awaited)
-                     (funcall reply
-                              (or failure
-                                  (condition-case err
-                                      (scalpello-limes--assemble answers)
-                                    (error (error-message-string err))))))))))))
+                     (if failure
+                         (funcall refuse failure)
+                       (condition-case err
+                           (funcall give (scalpello-limes--assemble answers))
+                         (error (funcall refuse (error-message-string err))))))))))))
 
 (defun scalpello-limes--pledges ()
   "The pledges to look after: those set by hand, or those of the charter."
@@ -251,7 +251,8 @@ than it received.  If a query fails REPLY gets the reason, a string."
                         scalpello-limes-max-duration
                         (mapcar (lambda (p) (scalpello-limes-core-pledge-named (car p) (cdr p)))
                                 (scalpello-limes--pledges)))
-                       `(("limes/read" . ,(lambda (_arguments reply) (scalpello-limes-read-all reply))))))
+                       `(("limes/read" . ,(lambda (_arguments give refuse)
+                                            (scalpello-limes-read-all give refuse))))))
 
 (provide 'scalpello-limes)
 ;;; scalpello-limes.el ends here

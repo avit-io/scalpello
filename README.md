@@ -133,7 +133,12 @@ di una risposta; non che il mondo esegua. Che un file venga scritto o un cluster
 sa guardando: la risposta torna come messaggio, e il fallimento ha un tipo. Il sito lo dice piano per piano
 (https://avit-io.github.io/scalpello/principi.html), e la decisione D20 lo fissa.
 
-Nessuna applicazione aspetta: una richiesta risponde dopo, con un messaggio, e ciò che si vuole sapere
+Si chiede al mondo con un piano (`mestica/plan.rkt`): che cosa chiedere, in che ordine, che cosa fare
+di ogni risposta e di ogni rifiuto, con il seguito scritto come funzione di bottega. Il guscio lo segue
+chiedendo a Emacs soltanto ciò che chiede. Del cambio di un'opera è dimostrato, per ogni risposta, che
+il commit si chiede solo dopo una rilettura uguale a ciò che si voleva (D21).
+
+Nessuna applicazione aspetta: un piano finisce dopo, con un messaggio, e ciò che si vuole sapere
 del mondo si ascolta invece di richiederlo. Si ascolta solo ciò che Emacs offre (il `revert-buffer` del
 tasto `g`, un processo che parla, un file che cambia): la pagina delle opere, una volta letta, segue i
 cluster con un `kubectl` che resta in ascolto, e sente quando cambiano i file di ciò che è dichiarato. Scalpello non parla mai con il sistema operativo: passa

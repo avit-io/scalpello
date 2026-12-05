@@ -1,5 +1,5 @@
 #lang bottega
-(require bottega/lib/text "../sdk/position.rkt" "../sdk/datum.rkt" "../affresco/app.rkt" "../mestica/boundary.rkt"
+(require bottega/lib/text "../sdk/position.rkt" "../sdk/datum.rkt" "../sdk/request.rkt" "../mestica/plan.rkt" "../affresco/app.rkt" "../mestica/boundary.rkt"
          "../affresco/layout.rkt" "../mestica/remote.rkt" "../affresco/session.rkt" "pledge.rkt" "stacks.rkt")
 ; The stacks, on every cluster at once: the federated view.
 ;
@@ -116,21 +116,19 @@
      (changed cluster name asked observed))
     (_ (watch-ended "a change that cannot be understood"))))
 
-; The shell answers a text when it could not read: the reason.
-(claim from-world (→ String Datum Message))
-(define (from-world label d)
+; What is heard: the buffer reverted, the repository changed, a cluster reporting.
+(claim heard (→ String Datum Message))
+(define (heard label d)
   (if (same? label "reload")
       reload
       (if (same? label "declared")
           declared-changed
-          (if (same? label "changes")
-              (from-change d)
-              (match d
-                ((text why) (failed-to-read why))
-                (_ (from-stacks (all-read stack-from d))))))))
+          (from-change d))))
 
-(claim read-again Request)
-(define read-again (call "stacks" "stacks/read" nil))
+; Reading the stacks is one plan: one request, its answer understood, or the reason it failed.
+(claim read-again (Order Message))
+(define read-again
+  (asking (ask (call "stacks/read" nil)) (λ (d) (from-stacks (all-read stack-from d))) failed-to-read))
 
 ; §changes
 ; A component with what its cluster now reports. What git declares for it does not change here.
@@ -167,7 +165,7 @@
 
 ; §update
 ; To read again: at once if nothing is on its way; otherwise after what is.
-(claim ask-to-read (→ Model (Step Model)))
+(claim ask-to-read (→ Model (Step Model Message)))
 (define (ask-to-read m)
   (match (Model.asking m)
     (at-rest (step (model (Model.stacks m) asked (Model.watching m) (Model.opened m))
@@ -175,13 +173,13 @@
     (_ (step (model (Model.stacks m) asked-again (Model.watching m) (Model.opened m)) nil))))
 
 ; An answer came: if in the meantime it was asked again, one more reading follows.
-(claim answered (→ Asking (Remote (List Stack)) Bool (Maybe String) (List Request) (Step Model)))
+(claim answered (→ Asking (Remote (List Stack)) Bool (Maybe String) (List (Order Message)) (Step Model Message)))
 (define (answered was stacks watching opened saying)
   (match was
     (asked-again (step (model stacks asked watching opened) (++ saying (list read-again))))
     (_ (step (model stacks at-rest watching opened) saying))))
 
-(claim update (→ Model Message (Step Model)))
+(claim update (→ Model Message (Step Model Message)))
 (define (update m msg)
   (match msg
     ((arrived ss)
@@ -477,7 +475,7 @@
   (app (step (model waiting asked false nothing) (list read-again))
        update
        render
-       from-world
+       heard
        listening))
 ; §
 
@@ -521,10 +519,10 @@
                             (items-datum (list (texts-datum (list "sell" "api" "checkout"))))
                             (items-datum (list eu us)))))))
 
-(claim answering (→ Datum Request (Maybe Datum)))
+(claim answering (→ Datum Request (Maybe Reply)))
 (define (answering d r)
   (match r
-    ((call _ _ _) (just d))
+    ((call _ _) (just (gives d)))
     (_ nothing)))
 
 ; §worlds
@@ -619,11 +617,11 @@
 ; Told twice that git changed while a reading is on its way, it does not ask twice: it waits for
 ; the answer, and then reads once more.
 (claim not-asked-twice
-  (≡ (Step.requests (update (model waiting asked false nothing) declared-changed)) nil))
+  (≡ (Step.orders (update (model waiting asked false nothing) declared-changed)) nil))
 (define not-asked-twice auto)
 
 (claim once-more-after
-  (≡ (Step.requests (update (model waiting asked-again false nothing) (arrived nil)))
+  (≡ (Step.orders (update (model waiting asked-again false nothing) (arrived nil)))
      (list read-again)))
 (define once-more-after auto)
 ; §

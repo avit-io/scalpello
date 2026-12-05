@@ -23,9 +23,9 @@
       # Scalpello writes with them (core/).
       modules =
         map (m: { module = "sdk/${m}.rkt"; name = "scalpello-sdk-${m}"; })
-          [ "datum" "position" "command" "fake-buffer" "keys" ]
+          [ "datum" "position" "command" "fake-buffer" "keys" "request" ]
         ++ map (m: { module = "mestica/${m}.rkt"; name = "scalpello-mestica-${m}"; })
-          [ "boundary" "remote" ]
+          [ "boundary" "remote" "plan" ]
         ++ map (m: { module = "affresco/${m}.rkt"; name = "scalpello-affresco-${m}"; })
           [ "app" "layout" "session" ]
         ++ map (m: { module = "core/${m}.rkt"; name = "scalpello-${m}-core"; })

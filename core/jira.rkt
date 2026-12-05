@@ -1,5 +1,5 @@
 #lang bottega
-(require bottega/lib/text "../sdk/position.rkt" "../sdk/datum.rkt" "../affresco/app.rkt" "../mestica/boundary.rkt"
+(require bottega/lib/text "../sdk/position.rkt" "../sdk/datum.rkt" "../sdk/request.rkt" "../mestica/plan.rkt" "../affresco/app.rkt" "../mestica/boundary.rkt"
          "../affresco/layout.rkt" "../affresco/session.rkt")
 ; The issues, from Emacs: the first application written on the layer of affresco/app.rkt.
 ; A list of issues; RET opens one, s moves it to another status, g reloads.
@@ -94,17 +94,16 @@
 ; What the application knows, and what can happen.
 (record Model
   (items (List Issue))
-  (opened (Maybe String))          ; the issue whose description is shown
-  (moving (Maybe String)))      ; the issue for which «to which status?» was asked
+  (opened (Maybe String)))         ; the issue whose description is shown
 
 (data Message
-  (arrived (List Issue))          ; the world answered with the list
-  (not-understood String)              ; the world answered something that does not have the expected shape
+  (arrived (List Issue))           ; the world answered with the list
+  (not-understood String)          ; the world answered something that does not have the expected shape
+  (refused String)                 ; what was asked is not done: why
   (open String)                    ; RET on an issue
-  (move String)                  ; s on an issue
-  (chosen String)                  ; the answer to «to which status?»
-  (moved String String)         ; the world confirms: the issue, the new status
-  (reload))                      ; g
+  (move String)                    ; s on an issue
+  (moved String String)            ; the world confirms: the issue, the new status
+  (reload))                        ; g
 ; §
 
 (claim from-list (→ Datum Message))
@@ -113,89 +112,74 @@
     (nothing (not-understood "the list of issues"))
     ((just is) (arrived is))))
 
-(claim from-choice (→ Datum Message))
-(define (from-choice d)
-  (match d
-    ((text s) (chosen s))
-    (_ (not-understood "the choice"))))
-
 (claim from-moved (→ Datum Message))
 (define (from-moved d)
   (match d
     ((cell (text k) (cell (text s) none)) (moved k s))
     (_ (not-understood "the confirmation of the move"))))
 
-(claim from-world (→ String Datum Message))
-(define (from-world label d)
-  (if (same? label "reload")
-      reload
-  (if (same? label "list")
-      (from-list d)
-      (if (same? label "choice")
-          (from-choice d)
-          (if (same? label "moved")
-              (from-moved d)
-              (not-understood label))))))
+; The only event: the buffer is reverted, g.
+(claim heard (→ String Datum Message))
+(define (heard _label _d) reload)
+
+(claim read-the-list (Order Message))
+(define read-the-list
+  (asking (ask (call "jira/list" nil)) from-list refused))
 
 ; --- updating ---
 
-(claim resting (→ Model (Step Model)))
+(claim resting (→ Model (Step Model Message)))
 (define (resting m) (step m nil))
 
-(claim saying (→ Model String (Step Model)))
+(claim saying (→ Model String (Step Model Message)))
 (define (saying m s) (step m (list (say s))))
 
 (claim quoted (→ Status String))
 (define (quoted s) (concat "«" (concat (name-of s) "»")))
 
-; s on an issue: ask to which status, offering only those the workflow allows going to.
-(claim ask-where (→ Model Issue (List Status) (Step Model)))
-(define (ask-where m i locate)
-  (match locate
-    (nil (saying m (concat (Issue.id i)
-                            (concat " is " (concat (quoted (Issue.status i)) ": it does not move any more")))))
-    ((:: s rest)
-     (step (model (Model.items m) (Model.opened m) (just (Issue.id i)))
-            (list (ask "choice"
-                           (concat "Move " (concat (Issue.id i) " to"))
-                           (map name-of (:: s rest))))))))
-
 ; §move
-; The world is asked only with a Transition in hand.
-(claim ask-to-move (→ Issue Transition Request))
+; The world is asked to move an issue only with a Transition in hand.
+(claim ask-to-move (→ Issue Transition (Cmd Message)))
 (define (ask-to-move i t)
-  (call "moved" "jira/move" (list (Issue.id i) (name-of (Transition.to t)))))
+  (as from-moved (ask (call "jira/move" (list (text (Issue.id i)) (text (name-of (Transition.to t))))))))
 
-(claim if-admitted (→ Model Issue Status (Maybe Transition) (Step Model)))
-(define (if-admitted m i a t)
+(claim if-admitted (→ Issue Status (Maybe Transition) (Cmd Message)))
+(define (if-admitted i a t)
   (match t
-    (nothing (saying m (concat "from " (concat (quoted (Issue.status i))
-                                              (concat " one cannot go to " (quoted a))))))
-    ((just tr) (step m (list (ask-to-move i tr))))))
+    (nothing (ret (refused (concat "from " (concat (quoted (Issue.status i))
+                                                   (concat " one cannot go to " (quoted a)))))))
+    ((just tr) (ask-to-move i tr))))
 ; §
 
-(claim towards (→ Model Issue String (Maybe Status) (Step Model)))
-(define (towards m i name a)
+(claim towards (→ Issue String (Maybe Status) (Cmd Message)))
+(define (towards i name a)
   (match a
-    (nothing (saying m (concat "«" (concat name "» is not a status"))))
-    ((just st) (if-admitted m i st (transition? (Issue.status i) st)))))
+    (nothing (ret (refused (concat "«" (concat name "» is not a status")))))
+    ((just st) (if-admitted i st (transition? (Issue.status i) st)))))
 
-(claim with-the-issue (→ Model String (Maybe Issue) (Step Model)))
-(define (with-the-issue m name i)
-  (match i
-    (nothing (resting m))
-    ((just x) (towards m x name (status-from name)))))
+; §ask
+; What follows the answer to «to which status?».
+(claim after-the-choice (→ Issue Datum (Cmd Message)))
+(define (after-the-choice i d)
+  (match d
+    ((text name) (towards i name (status-from name)))
+    (_ (ret (not-understood "the choice")))))
 
-(claim with-the-choice (→ Model String (Maybe String) (Step Model)))
-(define (with-the-choice m name k)
-  (match k
-    (nothing (resting m))
-    ((just id)
-     (with-the-issue (model (Model.items m) (Model.opened m) nothing)
-                   name
-                   (find id (Model.items m))))))
+; s on an issue: one plan. Ask to which status, offering only those the workflow allows going to;
+; then, with the answer, move it, or say why not.
+(claim ask-where (→ Model Issue (List Status) (Step Model Message)))
+(define (ask-where m i where)
+  (match where
+    (nil (saying m (concat (Issue.id i)
+                           (concat " is " (concat (quoted (Issue.status i)) ": it does not move any more")))))
+    ((:: s rest)
+     (step m (list (perform (recover (bind (ask (choose (concat "Move " (concat (Issue.id i) " to"))
+                                                        (map name-of (:: s rest))))
+                                           (after-the-choice i))
+                                     (λ (why) (ret (refused why))))))))))
+; §
 
-(claim to-move (→ Model (Maybe Issue) (Step Model)))
+(claim to-move (→ Model (Maybe Issue) (Step Model Message)))
 (define (to-move m i)
   (match i
     (nothing (resting m))
@@ -207,25 +191,25 @@
       (issue (Issue.id i) (Issue.title i) st (Issue.description i))
       i))
 
-(claim confirmed (→ Model String (Maybe Status) (Step Model)))
+(claim confirmed (→ Model String (Maybe Status) (Step Model Message)))
 (define (confirmed m k st)
   (match st
     (nothing (saying m "did not understand the new status"))
     ((just s)
-     (step (model (map (with-status k s) (Model.items m)) (Model.opened m) nothing)
-            (list (say (concat k (concat ": now " (quoted s)))))))))
+     (step (model (map (with-status k s) (Model.items m)) (Model.opened m))
+           (list (say (concat k (concat ": now " (quoted s)))))))))
 
 ; §update
-(claim update (→ Model Message (Step Model)))
+(claim update (→ Model Message (Step Model Message)))
 (define (update m msg)
   (match msg
-    ((arrived is)    (resting (model is (Model.opened m) nothing)))
+    ((arrived is)    (resting (model is (Model.opened m))))
     ((not-understood what) (saying m (concat "did not understand " what)))
-    ((open k)         (resting (model (Model.items m) (toggle k (Model.opened m)) (Model.moving m))))
-    ((move k)       (to-move m (find k (Model.items m))))
-    ((chosen name)    (with-the-choice m name (Model.moving m)))
-    ((moved k s)   (confirmed m k (status-from s)))
-    (reload         (step m (list (call "list" "jira/list" nil))))))
+    ((refused why)   (saying m why))
+    ((open k)        (resting (model (Model.items m) (toggle k (Model.opened m)))))
+    ((move k)        (to-move m (find k (Model.items m))))
+    ((moved k s)     (confirmed m k (status-from s)))
+    (reload          (step m (list read-the-list)))))
 ; §
 
 ; --- rendering ---
@@ -266,10 +250,10 @@
 
 (claim jira (App Model Message))
 (define jira
-  (app (step (model nil nothing nothing) (list (call "list" "jira/list" nil)))
+  (app (step (model nil nothing) (list read-the-list))
        update
        render
-       from-world
+       heard
        listening))
 ; §
 
@@ -286,10 +270,10 @@
                   (cell (entry "AV-3" "Write the README" "done" "Done in December.")
                           none))))
 
-(claim confirm (→ (List String) (Maybe Datum)))
+(claim confirm (→ (List Datum) (Maybe Datum)))
 (define (confirm arguments)
   (match arguments
-    ((:: k (:: s nil)) (just (cell (text k) (cell (text s) none))))
+    ((:: k (:: s nil)) (just (cell k (cell s none))))
     (_ nothing)))
 
 (claim first-choice (→ (List String) (Maybe Datum)))
@@ -302,19 +286,19 @@
 ; A fake Jira: it has three issues, confirms every move, and answers questions with the first choice.
 (claim fake-jira World)
 (define (fake-jira r)
-  (match r
-    ((call _ service arguments)
-     (if (same? service "jira/list")
-         (just three-issues)
-         (if (same? service "jira/move") (confirm arguments) nothing)))
-    ((ask _ _ choices) (first-choice choices))
-    ((say _) nothing)))
+  (given
+   (match r
+     ((call service arguments)
+      (if (same? service "jira/list")
+          (just three-issues)
+          (if (same? service "jira/move") (confirm arguments) nothing)))
+     ((choose _ choices) (first-choice choices)))))
 
 ; The same, but it always answers questions with «done», whether it is among the choices or not.
 (claim stubborn-jira World)
 (define (stubborn-jira r)
   (match r
-    ((ask _ _ _) (just (text "done")))
+    ((choose _ _) (just (gives (text "done"))))
     (_ (fake-jira r))))
 ; §
 

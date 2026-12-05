@@ -1,54 +1,81 @@
 #lang bottega
-(require bottega/lib/text "../sdk/datum.rkt" "app.rkt")
+(require bottega/lib/text "../sdk/datum.rkt" "../sdk/request.rkt" "../mestica/plan.rkt" "app.rkt")
 ; The fake world: running an application without Emacs and without a network.
 ;
 ; (session app world messages) starts the application, sends it the messages one after the
-; other as if someone were pressing the keys, and has a hand-written world answer every
-; request. It returns what would be seen in the end: the screen, and below, after a », every
+; other as if someone were pressing the keys, and has a hand-written world answer every request
+; of its plans. It returns what would be seen in the end: the screen, and below, after a », every
 ; word said in the echo area. So a whole session becomes a fact the kernel checks.
 
-; The world: to a request it answers a datum, or nothing.
+; The world: to a request it replies, a datum or a refusal; or it says nothing yet.
 (claim World Type)
-(define World (→ Request (Maybe Datum)))
+(define World (→ Request (Maybe Reply)))
+
+; A world that never refuses, written as answers or silence.
+(claim given (→ (Maybe Datum) (Maybe Reply)))
+(define (given m)
+  (match m
+    (nothing nothing)
+    ((just d) (just (gives d)))))
 
 ; A run: the model at this point, and what has been said so far (the last thing first).
 (record (Run M)
   (model M)
   (said (List String)))
 
-; What follows from a request: the run, and the new requests the answer gave rise to.
-(record (Turn M)
+; A plan, with the world answering every request: the message it ends with, or nothing if the world
+; did not answer and the plan is still waiting. A failure is a message too (see asking, in app.rkt).
+(claim against (∀ ((A Type) (R Type))
+                 (→ Nat (Cmd A) World (→ A (Maybe R)) (→ String (Maybe R)) (Maybe R))))
+(define (against fuel c world ok ko)
+  (match fuel
+    (zero nothing)
+    ((add1 f)
+     (match c
+       ((ret a) (ok a))
+       ((fail why) (ko why))
+       ((ask r) (match (world r)
+                  (nothing nothing)
+                  ((just (gives d)) (ok d))
+                  ((just (refuses why)) (ko why))))
+       ((bind c1 k) (against f c1 world (λ (a) (against f (k a) world ok ko)) ko))
+       ((recover c1 h) (against f c1 world ok (λ (why) (against f (h why) world ok ko))))))))
+
+(claim outcome-of (∀ ((Msg Type)) (→ (Cmd Msg) World (Maybe Msg))))
+(define (outcome-of c world)
+  (against 200 c world (λ (m) (just m)) (λ (_) nothing)))
+
+(record (Turn M Msg)
   (run (Run M))
-  (fresh (List Request)))
+  (fresh (List (Order Msg))))
 
-(claim with-answer (∀ ((M Type) (Msg Type)) (→ (App M Msg) (Run M) String (Maybe Datum) (Turn M))))
-(define (with-answer a c label r)
-  (match r
+(claim with-message (∀ ((M Type) (Msg Type)) (→ (App M Msg) (Run M) (Maybe Msg) (Turn M Msg))))
+(define (with-message a c m)
+  (match m
     (nothing (turn c nil))
-    ((just d)
-     (turn (run (Step.model (app-answer a (Run.model c) label d)) (Run.said c))
-           (Step.requests (app-answer a (Run.model c) label d))))))
+    ((just msg)
+     (turn (run (Step.model (app-pressed a (Run.model c) msg)) (Run.said c))
+           (Step.orders (app-pressed a (Run.model c) msg))))))
 
-(claim one-turn (∀ ((M Type) (Msg Type)) (→ (App M Msg) World (Run M) Request (Turn M))))
-(define (one-turn a world c r)
-  (match r
+(claim one-turn (∀ ((M Type) (Msg Type)) (→ (App M Msg) World (Run M) (Order Msg) (Turn M Msg))))
+(define (one-turn a world c o)
+  (match o
     ((say s) (turn (run (Run.model c) (:: s (Run.said c))) nil))
-    ((call label _ _) (with-answer a c label (world r)))
-    ((ask label _ _) (with-answer a c label (world r)))))
+    ((perform p) (with-message a c (outcome-of p world)))))
 
-; It exhausts the requests, and those born of them. The first argument is the fuel: a total
-; language does not run forever, and an application that calls itself endlessly stops there.
-(claim drain (∀ ((M Type) (Msg Type)) (→ Nat (App M Msg) World (Run M) (List Request) (Run M))))
-(define (drain fuel a world c rs)
-  (match* (fuel rs)
+; The orders are carried out one after the other, and those a message gives rise to wait their
+; turn after the others. The first argument is the fuel: a total language does not run forever.
+(claim drain (∀ ((M Type) (Msg Type)) (→ Nat (App M Msg) World (Run M) (List (Order Msg)) (Run M))))
+(define (drain fuel a world c os)
+  (match* (fuel os)
     ((zero _) c)
     (((add1 _) nil) c)
-    (((add1 k) (:: r rest))
-     (drain k a world (Turn.run (one-turn a world c r)) (++ rest (Turn.fresh (one-turn a world c r)))))))
+    (((add1 k) (:: o rest))
+     (drain k a world (Turn.run (one-turn a world c o)) (++ rest (Turn.fresh (one-turn a world c o)))))))
 
-(claim after-step (∀ ((M Type) (Msg Type)) (→ (App M Msg) World (List String) (Step M) (Run M))))
+(claim after-step (∀ ((M Type) (Msg Type)) (→ (App M Msg) World (List String) (Step M Msg) (Run M))))
 (define (after-step a world said p)
-  (drain 50 a world (run (Step.model p) said) (Step.requests p)))
+  (drain 50 a world (run (Step.model p) said) (Step.orders p)))
 
 (claim carry-on (∀ ((M Type) (Msg Type)) (→ (App M Msg) World (Run M) (List Msg) (Run M))))
 (define (carry-on a world c msgs)

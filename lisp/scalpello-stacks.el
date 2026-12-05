@@ -41,7 +41,8 @@
 (require 'subr-x)
 (require 'json)
 (require 'filenotify)
-(require 'scalpello-app)                ; to translate Emacs values into Datum
+(require 'scalpello-app)
+(require 'scalpello-plan)                ; to follow plans, and translate Emacs values
 (require 'scalpello-stacks-core)
 (require 'scalpello-stacks-view-core)
 
@@ -276,37 +277,54 @@ Each stack is looked at on all the clusters together."
       (format "paused (%s)" (nth 1 new))
     (format "%d replicas of %s" (nth 1 new) (nth 0 new))))
 
+(defun scalpello-stacks--change-services (repo)
+  "What the plan of a change may ask of REPO: each service a few lines of Emacs."
+  (let ((file (lambda (cluster name) (scalpello-stacks--file repo cluster name)))
+        (done (lambda (give) (funcall give nil))))
+    `(("stacks/declared-now"
+       . ,(lambda (at give _refuse)
+            (pcase-let* ((`(,cluster ,name) at)
+                         (manifest (scalpello-stacks--read-file (funcall file cluster name))))
+              (funcall give
+                       (list (or (cdr (assoc cluster (scalpello-stacks-clusters repo))) "staging")
+                             (or (scalpello-stacks--label manifest "component") "")
+                             (scalpello-stacks--requested manifest))))))
+      ("stacks/write"
+       . ,(lambda (arguments give _refuse)
+            (pcase-let ((`(,new ,cluster ,name) arguments))
+              (scalpello-stacks--write (funcall file cluster name) new)
+              (funcall done give))))
+      ("stacks/read-back"
+       . ,(lambda (at give _refuse)
+            (funcall give (scalpello-stacks--requested
+                           (scalpello-stacks--read-file (apply file at))))))
+      ("stacks/commit"
+       . ,(lambda (arguments give _refuse)
+            (pcase-let ((`(,message ,cluster ,name) arguments))
+              (scalpello-stacks--git repo "add" "--" (funcall file cluster name))
+              (scalpello-stacks--git repo "commit" "-q" "-m" message)
+              (funcall done give))))
+      ("stacks/undo"
+       . ,(lambda (at give _refuse)
+            (scalpello-stacks--git repo "checkout" "HEAD" "--" (apply file at)) ; the index too
+            (funcall done give))))))
+
 (defun scalpello-stacks-change (repo cluster name new)
   "Declare in REPO that on CLUSTER the component NAME must be NEW.
-NEW is (IMAGE REPLICAS) or (IMAGE REASON-OF-THE-PAUSE).  The model
-judges the change; if it does not pass, nothing is written and the
-error names the rule, or the aspect this repository cannot express.
-If it passes: write, read back what was written, and if it is what was
-wanted, commit.  Return the commit message."
-  (let* ((file (scalpello-stacks--file repo cluster name))
-         (manifest (scalpello-stacks--read-file file))
-         (old (scalpello-stacks--requested manifest))
-         (environment (or (cdr (assoc cluster (scalpello-stacks-clusters repo))) "staging")))
-    (pcase (scalpello-stacks-core-judge-data
-            (scalpello-stacks-capabilities) environment
-            (or (scalpello-stacks--label manifest "component") "")
-            (scalpello-app--datum old) (scalpello-app--datum new))
-      (`(permitted)
-       (if (equal old new)
-           (user-error "%s on %s is already so" name cluster)
-         (scalpello-stacks--write file new)
-         ;; translation validation: what was written must read back as what was wanted
-         (let ((read-back (scalpello-stacks--requested (scalpello-stacks--read-file file))))
-           (unless (equal read-back new)
-             (scalpello-stacks--git repo "checkout" "--" file)
-             (error "Wrote %S, read back %S: the adapter did not write what was wanted"
-                    new read-back)))
-         (let ((message (format "%s/%s: %s" cluster name (scalpello-stacks--in-words new))))
-           (scalpello-stacks--git repo "add" "--" file)
-           (scalpello-stacks--git repo "commit" "-q" "-m" message)
-           message)))
-      (`(forbidden ,why) (user-error "Forbidden: %s" why))
-      (`(inexpressible ,why) (user-error "Cannot be written: %s" why)))))
+NEW is (IMAGE REPLICAS) or (IMAGE REASON-OF-THE-PAUSE).  The change is a
+plan written in bottega (core/stacks.rkt: changing): ask what is
+declared now, judge, write, read back what was written, and commit only
+if it is what was wanted; whatever fails after the writing began, undo
+it.  Here every step it asks is done with what Emacs has.  If the plan
+stops, the `user-error' says why: the rule, the aspect this repository
+cannot express, or a writing that did not read back.  Return the commit
+message."
+  (scalpello-plan-now
+   (scalpello-stacks-core-changing (scalpello-stacks-capabilities) cluster name
+                                   (scalpello-plan-datum new)
+                                   (format "%s/%s: %s" cluster name
+                                           (scalpello-stacks--in-words new)))
+   (scalpello-stacks--change-services repo)))
 
 ;;;; The page: every stack on every cluster (core/stacks-view.rkt)
 
@@ -378,18 +396,18 @@ of the stack there, each as `scalpello-stacks--raw-components' gives it."
                        per-cluster))))
      (plist-get charter :stacks))))
 
-(defun scalpello-stacks-read-all (repo reply)
-  "Read what REPO declares and what its clusters have; give it to REPLY.
-Every cluster is asked at once and none is waited for: REPLY is called
-when the last has answered, with the data for the page, or with the
-reason, a string, if something could not be read."
+(defun scalpello-stacks-read-all (repo give refuse)
+  "Read what REPO declares and what its clusters have, and GIVE it.
+Every cluster is asked at once and none is waited for: GIVE is called
+when the last has answered, with the data for the page; REFUSE instead,
+with the reason, if something could not be read."
   (condition-case err
       (let* ((charter (scalpello-stacks--charter repo))
              (clusters (mapcar #'car (plist-get charter :clusters)))
              (awaited (length clusters))
              lives failure)
         (if (null clusters)
-            (funcall reply (scalpello-stacks--assemble repo charter nil))
+            (funcall give (scalpello-stacks--assemble repo charter nil))
           (dolist (cluster clusters)
             (funcall
              scalpello-stacks-kubectl-async-function cluster scalpello-stacks--get
@@ -402,12 +420,12 @@ reason, a string, if something could not be read."
                                                           (error-message-string err))))))
                (setq awaited (1- awaited))
                (when (zerop awaited)
-                 (funcall reply
-                          (or failure
-                              (condition-case err
-                                  (scalpello-stacks--assemble repo charter lives)
-                                (error (error-message-string err)))))))))))
-    (error (funcall reply (error-message-string err)))))
+                 (if failure
+                     (funcall refuse failure)
+                   (condition-case err
+                       (funcall give (scalpello-stacks--assemble repo charter lives))
+                     (error (funcall refuse (error-message-string err)))))))))))
+    (error (funcall refuse (error-message-string err)))))
 
 ;;;; Listening to a cluster: a kubectl that stays, and tells
 
@@ -511,7 +529,8 @@ follows.  g reads everything again."
   (scalpello-app-start
    "*stacks*"
    (scalpello-stacks-view-core-fleet)
-   `(("stacks/read" . ,(lambda (_arguments reply) (scalpello-stacks-read-all repo reply))))
+   `(("stacks/read" . ,(lambda (_arguments give refuse)
+                          (scalpello-stacks-read-all repo give refuse))))
    `(("stacks/declared"
       . ,(lambda (_arguments emit)
            (funcall scalpello-stacks-declared-watch-function repo emit)))

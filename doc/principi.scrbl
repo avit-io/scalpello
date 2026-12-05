@@ -119,13 +119,16 @@ diano lo stesso testo è provato, sui casi dei test.
 mentre gira: un dato del mondo diventa un valore solo se ne ha la forma,
 e un elenco o è giusto per intero o non è un elenco. Di questo oggi ci sono
 fatti su esempi, non leggi per ogni dato. Lo stesso per ciò che vive
-altrove: in attesa, non letto, letto, vecchio. @emph{Da fare}, e qui c'è la
-promessa più forte che si possa fare onestamente, è il piano comune: passi
-uniti da «poi», «se fallisce» e «secondo la risposta». Su un piano si
-enunciano teoremi per @emph{ogni} storia possibile, fallimenti compresi,
-come faceva il vecchio disegno: «in ogni storia, B parte solo dopo che A è
-riuscito». Si dimostra com'è fatto il piano, qualunque cosa il mondo
-risponda; non che il mondo risponda.
+altrove: in attesa, non letto, letto, vecchio. Il piano comune
+(@secref["piano"]) è la promessa più forte che si possa fare onestamente:
+le sue leggi valgono per @emph{ogni} elenco di risposte, rifiuti compresi.
+È dimostrato che un controllo che dice no ferma il piano con il suo
+perché, e dopo non si chiede più niente; e così un rifiuto di Emacs. Su un
+piano scritto sopra, il cambio di un'opera, è dimostrato per ogni risposta
+che il commit si chiede solo dopo una rilettura uguale a ciò che si
+voleva, e che altrimenti si chiede di disfare. Si dimostra com'è fatto il
+piano, qualunque cosa il mondo risponda; non che il mondo risponda, né
+che risponda il vero.
 
 @bold{@tt{affresco/}}, la forma di un'applicazione. La geometria della
 pagina ha fatti su esempi. Una sessione nel mondo finto è un fatto su
@@ -134,7 +137,7 @@ quella pagina, non che si vedrà con ogni risposta.
 
 @bold{Le opere}, in @tt{core/}, portano la prova dentro i dati: una
 transizione di una issue è ammessa per costruzione, e solo una transizione
-diventa una richiesta; un cambio di un'opera rispetta le regole ed è
+diventa una richiesta nel piano; un cambio di un'opera rispetta le regole ed è
 esprimibile dall'adattatore, e solo un cambio così si scrive; un servizio
 @emph{soffre} solo con la prova di quale segnale ha passato il limite.
 Mettere i peggiori in cima non perde nessuno, per ogni elenco.
@@ -144,8 +147,9 @@ Mettere i peggiori in cima non perde nessuno, per ogni elenco.
 Un fallimento non sfugge al modello: torna come messaggio, e il modello ha
 un tipo per tenerlo (non letto, vecchio, ascolto finito, illeggibile con il
 perché). Quando si scrive, si rilegge ciò che è stato scritto e lo si
-confronta con ciò che si voleva, prima del commit: è un controllo, non una
-prova, e se non torna non si va avanti.
+confronta con ciò che si voleva, prima del commit. Che il piano lo faccia è
+dimostrato; che la rilettura dica il vero è un controllo, non una prova, e
+se non torna non si va avanti: si disfa.
 
 @subsection{Su che cosa ci si fida}
 

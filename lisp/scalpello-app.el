@@ -5,7 +5,7 @@
 ;; pure functions: a model, how a message changes it, how it is shown.
 ;; This file is its shell, one for all applications: it gives it a
 ;; buffer, paints the page it describes, turns its keys into messages,
-;; carries out its requests and brings back the answers.
+;; carries out its plans and brings back what they end with.
 ;;
 ;; The page arrives already laid out (affresco/layout.rkt): lines made of
 ;; spans, each span with a tone.  Where things go was decided there, and
@@ -30,6 +30,10 @@
 ;; with one of its choices.  Whoever uses only these three can do
 ;; nothing a person could not.
 ;;
+;; A plan (mestica/plan.rkt) is data too, followed by scalpello-plan.el:
+;; the shell asks Emacs only what the plan asks, a service or a
+;; question in the minibuffer.
+;;
 ;; For beginners -- what reading this file teaches:
 ;;
 ;; - `define-derived-mode' makes a major mode starting from another:
@@ -46,15 +50,16 @@
 (require 'cl-lib)
 (require 'subr-x)
 (require 'scalpello-affresco-app)
+(require 'scalpello-plan)
 
 (defvar-local scalpello-app--app nil "The application of this buffer.")
 (defvar-local scalpello-app--model nil "Its model, now.")
 (defvar-local scalpello-app--page nil "The page painted last.")
-(defvar-local scalpello-app--services nil "Alist NAME → function (ARGUMENTS REPLY).")
+(defvar-local scalpello-app--services nil "Alist NAME → function (ARGUMENTS GIVE REFUSE).")
 (defvar-local scalpello-app--said nil "What the application said, latest first.")
 
 (defvar-local scalpello-app--question nil
-  "The pending question, if any: (LABEL WHAT CHOICES).")
+  "The pending question, if any: (WHAT CHOICES GIVE REFUSE).")
 
 (defcustom scalpello-app-tone-faces
   '((neutral . nil)
@@ -87,13 +92,7 @@ in `scalpello-app-look' and is answered with `scalpello-app-answer'.")
 
 ;;;; From the world to the core
 
-(defun scalpello-app--datum (x)
-  "X, an Emacs Lisp value, as a Datum of bottega."
-  (cond ((null x) '(none))
-        ((stringp x) (list 'text x))
-        ((natnump x) (list 'number x))
-        ((consp x) (list 'cell (scalpello-app--datum (car x)) (scalpello-app--datum (cdr x))))
-        (t (list 'text (format "%s" x)))))
+(defalias 'scalpello-app--datum #'scalpello-plan-datum)
 
 ;;;; Painting
 
@@ -214,47 +213,66 @@ MAKE-STEP computes it, when its turn comes, from the model of that moment."
         (unwind-protect
             (progn
               (while scalpello-app--pending
-                (pcase-let ((`(step ,model ,requests) (funcall (pop scalpello-app--pending))))
+                (pcase-let ((`(step ,model ,orders) (funcall (pop scalpello-app--pending))))
                   (setq scalpello-app--model model)
-                  (dolist (r requests)
-                    (scalpello-app--request r))))
+                  (dolist (o orders)
+                    (scalpello-app--order buffer o))))
               (scalpello-app--redraw)
               (scalpello-app--settle))
           (setq scalpello-app--taking-in nil
                 scalpello-app--pending nil))))))
 
 (defun scalpello-app--deliver (buffer label data)
-  "Bring DATA, an answer or an event with its LABEL, to the core of BUFFER."
+  "Bring DATA, an event with its LABEL, to the core of BUFFER."
   (scalpello-app--enter
    buffer
    (lambda ()
-     (scalpello-affresco-app-app-answer scalpello-app--app scalpello-app--model
-                                   label (scalpello-app--datum data)))))
+     (scalpello-affresco-app-app-heard scalpello-app--app scalpello-app--model
+                                       label (scalpello-app--datum data)))))
 
-(defun scalpello-app--request (r)
-  "Carry out the request R with what Emacs already has.
-A service answers when it is ready, by calling the function it is
-given: the answer enters by the same door as everything else."
-  (let ((buffer (current-buffer)))
+(defun scalpello-app--send (buffer message)
+  "Bring MESSAGE, the end of a plan, to the core of BUFFER."
+  (scalpello-app--enter
+   buffer
+   (lambda ()
+     (scalpello-affresco-app-app-pressed scalpello-app--app scalpello-app--model message))))
+
+(defun scalpello-app--order (buffer o)
+  "Carry out the order O of the core of BUFFER: say a word, or follow a plan."
+  (pcase o
+    (`(say ,s)
+     (push s scalpello-app--said)
+     (message "%s" s))
+    (`(perform ,plan)
+     (scalpello-plan-follow plan
+                            (lambda (r give refuse) (scalpello-app--ask buffer r give refuse))
+                            (lambda (m) (scalpello-app--send buffer m))
+                            ;; affresco recovers every plan it performs: this is a slip
+                            (lambda (why) (error "A plan stopped unrecovered: %s" why))))
+    (_ (error "The shell does not know this order: %S" o))))
+
+;;;; Asking Emacs, for a page
+
+(defun scalpello-app--ask (buffer r give refuse)
+  "Ask Emacs the request R for BUFFER; GIVE the answer as a Datum, or REFUSE.
+A service answers when it is ready, by calling one of the two functions
+it is given; a question is answered in the minibuffer, and C-g there
+refuses it."
+  (with-current-buffer buffer
     (pcase r
-      (`(say ,s)
-       (push s scalpello-app--said)
-       (message "%s" s))
-      (`(ask ,label ,what ,choices)
+      (`(choose ,what ,choices)
        (if scalpello-app--driven
-           (setq scalpello-app--question (list label what choices))
+           (setq scalpello-app--question (list what choices give refuse))
          ;; Emacs does the asking: the minibuffer, with completion and only the allowed
          ;; choices; the page behind it shows the model as it now is
          (scalpello-app--redraw)
-         (scalpello-app--deliver
-          buffer label (completing-read (concat what ": ") choices nil t))))
-      (`(call ,label ,service ,arguments)
-       (let ((function (alist-get service scalpello-app--services nil nil #'equal)))
-         (unless function
-           (user-error "Nobody answers the service «%s»" service))
-         (funcall function arguments
-                  (lambda (data) (scalpello-app--deliver buffer label data)))))
-      (_ (error "The shell does not know this request: %S" r)))))
+         (let ((answer (condition-case nil
+                           (cons t (completing-read (concat what ": ") choices nil t))
+                         (quit (cons nil "nothing was chosen")))))
+           (if (car answer)
+               (funcall give (scalpello-app--datum (cdr answer)))
+             (funcall refuse (cdr answer))))))
+      (_ (scalpello-plan-call scalpello-app--services r give refuse)))))
 
 ;;;; Listening: what the application subscribes to, offered by Emacs
 
@@ -312,9 +330,10 @@ declared: whether to listen again is for the core to say."
 
 (defun scalpello-app-start (name app services &optional sources)
   "Open the application APP in a buffer called NAME.
-SERVICES is an alist from service name to a function of two arguments:
-the list of arguments, and the function to call with the answer, when
-it is ready.  SOURCES is an alist from source name to a function of two
+SERVICES is an alist from service name to a function of three
+arguments: the list of arguments, the function to call with the answer
+when it is ready, and the function to call instead with the reason if
+there is none.  SOURCES is an alist from source name to a function of two
 arguments: the list of arguments, and the function to call with each
 event; it returns the function that stops it."
   (let ((buffer (get-buffer-create name)))
@@ -354,7 +373,9 @@ page the core described, not the text read back from the buffer."
             :anywhere (funcall keys (nth 2 scalpello-app--page))
             :point (get-text-property (line-beginning-position) 'scalpello-key)
             :said (car scalpello-app--said)
-            :question (and scalpello-app--question (cdr scalpello-app--question))))))
+            :question (and scalpello-app--question
+                           (list (nth 0 scalpello-app--question)
+                                 (nth 1 scalpello-app--question)))))))
 
 (defun scalpello-app-press (key &optional row buffer)
   "Press KEY in the application of BUFFER, after going to the row ROW.
@@ -379,14 +400,14 @@ included.  Return what is seen afterwards."
 Only one of the offered choices is accepted, as in the minibuffer.
 Return what is seen afterwards."
   (with-current-buffer (or buffer (current-buffer))
-    (pcase-let ((`(,label ,what ,choices)
+    (pcase-let ((`(,what ,choices ,give ,_refuse)
                  (or scalpello-app--question (user-error "No question is pending"))))
       (unless (member answer choices)
         (user-error "«%s» is not among the choices of «%s»: %s"
                     answer what (string-join choices ", ")))
       (setq scalpello-app--question nil)
       (let ((scalpello-app--driven t))
-        (scalpello-app--deliver (current-buffer) label answer)))
+        (funcall give (scalpello-app--datum answer))))
     (scalpello-app-look)))
 
 (provide 'scalpello-app)

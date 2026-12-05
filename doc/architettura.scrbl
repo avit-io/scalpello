@@ -1,6 +1,8 @@
 #lang scribble/manual
 @(require "common.rkt" racket/runtime-path)
 @(define-runtime-path strati "strati.svg")
+@(define-runtime-path plan "../mestica/plan.rkt")
+@(define-runtime-path stacks "../core/stacks.rkt")
 
 @title[#:tag "architettura"]{Architettura}
 
@@ -30,9 +32,9 @@ Da @tt{sdk/} in su la lingua è bottega. @tt{sdk/} dice con i tipi ciò che
 Emacs offre: i dati di Lisp, le posizioni, i comandi, i tasti. @tt{mestica/}
 è ciò che Emacs non ha e che si lavora da quello, una volta per tutti: il
 confine fra i dati del mondo e i valori di un modello, il modo di dire che
-cosa si sa di ciò che vive altrove, e, da fare, il piano comune, cioè passi
-uniti da «poi», «se fallisce» e «secondo la risposta», su cui si possono
-enunciare teoremi.
+cosa si sa di ciò che vive altrove, e il piano comune, cioè passi uniti da
+«poi», «se fallisce» e «secondo la risposta», su cui si enunciano teoremi
+(@secref["piano"]).
 
 In cima stanno le opere. Le pagine (le issue, Limes, le opere sui cluster)
 sono affreschi: un modello, dei messaggi, una pagina (@secref["applicazione"]).
@@ -48,6 +50,56 @@ resto.
 Bottega non sta nel mondo: è la lingua di tutto ciò che sta sopra Emacs.
 Che banco abbia bisogno del suo kernel mentre si scrive, perché una riga si
 controlla quando la si scrive, è un fatto di come gira, non di dove sta.
+
+@section[#:tag "piano"]{Il piano}
+
+Un piano è il foglio del garzone: che cosa chiedere, in che ordine, e che
+cosa fare di ogni risposta. Sta in @tt{mestica/plan.rkt}, perché Emacs
+esegue una richiesta alla volta e richiama, ma non ha una parola per
+«questo, poi quello, a meno che fallisca». È la parola del vecchio
+disegno, ridotta a cinque costruttori.
+
+@(excerpt plan "plan")
+
+Il seguito di una risposta è una funzione di bottega: il piano porta con
+sé che cosa fare dopo, e nessuno deve ricordarlo per lui. Le altre forme
+si scrivono con queste; per esempio guardare la risposta prima di andare
+avanti.
+
+@(excerpt plan "guard")
+
+Un piano non parte mai in bottega. In Emacs lo segue
+@tt{lisp/scalpello-plan.el}, passo per passo, chiedendo a Emacs soltanto
+ciò che il piano chiede; nel mondo finto lo segue @tt{session}. E in
+@tt{mestica/plan.rkt} lo si segue contro un elenco di risposte, per dire
+che cosa ne fa: come finisce, che cosa ha chiesto, in che ordine. Una
+risposta è un dato oppure il rifiuto di Emacs, con le sue parole.
+
+@(excerpt plan "run")
+
+Su questo si enunciano le leggi, per @emph{ogni} risposta che il mondo può
+dare, rifiuti compresi.
+
+@(excerpt plan "laws")
+
+Le applicazioni chiedono tutto con un piano: leggere le opere e il confine,
+spostare una issue. E il cambio di un'opera, che non è una pagina ma un
+comando, è un piano anche lui: chiedere che cosa è dichiarato, giudicare,
+scrivere, rileggere, e solo allora il commit; se qualcosa fallisce dopo
+che si è cominciato a scrivere, si disfa.
+
+@(excerpt stacks "change")
+
+Di questo piano si dimostra il punto che conta, per ogni luogo, ogni
+cambio, ogni risposta: se la rilettura non è ciò che si voleva il commit
+non viene chiesto, e se lo è viene chiesto per ultimo.
+
+@(excerpt stacks "change-laws")
+
+Ciò che resta fuori va detto con la stessa precisione (@secref["dimostrare"]):
+che git scriva davvero il file, che la rilettura legga il disco e non una
+copia, che il commit riesca. Sono i servizi del guscio, poche righe
+ciascuno, e i test li provano.
 
 @section{Processi}
 
@@ -121,13 +173,14 @@ init.el         ordina i moduli
  (list @tt{harpoon-core} @elem{il cuore dell'arpione, scritto e dimostrato in bottega (@secref["cuore"])} "nulla: è compilato da bottega")
  (list @tt{harpoon} "pochi file per progetto, e i salti" @elem{project.el, @tt{harpoon-core}})
  (list @tt{sdk-…} @elem{ciò che Emacs offre, detto con i tipi di bottega: i dati di Lisp, posizioni, luoghi e modifiche, il buffer finto, i tasti (@secref["comando"])} "nulla: sono compilati da bottega")
- (list @tt{mestica-…} @elem{ciò che Emacs non ha, lavorato da quello: leggere dal mondo un valore del modello, dire a che punto è ciò che vive altrove} @elem{@tt{sdk-…}})
- (list @tt{affresco-…} @elem{la forma di un'applicazione e della sua pagina: modello e messaggi, richieste e ascolti, componenti, il mondo finto (@secref["applicazione"])} @elem{@tt{sdk-…}})
+ (list @tt{mestica-…} @elem{ciò che Emacs non ha, lavorato da quello: leggere dal mondo un valore del modello, dire a che punto è ciò che vive altrove, il piano (@secref["piano"])} @elem{@tt{sdk-…}})
+ (list @tt{affresco-…} @elem{la forma di un'applicazione e della sua pagina: modello e messaggi, ordini e ascolti, componenti, il mondo finto (@secref["applicazione"])} @elem{@tt{sdk-…}, @tt{mestica-…}})
  (list @tt{sdk} "il guscio dell'SDK: osserva il buffer, esegue i ritocchi che il cuore consegna" @elem{@tt{sdk-command}})
  (list @tt{commands} @elem{i comandi scritti sull'SDK (@tt{core/commands.rkt}), vestiti da comandi di Emacs} @elem{@tt{sdk}, @tt{commands-core}})
- (list @tt{app} @elem{il guscio delle applicazioni: un buffer, i tasti, le richieste; guardare e premere (@secref["applicazione"])} @elem{@tt{affresco-app}})
+ (list @tt{plan} @elem{il guscio del piano: lo segue in Emacs, e chiede ai servizi ciò che il piano chiede} @elem{nulla})
+ (list @tt{app} @elem{il guscio delle applicazioni: un buffer, i tasti, i piani; guardare e premere (@secref["applicazione"])} @elem{@tt{affresco-app}, @tt{plan}})
  (list @tt{jira} @elem{le issue: i due servizi che l'applicazione chiama (@tt{core/jira.rkt})} @elem{@tt{app}, @tt{jira-core}})
- (list @tt{stacks} @elem{le opere sui cluster: il lettore (kubectl), l'adattatore del repository che ArgoCD legge (@tt{core/stacks.rkt}) e la pagina con tutte le opere su tutti i cluster (@tt{core/stacks-view.rkt})} @elem{@tt{app}, @tt{stacks-core}, @tt{stacks-view-core}})
+ (list @tt{stacks} @elem{le opere sui cluster: il lettore (kubectl), i servizi del cambio sul repository che ArgoCD legge (@tt{core/stacks.rkt}) e la pagina con tutte le opere su tutti i cluster (@tt{core/stacks-view.rkt})} @elem{@tt{app}, @tt{plan}, @tt{stacks-core}, @tt{stacks-view-core}})
  (list @tt{limes} @elem{Limes, la guardia al confine: le sonde che interrogano Prometheus (@secref["limes"])} @elem{@tt{app}, @tt{limes-core}})
  (list @tt{keys} "la mappa leader e i salti dell'arpione" "tutti i precedenti")]
 

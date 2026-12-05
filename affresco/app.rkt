@@ -1,5 +1,5 @@
 #lang bottega
-(require bottega/lib/text "../sdk/datum.rkt")
+(require bottega/lib/text "../sdk/datum.rkt" "../sdk/request.rkt" "../mestica/plan.rkt")
 ; The fresco: the shape of a program that has a buffer of its own.
 ;
 ; A fresco is painted on a wall that was there before it, and with what the workshop has ready.
@@ -11,19 +11,19 @@
 ; is shown. It does not touch the world: when it needs something it returns requests, which are
 ; data, and the shell in Emacs carries them out and brings back the answer as another message.
 ;
-; Everything that passes between core and shell is data one can read, print and redo: the
-; requests, the page, the answers. There is no other way out.
+; Everything that passes between core and shell is data: the plans, the page, the answers.
+; There is no other way out.
 ;
 ; What is left to Emacs, and not remade here: moving and searching in the buffer, closing the
 ; window, choosing among several answers (the minibuffer), the echo area, network and secrets.
 
 ; --- what is asked of the world ---
 
-; Every request that awaits an answer carries a label: the answer comes back with it.
-(data Request
-  (call String String (List String))     ; label, service, arguments: a service of the shell
-  (ask String String (List String))    ; label, what is asked, the choices: the minibuffer
-  (say String))                             ; a word in the echo area
+; What a step leaves to do: a plan, which ends with a message for the application; or a word for
+; the echo area, which needs no answer.
+(data Order : (→ Type (Type 1))
+  (perform : (→ (Cmd A) (Order A)))
+  (say     : (→ String (Order A))))
 
 ; --- what is shown ---
 
@@ -34,9 +34,9 @@
   (name String)
   (sends Msg))
 
-(record (Step M)
+(record (Step M Msg)
   (model M)
-  (requests (List Request)))
+  (orders (List (Order Msg))))
 
 ; --- what the shell paints ---
 
@@ -77,29 +77,34 @@
 
 ; --- what is listened to ---
 
-; A request is answered once, and later: the answer arrives as a message when it is ready, and
-; in between the page shows the model as it is. A subscription is answered every time something
-; happens, for as long as the application declares it: the label its events come back with, the
+; A plan is answered once, and later: what it ends with arrives as a message, and in between the
+; page shows the model as it is. A subscription is answered every time something happens, for as long as the application declares it: the label its events come back with, the
 ; source, its arguments. The sources are what Emacs offers (a buffer being reverted, a process
 ; that talks, a file that changes): the application names what it cares about, and never how.
 (data Subscription
   (listen String String (List String)))
 
 (record (App M Msg)
-  (start (Step M))
-  (update (→ M Msg (Step M)))
+  (start (Step M Msg))
+  (update (→ M Msg (Step M Msg)))
   (render (→ M (Page Msg)))
-  (from-world (→ String Datum Msg))           ; an answer or an event, with its label, becomes a message
+  (heard (→ String Datum Msg))                ; an event, with its label, becomes a message
   (listening (→ M (List Subscription))))      ; what it listens to, as the model stands
 
-(claim app-start (∀ ((M Type) (Msg Type)) (→ (App M Msg) (Step M))))
+(claim app-start (∀ ((M Type) (Msg Type)) (→ (App M Msg) (Step M Msg))))
 (define (app-start a) (App.start a))
 
-(claim app-pressed (∀ ((M Type) (Msg Type)) (→ (App M Msg) M Msg (Step M))))
+(claim app-pressed (∀ ((M Type) (Msg Type)) (→ (App M Msg) M Msg (Step M Msg))))
 (define (app-pressed a m msg) ((App.update a) m msg))
 
-(claim app-answer (∀ ((M Type) (Msg Type)) (→ (App M Msg) M String Datum (Step M))))
-(define (app-answer a m label d) ((App.update a) m ((App.from-world a) label d)))
+(claim app-heard (∀ ((M Type) (Msg Type)) (→ (App M Msg) M String Datum (Step M Msg))))
+(define (app-heard a m label d) ((App.update a) m ((App.heard a) label d)))
+
+; A plan whose answer becomes a message, and whose failure too: so every plan of a step ends with
+; a message, whatever the world does.
+(claim asking (∀ ((A Type) (Msg Type)) (→ (Cmd A) (→ A Msg) (→ String Msg) (Order Msg))))
+(define (asking c answered failed)
+  (perform (recover (as answered c) (λ (why) (ret (failed why))))))
 
 (claim app-listening (∀ ((M Type) (Msg Type)) (→ (App M Msg) M (List Subscription))))
 (define (app-listening a m) ((App.listening a) m))

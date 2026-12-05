@@ -14,166 +14,179 @@
   (let* ((s_10 a_5) (s_11 a_6) (s_12 a_7))
     (funcall (funcall (scalpello-affresco-app-App.update s_10) s_11) s_12)))
 
-(defun scalpello-affresco-app-app-answer (a_13 a_14 a_15 a_16)
+(defun scalpello-affresco-app-app-heard (a_13 a_14 a_15 a_16)
   (let* ((s_19 a_13) (s_20 a_14) (s_21 a_15) (s_22 a_16))
     (funcall
       (funcall (scalpello-affresco-app-App.update s_19) s_20)
-      (funcall (funcall (scalpello-affresco-app-App.from-world s_19) s_21) s_22))))
+      (funcall (funcall (scalpello-affresco-app-App.heard s_19) s_21) s_22))))
 
-(defun scalpello-affresco-app-app-listening (a_23 a_24)
-  (let* ((s_27 a_23) (s_28 a_24)) (funcall (scalpello-affresco-app-App.listening s_27) s_28)))
+(defun scalpello-affresco-app-asking (a_23 a_24 a_25)
+  (let* ((s_28 a_23) (s_29 a_24) (s_30 a_25))
+    (list
+      'perform
+      (list
+        'recover
+        (scalpello-affresco-app--as s_29 s_28)
+        (lambda (why_31) (list 'ret (funcall s_30 why_31)))))))
 
-(defun scalpello-affresco-app-on-revert (a_29)
-  (let* ((s_30 a_29)) (list 'listen s_30 "emacs/revert" nil)))
+(defun scalpello-affresco-app-app-listening (a_32 a_33)
+  (let* ((s_36 a_32) (s_37 a_33)) (funcall (scalpello-affresco-app-App.listening s_36) s_37)))
 
-(defun scalpello-affresco-app-app-page (a_31 a_32)
-  (let* ((s_35 a_31) (s_36 a_32)) (funcall (scalpello-affresco-app-App.render s_35) s_36)))
+(defun scalpello-affresco-app-on-revert (a_38)
+  (let* ((s_39 a_38)) (list 'listen s_39 "emacs/revert" nil)))
 
-(defun scalpello-affresco-app-spans-text (a_37)
+(defun scalpello-affresco-app-app-page (a_40 a_41)
+  (let* ((s_44 a_40) (s_45 a_41)) (funcall (scalpello-affresco-app-App.render s_44) s_45)))
+
+(defun scalpello-affresco-app-spans-text (a_46)
   (cond
-    ((null a_37) "")
-    ((consp a_37)
-      (let* ((s_38 (car a_37)) (s_39 (cdr a_37)))
+    ((null a_46) "")
+    ((consp a_46)
+      (let* ((s_47 (car a_46)) (s_48 (cdr a_46)))
         (scalpello-affresco-app--concat
-          (scalpello-affresco-app-Span.text s_38)
-          (scalpello-affresco-app-spans-text s_39))))
+          (scalpello-affresco-app-Span.text s_47)
+          (scalpello-affresco-app-spans-text s_48))))
     (t (error "bottega: spans-text has no case for these arguments"))))
 
-(defun scalpello-affresco-app-more-lines (a_40)
+(defun scalpello-affresco-app-more-lines (a_49)
   (cond
-    ((null a_40) "")
-    ((consp a_40)
-      (let* ((s_43 (car a_40)) (s_44 (cdr a_40)))
+    ((null a_49) "")
+    ((consp a_49)
+      (let* ((s_52 (car a_49)) (s_53 (cdr a_49)))
         (scalpello-affresco-app--concat
           "\n"
           (scalpello-affresco-app--concat
-            (scalpello-affresco-app-spans-text (scalpello-affresco-app-Laid.spans s_43))
-            (scalpello-affresco-app-more-lines s_44)))))
+            (scalpello-affresco-app-spans-text (scalpello-affresco-app-Laid.spans s_52))
+            (scalpello-affresco-app-more-lines s_53)))))
     (t (error "bottega: more-lines has no case for these arguments"))))
 
-(defun scalpello-affresco-app-page-text (a_45)
-  (let* ((s_47 a_45))
-    (scalpello-affresco-app--page-text/match1603 s_47 (scalpello-affresco-app-Page.lines s_47))))
+(defun scalpello-affresco-app-page-text (a_54)
+  (let* ((s_56 a_54))
+    (scalpello-affresco-app--page-text/match2454 s_56 (scalpello-affresco-app-Page.lines s_56))))
 
-(defun scalpello-affresco-app-Action.key (a_48)
+(defun scalpello-affresco-app-Action.key (a_57)
   (cond
-    ((and (consp a_48) (eq (car a_48) 'action)) (let* ((s_50 (nth 1 a_48))) s_50))
+    ((and (consp a_57) (eq (car a_57) 'action)) (let* ((s_59 (nth 1 a_57))) s_59))
     (t (error "bottega: Action.key has no case for these arguments"))))
 
-(defun scalpello-affresco-app-Action.name (a_53)
+(defun scalpello-affresco-app-Action.name (a_62)
   (cond
-    ((and (consp a_53) (eq (car a_53) 'action)) (let* ((s_56 (nth 2 a_53))) s_56))
+    ((and (consp a_62) (eq (car a_62) 'action)) (let* ((s_65 (nth 2 a_62))) s_65))
     (t (error "bottega: Action.name has no case for these arguments"))))
 
-(defun scalpello-affresco-app-Action.sends (a_58)
+(defun scalpello-affresco-app-Action.sends (a_67)
   (cond
-    ((and (consp a_58) (eq (car a_58) 'action)) (let* ((s_62 (nth 3 a_58))) s_62))
+    ((and (consp a_67) (eq (car a_67) 'action)) (let* ((s_71 (nth 3 a_67))) s_71))
     (t (error "bottega: Action.sends has no case for these arguments"))))
 
-(defun scalpello-affresco-app-App.from-world (a_63)
+(defun scalpello-affresco-app-App.heard (a_72)
   (cond
-    ((and (consp a_63) (eq (car a_63) 'app)) (let* ((s_69 (nth 4 a_63))) s_69))
-    (t (error "bottega: App.from-world has no case for these arguments"))))
+    ((and (consp a_72) (eq (car a_72) 'app)) (let* ((s_78 (nth 4 a_72))) s_78))
+    (t (error "bottega: App.heard has no case for these arguments"))))
 
-(defun scalpello-affresco-app-App.listening (a_71)
+(defun scalpello-affresco-app-App.listening (a_80)
   (cond
-    ((and (consp a_71) (eq (car a_71) 'app)) (let* ((s_78 (nth 5 a_71))) s_78))
+    ((and (consp a_80) (eq (car a_80) 'app)) (let* ((s_87 (nth 5 a_80))) s_87))
     (t (error "bottega: App.listening has no case for these arguments"))))
 
-(defun scalpello-affresco-app-App.render (a_79)
+(defun scalpello-affresco-app-App.render (a_88)
   (cond
-    ((and (consp a_79) (eq (car a_79) 'app)) (let* ((s_84 (nth 3 a_79))) s_84))
+    ((and (consp a_88) (eq (car a_88) 'app)) (let* ((s_93 (nth 3 a_88))) s_93))
     (t (error "bottega: App.render has no case for these arguments"))))
 
-(defun scalpello-affresco-app-App.start (a_87)
+(defun scalpello-affresco-app-App.start (a_96)
   (cond
-    ((and (consp a_87) (eq (car a_87) 'app)) (let* ((s_90 (nth 1 a_87))) s_90))
+    ((and (consp a_96) (eq (car a_96) 'app)) (let* ((s_99 (nth 1 a_96))) s_99))
     (t (error "bottega: App.start has no case for these arguments"))))
 
-(defun scalpello-affresco-app-App.update (a_95)
+(defun scalpello-affresco-app-App.update (a_104)
   (cond
-    ((and (consp a_95) (eq (car a_95) 'app)) (let* ((s_99 (nth 2 a_95))) s_99))
+    ((and (consp a_104) (eq (car a_104) 'app)) (let* ((s_108 (nth 2 a_104))) s_108))
     (t (error "bottega: App.update has no case for these arguments"))))
 
-(defun scalpello-affresco-app-Laid.actions (a_103)
+(defun scalpello-affresco-app-Laid.actions (a_112)
   (cond
-    ((and (consp a_103) (eq (car a_103) 'laid)) (let* ((s_108 (nth 4 a_103))) s_108))
+    ((and (consp a_112) (eq (car a_112) 'laid)) (let* ((s_117 (nth 4 a_112))) s_117))
     (t (error "bottega: Laid.actions has no case for these arguments"))))
 
-(defun scalpello-affresco-app-Laid.id (a_109)
+(defun scalpello-affresco-app-Laid.id (a_118)
   (cond
-    ((and (consp a_109) (eq (car a_109) 'laid)) (let* ((s_112 (nth 2 a_109))) s_112))
+    ((and (consp a_118) (eq (car a_118) 'laid)) (let* ((s_121 (nth 2 a_118))) s_121))
     (t (error "bottega: Laid.id has no case for these arguments"))))
 
-(defun scalpello-affresco-app-Laid.role (a_115)
+(defun scalpello-affresco-app-Laid.role (a_124)
   (cond
-    ((and (consp a_115) (eq (car a_115) 'laid)) (let* ((s_117 (nth 1 a_115))) s_117))
+    ((and (consp a_124) (eq (car a_124) 'laid)) (let* ((s_126 (nth 1 a_124))) s_126))
     (t (error "bottega: Laid.role has no case for these arguments"))))
 
-(defun scalpello-affresco-app-Laid.spans (a_121)
+(defun scalpello-affresco-app-Laid.spans (a_130)
   (cond
-    ((and (consp a_121) (eq (car a_121) 'laid)) (let* ((s_125 (nth 3 a_121))) s_125))
+    ((and (consp a_130) (eq (car a_130) 'laid)) (let* ((s_134 (nth 3 a_130))) s_134))
     (t (error "bottega: Laid.spans has no case for these arguments"))))
 
-(defun scalpello-affresco-app-Page.anywhere (a_127)
+(defun scalpello-affresco-app-Page.anywhere (a_136)
   (cond
-    ((and (consp a_127) (eq (car a_127) 'page)) (let* ((s_130 (nth 2 a_127))) s_130))
+    ((and (consp a_136) (eq (car a_136) 'page)) (let* ((s_139 (nth 2 a_136))) s_139))
     (t (error "bottega: Page.anywhere has no case for these arguments"))))
 
-(defun scalpello-affresco-app-Page.lines (a_131)
+(defun scalpello-affresco-app-Page.lines (a_140)
   (cond
-    ((and (consp a_131) (eq (car a_131) 'page)) (let* ((s_133 (nth 1 a_131))) s_133))
+    ((and (consp a_140) (eq (car a_140) 'page)) (let* ((s_142 (nth 1 a_140))) s_142))
     (t (error "bottega: Page.lines has no case for these arguments"))))
 
-(defun scalpello-affresco-app-Role.name (a_135)
+(defun scalpello-affresco-app-Role.name (a_144)
   (cond
-    ((and (consp a_135) (eq (car a_135) 'heading-line)) "heading-line")
-    ((and (consp a_135) (eq (car a_135) 'header-line)) "header-line")
-    ((and (consp a_135) (eq (car a_135) 'row-line)) "row-line")
-    ((and (consp a_135) (eq (car a_135) 'detail-line)) "detail-line")
-    ((and (consp a_135) (eq (car a_135) 'note-line)) "note-line")
+    ((and (consp a_144) (eq (car a_144) 'heading-line)) "heading-line")
+    ((and (consp a_144) (eq (car a_144) 'header-line)) "header-line")
+    ((and (consp a_144) (eq (car a_144) 'row-line)) "row-line")
+    ((and (consp a_144) (eq (car a_144) 'detail-line)) "detail-line")
+    ((and (consp a_144) (eq (car a_144) 'note-line)) "note-line")
     (t (error "bottega: Role.name has no case for these arguments"))))
 
-(defun scalpello-affresco-app-Span.text (a_136)
+(defun scalpello-affresco-app-Span.text (a_145)
   (cond
-    ((and (consp a_136) (eq (car a_136) 'span)) (let* ((s_138 (nth 2 a_136))) s_138))
+    ((and (consp a_145) (eq (car a_145) 'span)) (let* ((s_147 (nth 2 a_145))) s_147))
     (t (error "bottega: Span.text has no case for these arguments"))))
 
-(defun scalpello-affresco-app-Span.tone (a_139)
+(defun scalpello-affresco-app-Span.tone (a_148)
   (cond
-    ((and (consp a_139) (eq (car a_139) 'span)) (let* ((s_140 (nth 1 a_139))) s_140))
+    ((and (consp a_148) (eq (car a_148) 'span)) (let* ((s_149 (nth 1 a_148))) s_149))
     (t (error "bottega: Span.tone has no case for these arguments"))))
 
-(defun scalpello-affresco-app-Step.model (a_142)
+(defun scalpello-affresco-app-Step.model (a_151)
   (cond
-    ((and (consp a_142) (eq (car a_142) 'step)) (let* ((s_144 (nth 1 a_142))) s_144))
+    ((and (consp a_151) (eq (car a_151) 'step)) (let* ((s_154 (nth 1 a_151))) s_154))
     (t (error "bottega: Step.model has no case for these arguments"))))
 
-(defun scalpello-affresco-app-Step.requests (a_146)
+(defun scalpello-affresco-app-Step.orders (a_156)
   (cond
-    ((and (consp a_146) (eq (car a_146) 'step)) (let* ((s_149 (nth 2 a_146))) s_149))
-    (t (error "bottega: Step.requests has no case for these arguments"))))
+    ((and (consp a_156) (eq (car a_156) 'step)) (let* ((s_160 (nth 2 a_156))) s_160))
+    (t (error "bottega: Step.orders has no case for these arguments"))))
 
-(defun scalpello-affresco-app-Tone.name (a_150)
+(defun scalpello-affresco-app-Tone.name (a_161)
   (cond
-    ((and (consp a_150) (eq (car a_150) 'neutral)) "neutral")
-    ((and (consp a_150) (eq (car a_150) 'good)) "good")
-    ((and (consp a_150) (eq (car a_150) 'caution)) "caution")
-    ((and (consp a_150) (eq (car a_150) 'bad)) "bad")
-    ((and (consp a_150) (eq (car a_150) 'muted)) "muted")
+    ((and (consp a_161) (eq (car a_161) 'neutral)) "neutral")
+    ((and (consp a_161) (eq (car a_161) 'good)) "good")
+    ((and (consp a_161) (eq (car a_161) 'caution)) "caution")
+    ((and (consp a_161) (eq (car a_161) 'bad)) "bad")
+    ((and (consp a_161) (eq (car a_161) 'muted)) "muted")
     (t (error "bottega: Tone.name has no case for these arguments"))))
+
+(defun scalpello-affresco-app--as (a_162 a_163)
+  (let* ((s_166 a_162) (s_167 a_163))
+    (list 'bind s_167 (lambda (a_168) (list 'ret (funcall s_166 a_168))))))
 
 (defun scalpello-affresco-app--concat (a b) (concat a b))
 
-(defun scalpello-affresco-app--page-text/match1603 (_a_153 a_154)
+(defun scalpello-affresco-app--page-text/match2454 (_a_171 a_172)
   (cond
-    ((null a_154) "")
-    ((consp a_154)
-      (let* ((s_159 (car a_154)) (s_160 (cdr a_154)))
+    ((null a_172) "")
+    ((consp a_172)
+      (let* ((s_177 (car a_172)) (s_178 (cdr a_172)))
         (scalpello-affresco-app--concat
-          (scalpello-affresco-app-spans-text (scalpello-affresco-app-Laid.spans s_159))
-          (scalpello-affresco-app-more-lines s_160))))
-    (t (error "bottega: page-text/match1603 has no case for these arguments"))))
+          (scalpello-affresco-app-spans-text (scalpello-affresco-app-Laid.spans s_177))
+          (scalpello-affresco-app-more-lines s_178))))
+    (t (error "bottega: page-text/match2454 has no case for these arguments"))))
 
 (provide 'scalpello-affresco-app)
 ;;; scalpello-affresco-app.el ends here

@@ -388,3 +388,36 @@ alla luce degli attriti annotati nel frattempo.
    storia, non garanzia. Una scrittura si rilegge prima del commit, perché
    nessun teorema lo può sostituire. Il guscio e il backend restano
    fidati, e per questo piccoli.}]
+
+@decision[#:number 21
+ #:title "Si chiede con un piano, e il seguito è una funzione"
+ #:status "presa"
+ #:context @elem{Le applicazioni chiedevano al mondo con richieste
+   etichettate, e la risposta tornava con l'etichetta; il modello doveva
+   ricordarsi che cosa aveva chiesto (le issue tenevano a mente quale si
+   stava spostando). Il cambio di un'opera, invece, era una sequenza
+   scritta in Emacs Lisp: giudicare, scrivere, rileggere, fare il commit.
+   Di nessuna delle due cose si poteva dire niente in bottega.}
+ #:choice @elem{Un piano solo, in @tt{mestica/plan.rkt}, con cinque
+   costruttori: @tt{ret}, @tt{fail}, @tt{ask}, @tt{bind}, @tt{recover}. Il
+   seguito di una risposta è una funzione di bottega, che il backend porta
+   in Emacs come chiusura (@secref["piano"]). Un'applicazione restituisce
+   ordini, dire o seguire un piano; il guscio lo segue chiedendo a Emacs
+   soltanto ciò che chiede. Il mondo può rifiutare: una risposta è un dato
+   o il motivo, e @key{C-g} nel minibuffer è un rifiuto. Le leggi si
+   enunciano sul piano, per ogni risposta.}
+ #:alternatives @elem{@bold{Tenere le etichette}: ogni seguito diventa un
+   messaggio e un campo del modello, e il piano non si vede da nessuna
+   parte. @bold{Seguiti come dati}, un costruttore per ogni «poi»: si
+   potrebbero confrontare e mostrare, ma è una lingua nella lingua, e
+   le funzioni ci sono già. @bold{Due funzioni che si chiamano a vicenda}
+   per seguire il piano: bottega non le ammette, e la forma con le
+   continuazioni è anche quella con cui Emacs richiama.}
+ #:consequences @elem{Le issue non ricordano più quale si stava
+   spostando, e premere @key{s} è un piano solo. I servizi hanno due
+   uscite. Il cambio di un'opera è un piano con due teoremi sul commit,
+   e scrivendone il test si è trovato un errore vero: disfare dal
+   @emph{index} lasciava la scrittura, se il commit falliva dopo
+   @tt{git add}; ora si disfa da @tt{HEAD}. Un seguito è una funzione e
+   quindi non si stampa: per vedere un piano bisogna seguirlo, contro il
+   mondo finto o contro un elenco di risposte.}]

@@ -1,5 +1,5 @@
 #lang bottega
-(require bottega/lib/text "../sdk/position.rkt" "../sdk/datum.rkt" "../affresco/app.rkt" "../mestica/boundary.rkt"
+(require bottega/lib/text "../sdk/position.rkt" "../sdk/datum.rkt" "../sdk/request.rkt" "../mestica/plan.rkt" "../affresco/app.rkt" "../mestica/boundary.rkt"
          "../affresco/layout.rkt" "../affresco/session.rkt" "pledge.rkt")
 ; Limes: is everything well, and if not, where does it hurt?
 ;
@@ -204,24 +204,20 @@
     (nothing not-understood)
     ((just rs) (arrived rs))))
 
-; The shell answers a text when it could not read: the reason.
-(claim from-world (→ String Datum Message))
-(define (from-world label d)
-  (if (same? label "reload")
-      reload
-      (match d
-        ((text why) (unreachable why))
-        (_ (from-readings d)))))
+; The only event: the buffer is reverted, g.
+(claim heard (→ String Datum Message))
+(define (heard _label _d) reload)
 
 ; g is Emacs's: the edge is read again when the buffer is reverted.
 (claim listening (→ Model (List Subscription)))
 (define (listening _m) (list (on-revert "reload")))
 
-(claim read-again Request)
-(define read-again (call "readings" "limes/read" nil))
+; Reading the edge is one plan: one request, its answer understood, or the reason it failed.
+(claim read-again (Order Message))
+(define read-again (asking (ask (call "limes/read" nil)) from-readings unreachable))
 
 ; §update
-(claim update (→ Model Message (Step Model)))
+(claim update (→ Model Message (Step Model Message)))
 (define (update m msg)
   (match msg
     ((arrived rs)
@@ -593,7 +589,7 @@
              (list read-again))
        update
        render
-       from-world
+       heard
        listening))
 ; §
 
@@ -609,10 +605,10 @@
 (define (entry s r e d)
   (cell (text s) (cell (measure r) (cell (measure e) (cell (measure d) none)))))
 
-(claim answering (→ Datum Request (Maybe Datum)))
+(claim answering (→ Datum Request (Maybe Reply)))
 (define (answering d r)
   (match r
-    ((call _ _ _) (just d))
+    ((call _ _) (just (gives d)))
     (_ nothing)))
 
 ; §worlds
@@ -638,7 +634,7 @@
 
 ; Prometheus does not answer.
 (claim no-prometheus World)
-(define (no-prometheus r) (answering (text "connection refused") r))
+(define (no-prometheus _r) (just (refuses "connection refused")))
 ; §
 
 ; For the shell: a pledge as the charter writes it, its name and what it requires.
