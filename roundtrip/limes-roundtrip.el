@@ -125,12 +125,17 @@ Limes does not wait for Prometheus; here we do."
                                 (limes-roundtrip--caption seen "bad/errors")))
 
       (message "4. Prometheus stops answering")
-      (let* ((scalpello-limes-prometheus "http://127.0.0.1:9")
-             (seen (progn
-                     (let ((inhibit-message t)) (scalpello-app-press "g"))
-                     (limes-roundtrip--listen-until
-                      (lambda () (string-match-p "stale" (plist-get (scalpello-app-look) :title))))
-                     (scalpello-app-look))))
+      ;; the page knows its Prometheus from when it opened: it is Prometheus that goes away
+      (call-process "kubectl" nil nil nil "--context" "kind-limes" "-n" "limes"
+                    "scale" "deployment/prometheus" "--replicas=0")
+      (let ((seen (let ((tries 0))
+                    (while (and (< tries 20)
+                                (not (string-match-p "stale" (plist-get (scalpello-app-look) :title))))
+                      (let ((inhibit-message t)) (scalpello-app-press "g"))
+                      (limes-roundtrip--listen-until
+                       (lambda () (string-match-p "stale" (plist-get (scalpello-app-look) :title))))
+                      (setq tries (1+ tries)))
+                    (scalpello-app-look))))
         (limes-roundtrip--check "the page keeps the reading, and says it is stale"
                                 (string-match-p " 1 suffering, of .* (stale: Prometheus does not answer"
                                                 (plist-get seen :title))
