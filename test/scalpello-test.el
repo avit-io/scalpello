@@ -894,6 +894,17 @@ If ANSWER signals an error, that is the reason no answer comes."
                      '("me@avit.io" ("anna@bottega.it" "bob@bottega.it") "Perché no"
                        "Ciao.\nA domani."))))))
 
+(ert-deftest scalpello-plan-as-long-as-it-needs ()
+  "A plan of thousands of requests, each answered at once, does not deepen the Lisp stack."
+  (let ((plan '(ret 0)))
+    (dotimes (_ 5000)
+      (setq plan (list 'bind plan (lambda (n) (list 'bind '(ask (fresh-name))
+                                                    (lambda (_) (list 'ret (1+ n))))))))
+    (let (end)
+      (scalpello-plan-follow plan (lambda (_r give _refuse) (funcall give '(text "x")))
+                             (lambda (a) (setq end a)) #'ignore)
+      (should (= end 5000)))))
+
 ;;;; The mail (core/mail.rkt), on a Maildir made here
 
 (defun scalpello-test--letter (dir name headers body)

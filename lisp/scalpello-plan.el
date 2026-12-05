@@ -44,20 +44,47 @@
 (defun scalpello-plan-follow (plan ask give refuse)
   "Follow PLAN; then GIVE its value, or REFUSE with why it stopped.
 ASK is called with each request, a function to give its answer (a
-Datum) and one to refuse it with a reason."
-  (pcase plan
-    (`(ret ,a) (funcall give a))
-    (`(fail ,why) (funcall refuse why))
-    (`(ask ,r) (funcall ask r give refuse))
-    (`(bind ,first ,next)
-     (scalpello-plan-follow first ask
-                            (lambda (a) (scalpello-plan-follow (funcall next a) ask give refuse))
-                            refuse))
-    (`(recover ,first ,instead)
-     (scalpello-plan-follow first ask give
-                            (lambda (why)
-                              (scalpello-plan-follow (funcall instead why) ask give refuse))))
-    (_ (error "This is not a plan: %S" plan))))
+Datum) and one to refuse it with a reason.
+
+It is the semantics of mestica/plan.rkt, with what follows each part
+kept as a list of frames instead of nested functions: (bind . K) and
+\(recover . H).  A request answered at once does not deepen the Lisp
+stack, so a plan may ask as many things as it needs; one answered later
+picks up the frames where they were."
+  (scalpello-plan--drive plan nil ask give refuse))
+
+(defun scalpello-plan--drive (plan frames ask give refuse)
+  "Go on with PLAN, then FRAMES, until it ends or waits for an answer."
+  (let ((going t))
+    (while going
+      (pcase plan
+        (`(ret ,a)
+         ;; to the next bind; a recover has nothing to do with a value
+         (while (and frames (eq (caar frames) 'recover)) (pop frames))
+         (if frames
+             (setq plan (funcall (cdr (pop frames)) a))
+           (setq going nil)
+           (funcall give a)))
+        (`(fail ,why)
+         (while (and frames (eq (caar frames) 'bind)) (pop frames))
+         (if frames
+             (setq plan (funcall (cdr (pop frames)) why))
+           (setq going nil)
+           (funcall refuse why)))
+        (`(bind ,first ,next) (push (cons 'bind next) frames) (setq plan first))
+        (`(recover ,first ,instead) (push (cons 'recover instead) frames) (setq plan first))
+        (`(ask ,r)
+         ;; answered while ASK is still running: go on in this loop; answered later: start
+         ;; a loop of its own, from the same frames
+         (let ((asking t) (outcome nil) (saved frames))
+           (funcall ask r
+                    (lambda (a) (if asking (setq outcome (list 'ret a))
+                                  (scalpello-plan--drive (list 'ret a) saved ask give refuse)))
+                    (lambda (why) (if asking (setq outcome (list 'fail why))
+                                    (scalpello-plan--drive (list 'fail why) saved ask give refuse))))
+           (setq asking nil)
+           (if outcome (setq plan outcome) (setq going nil))))
+        (_ (error "This is not a plan: %S" plan))))))
 
 (defun scalpello-plan--guarded (thunk give refuse)
   "Call THUNK with a GIVE and a REFUSE that remember they were called.
