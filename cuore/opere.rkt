@@ -300,6 +300,134 @@
 (define (avvisi o) (avvisi-delle (Opera.promette o) (Opera.dove o)))
 ; §
 
+; §adattatore
+; Il repository che ArgoCD legge si può scrivere, ma la sua forma non la si decide: valori di Helm,
+; Kustomize, YAML di un altro gruppo. Fra il modello e quel repository sta un ADATTATORE, e da qui
+; è opaco: non si dimostra niente di come scrive. Ciò che dichiara sono le sue FACOLTÀ: quali
+; aspetti del modello sa esprimere in quel repository, genere per genere.
+(data Aspetto
+  (l-immagine)
+  (le-copie)
+  (la-pausa))
+
+(claim nome-dell-aspetto (→ Aspetto String))
+(define (nome-dell-aspetto x)
+  (match x
+    (l-immagine "l'immagine")
+    (le-copie "le copie")
+    (la-pausa "la pausa")))
+
+(claim stesso-aspetto? (→ Aspetto Aspetto Bool))
+(define (stesso-aspetto? x y)
+  (match* (x y)
+    ((l-immagine l-immagine) true)
+    ((le-copie le-copie) true)
+    ((la-pausa la-pausa) true)
+    ((_ _) false)))
+
+(record Facoltà
+  (del-servizio (List Aspetto))
+  (del-worker (List Aspetto))
+  (del-job (List Aspetto)))
+
+(claim scrivibili (→ Facoltà Genere (List Aspetto)))
+(define (scrivibili f g)
+  (match g
+    (servizio (Facoltà.del-servizio f))
+    (worker (Facoltà.del-worker f))
+    (job (Facoltà.del-job f))))
+
+; Quali aspetti cambiano fra un dichiarato e l'altro.
+(claim con (→ Bool Aspetto (List Aspetto) (List Aspetto)))
+(define (con c x xs) (match c (true (:: x xs)) (false xs)))
+
+(claim presenza-toccata (→ Presenza Presenza (List Aspetto)))
+(define (presenza-toccata v n)
+  (match* (v n)
+    (((attive a) (attive b)) (con (not (nat=? a b)) le-copie nil))
+    (((in-pausa r) (in-pausa s)) (con (not (same? r s)) la-pausa nil))
+    (((attive _) (in-pausa _)) (list la-pausa))
+    (((in-pausa _) (attive _)) (list la-pausa le-copie))))
+
+(claim stessa-immagine? (→ Immagine Immagine Bool))
+(define (stessa-immagine? x y) (same? (scritta x) (scritta y)))
+
+(claim toccati-stabile (→ Stabile Stabile (List Aspetto)))
+(define (toccati-stabile v n)
+  (con (not (stessa-immagine? (Stabile.immagine v) (Stabile.immagine n)))
+       l-immagine
+       (presenza-toccata (Stabile.presenza v) (Stabile.presenza n))))
+
+(claim stessa-pausa? (→ (Maybe String) (Maybe String) Bool))
+(define (stessa-pausa? x y)
+  (match* (x y)
+    ((nothing nothing) true)
+    (((just r) (just s)) (same? r s))
+    ((_ _) false)))
+
+(claim toccati-a-termine (→ ATermine ATermine (List Aspetto)))
+(define (toccati-a-termine v n)
+  (con (not (stessa-immagine? (ATermine.immagine v) (ATermine.immagine n)))
+       l-immagine
+       (con (not (stessa-pausa? (ATermine.pausa v) (ATermine.pausa n))) la-pausa nil)))
+
+(claim toccati (Π ((g Genere)) (→ (Dichiarato g) (Dichiarato g) (List Aspetto))))
+(define (toccati g v n)
+  (match g
+    (servizio (toccati-stabile v n))
+    (worker (toccati-stabile v n))
+    (job (toccati-a-termine v n))))
+
+(claim fra-gli-aspetti? (→ Aspetto (List Aspetto) Bool))
+(define (fra-gli-aspetti? x xs)
+  (match xs
+    (nil false)
+    ((:: y resto) (or (stesso-aspetto? x y) (fra-gli-aspetti? x resto)))))
+
+; Gli aspetti che il cambio tocca e che quell'adattatore non sa scrivere.
+(claim fuori-facoltà (Π ((f Facoltà) (g Genere)) (→ (Dichiarato g) (Dichiarato g) (List Aspetto))))
+(define (fuori-facoltà f g v n)
+  (filter (λ (x) (not (fra-gli-aspetti? x (scrivibili f g)))) (toccati g v n)))
+
+(claim nessuno? (→ (List Aspetto) Bool))
+(define (nessuno? xs) (match xs (nil true) ((:: _ _) false)))
+
+(claim esprimibile? (Π ((f Facoltà) (g Genere)) (→ (Dichiarato g) (Dichiarato g) Bool)))
+(define (esprimibile? f g v n) (nessuno? (fuori-facoltà f g v n)))
+
+; Una scrittura è ciò che si può chiedere a un adattatore: un cambio ammesso dalle regole, con la
+; prova che tocca solo ciò che quell'adattatore sa esprimere. Il tipo ricorda di quale adattatore,
+; di quale ambiente e a partire da quale stato si parla.
+(record (Scrittura (f Facoltà) (a Ambiente) (g Genere) (vecchio (Dichiarato g)))
+  (cambio (Cambio a g))
+  (esprimibile (So (esprimibile? f g vecchio (Cambio.nuovo cambio)))))
+
+; Il giudizio su un cambio, a parole: così un rifiuto dice quale regola, o quale aspetto.
+(data Giudizio
+  (si-può)
+  (vietato String)
+  (non-esprimibile String))
+
+(claim nomi-degli-aspetti (→ (List Aspetto) String))
+(define (nomi-degli-aspetti xs)
+  (match xs
+    (nil "")
+    ((:: x nil) (nome-dell-aspetto x))
+    ((:: x resto) (concat (nome-dell-aspetto x) (concat ", " (nomi-degli-aspetti resto))))))
+
+(claim giudizio-su (→ Bool String (List Aspetto) Giudizio))
+(define (giudizio-su ammesso perché fuori)
+  (match* (ammesso fuori)
+    ((false _) (vietato perché))
+    ((true nil) si-può)
+    ((true (:: x xs)) (non-esprimibile (concat "questo repository non sa dichiarare: "
+                                               (nomi-degli-aspetti (:: x xs)))))))
+
+(claim giudica (Π ((f Facoltà) (a Ambiente) (g Genere)) (→ (Dichiarato g) (Dichiarato g) Giudizio)))
+(define (giudica f a g v n)
+  (giudizio-su (ammesso? a g n) (regola a g) (fuori-facoltà f g v n)))
+; §
+
 ; --- un'opera di esempio, e i fatti ---
 
 (claim api-142 Immagine)
@@ -352,4 +480,41 @@
   (≡ (avvisi (negozio (attive 2) 0 (attive 2) 0))
      (list "non mantiene «vendere»: non risponde cassa")))
 (define non-risponde auto)
+; §
+
+; §adattatori-di-esempio
+; Un repository di valori Helm come se ne trovano: si scrivono immagine e copie, la pausa no.
+(claim helm-semplice Facoltà)
+(define helm-semplice
+  (facoltà (list l-immagine le-copie) (list l-immagine le-copie) (list l-immagine)))
+
+; Un repository le cui dichiarazioni sono fatte per questo modello: si scrive tutto.
+(claim di-casa Facoltà)
+(define di-casa
+  (facoltà (list l-immagine le-copie la-pausa) (list l-immagine le-copie la-pausa) (list l-immagine la-pausa)))
+
+; Da tre a quattro copie: lo sanno scrivere tutti e due.
+(claim scalare-si-può
+  (≡ (giudica helm-semplice produzione servizio (stabile api-142 (attive 3)) (stabile api-142 (attive 4)))
+     si-può))
+(define scalare-si-può auto)
+
+; La pausa: le regole la ammettono, ma quel repository non ha dove scriverla.
+(claim la-pausa-con-helm
+  (≡ (giudica helm-semplice produzione servizio
+              (stabile api-142 (attive 3)) (stabile api-142 (in-pausa "manutenzione")))
+     (non-esprimibile "questo repository non sa dichiarare: la pausa")))
+(define la-pausa-con-helm auto)
+
+(claim la-pausa-in-casa
+  (≡ (giudica di-casa produzione servizio
+              (stabile api-142 (attive 3)) (stabile api-142 (in-pausa "manutenzione")))
+     si-può))
+(define la-pausa-in-casa auto)
+
+; Sotto il minimo: vietato dalle regole, qualunque sia l'adattatore.
+(claim una-copia-sola
+  (≡ (giudica di-casa produzione servizio (stabile api-142 (attive 3)) (stabile api-142 (attive 1)))
+     (vietato "qui servono almeno 2 copie; per scendere sotto si dichiara una pausa, con la sua ragione")))
+(define una-copia-sola auto)
 ; §
