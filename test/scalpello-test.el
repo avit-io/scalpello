@@ -483,7 +483,7 @@ follows), and the matching messages for `session' in the fake world."
                                label (car s) (cdr s)))
                      samples ",")))
 
-(defun scalpello-test--bad-night (query)
+(defun scalpello-test--bad-night (query &optional _time)
   "A Prometheus on a bad night: the same night as `bad-night' in core/limes.rkt."
   (scalpello-limes--parse
    (cond ((string-search "queue_messages_total" query)
@@ -526,13 +526,15 @@ follows), and the matching messages for `session' in the fake world."
                       :rate "sum by (queue) (rate(queue_messages_total[%w]))"))
                    '(("queue" 40 nil nil))))))
 
-(ert-deftest scalpello-limes-the-window-is-in-the-query ()
+(ert-deftest scalpello-limes-one-window-one-instant ()
   (let* (asked
          (scalpello-limes-window "1m")
-         (scalpello-limes-query-function (lambda (q) (push q asked) [])))
+         (scalpello-limes-query-function (lambda (q time) (push (cons q time) asked) [])))
     (scalpello-limes-read-all)
     (should (= (length asked) 3))
-    (should (cl-every (lambda (q) (string-search "[1m]" q)) asked))))
+    (should (cl-every (lambda (a) (string-search "[1m]" (car a))) asked))
+    ;; one reading is one instant: asked a moment apart, errors and requests do not add up
+    (should (= 1 (length (delete-dups (mapcar #'cdr asked)))))))
 
 (ert-deftest scalpello-limes-fake-and-real-agree ()
   "The page bottega proves for a bad night is the page Emacs draws from Prometheus."
@@ -553,7 +555,7 @@ follows), and the matching messages for `session' in the fake world."
   "If Prometheus cannot be asked, the page says so; what was read before is kept, as stale."
   (let ((answers t))
     (scalpello-test--with-the-watch
-        (lambda (q) (if answers (scalpello-test--bad-night q) (error "Connection refused")))
+        (lambda (q _time) (if answers (scalpello-test--bad-night q) (error "Connection refused")))
       (setq answers nil)
       (let ((seen (scalpello-app-press "g")))
         (should (equal (plist-get seen :title)
@@ -561,7 +563,7 @@ follows), and the matching messages for `session' in the fake world."
                                " (stale: Connection refused)")))
         (should (equal (plist-get seen :said)
                        "the limes cannot be read: Connection refused")))))
-  (scalpello-test--with-the-watch (lambda (_q) (error "Connection refused"))
+  (scalpello-test--with-the-watch (lambda (_q _time) (error "Connection refused"))
     (should (equal (plist-get (scalpello-app-look) :title)
                    "The limes cannot be read: Connection refused"))))
 

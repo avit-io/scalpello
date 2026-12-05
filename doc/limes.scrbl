@@ -99,6 +99,16 @@ semplicemente non misura quel segnale. Nei test Prometheus è una
 funzione, e la pagina che Emacs disegna dalla brutta notte deve essere,
 carattere per carattere, quella che bottega ha dimostrato.
 
+Poi c'è il confine vero. A ogni modifica, su GitHub, un cluster kind
+riceve un Traefik con due strade, una verso un servizio che risponde e
+una verso una porta dove non c'è nessuno, e un Prometheus che lo
+interroga ogni due secondi; Emacs fa alla sonda le sue domande vere e
+controlla la pagina. La prima volta il confine vero ha insegnato una
+cosa che il mondo finto non poteva: il servizio rotto falliva il 100,4%
+delle richieste. Errori e richieste erano stati chiesti a un istante di
+distanza, e non tornavano. Da allora una lettura è un istante solo: tutte
+le domande di una lettura portano la stessa ora.
+
 @section{Che cosa emerge}
 
 Con questa le cose scritte sopra l'SDK sono tre: le issue, le opere sui
@@ -135,8 +145,7 @@ ritorna in tutte vale la pena di guardarlo.
 L'obiettivo è uno per tutti i servizi. La pagina si rilegge quando lo si
 chiede, e aspetta Prometheus mentre lo fa. Da una riga non si arriva
 ancora alla domanda che l'ha prodotta, né a un intervallo di tempo
-diverso. Le sonde non sono ancora state provate contro un Traefik vero:
-il giro su kind, che per le opere c'è già, qui manca. E Limes non sa
+diverso. E Limes non sa
 niente delle opere: quando saprà che «vendere» ha bisogno della cassa,
 potrà dire non solo quale servizio soffre, ma quale promessa è in pericolo.
 

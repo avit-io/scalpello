@@ -82,8 +82,14 @@ probe does not measure."
   :type '(repeat plist))
 
 (defvar scalpello-limes-query-function #'scalpello-limes--query
-  "Function (QUERY) → the result vector of an instant query.
-Tests replace it.")
+  "Function (QUERY TIME) → the result vector of an instant query at TIME.
+TIME is in seconds since the epoch.  Tests replace it.")
+
+(defvar scalpello-limes--instant nil
+  "The instant every query of the reading under way is asked at.
+One reading is one instant: errors and requests asked a moment apart do
+not add up, and a service can then seem to fail more requests than it
+received.")
 
 ;;;; Asking Prometheus
 
@@ -94,11 +100,12 @@ Tests replace it.")
       (error "Prometheus: %s" (or (gethash "error" answer) "the query failed")))
     (gethash "result" (gethash "data" answer))))
 
-(defun scalpello-limes--query (query)
-  "Ask Prometheus the instant QUERY; return its result vector."
-  (let* ((url (format "%s/api/v1/query?query=%s"
+(defun scalpello-limes--query (query time)
+  "Ask Prometheus the instant QUERY, evaluated at TIME; return its result vector."
+  (let* ((url (format "%s/api/v1/query?query=%s&time=%.3f"
                       (string-remove-suffix "/" scalpello-limes-prometheus)
-                      (url-hexify-string query)))
+                      (url-hexify-string query)
+                      time))
          (buffer (or (ignore-errors (url-retrieve-synchronously url t t 10))
                      (error "Prometheus does not answer at %s" scalpello-limes-prometheus))))
     (unwind-protect
@@ -116,7 +123,8 @@ NaN and infinities are left out."
   (when-let ((template (plist-get probe signal)))
     (let ((query (string-replace "%w" scalpello-limes-window template))
           (label (plist-get probe :label)))
-      (cl-loop for sample across (funcall scalpello-limes-query-function query)
+      (cl-loop for sample across (funcall scalpello-limes-query-function query
+                                          (or scalpello-limes--instant (float-time)))
                for service = (gethash label (gethash "metric" sample))
                for written = (aref (gethash "value" sample) 1)
                ;; Prometheus writes "NaN" and "+Inf" too, and those are not measures
@@ -148,10 +156,11 @@ A signal that was not measured is nil."
 (defun scalpello-limes-read-all ()
   "The readings of every probe, in order of service name."
   ;; ponytail: a service two probes see is read from the first; say whose, when it matters.
-  (sort (cl-remove-duplicates
-         (mapcan #'scalpello-limes--readings scalpello-limes-probes)
-         :key #'car :test #'equal :from-end t)
-        (lambda (a b) (string< (car a) (car b)))))
+  (let ((scalpello-limes--instant (float-time)))
+    (sort (cl-remove-duplicates
+           (mapcan #'scalpello-limes--readings scalpello-limes-probes)
+           :key #'car :test #'equal :from-end t)
+          (lambda (a b) (string< (car a) (car b))))))
 
 (defun scalpello-limes--read (_arguments reply)
   "The service \"limes/read\": give REPLY the readings.

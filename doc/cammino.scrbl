@@ -39,7 +39,6 @@ dove andrebbe il rimedio.
  (list "Modulo home-manager" @elem{@tt{programs.scalpello.enable} che installa il pacchetto e include il frammento tmux} @tt{flake.nix})
  (list "Compilazione anticipata" "byte e native compile della configurazione nel derivato Nix" @tt{nix/})
  (list "Un Jira vero" @elem{i due servizi con la rete e i segreti di Emacs (@tt{url}, @tt{auth-source}), e leggere il JSON che torna} @elem{@tt{jira}, bottega})
- (list "Limes contro un Traefik vero" @elem{il giro su kind anche qui: Traefik, Prometheus, un servizio che fallisce apposta} @elem{@tt{roundtrip/}})
  (list "Limes e le opere insieme" @elem{dire quale promessa è in pericolo, non solo quale servizio soffre; un obiettivo per servizio} @elem{@tt{limes}, @tt{stacks}})
  (list "Testi lunghi in un'applicazione" @elem{aprire un buffer normale per scrivere, e riceverne il testo come messaggio} @tt{app})
  (list "Vedere i buchi in Emacs" @elem{un @tt{bottega-mode}: controllare il modulo e leggere l'obiettivo di un @tt{TODO} senza uscire dal buffer} @tt{code})
