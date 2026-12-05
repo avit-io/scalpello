@@ -106,22 +106,23 @@
         site = pkgs.scalpello-site;
       };
 
-      # The loop on real clusters (giro/giro.sh): kind, kubectl, and an Emacs to run the steps.
-      devShells.${system}.giro = pkgs.mkShell {
-        packages = [ pkgs.kind pkgs.kubectl pkgs.emacs-nox pkgs.git ];
-      };
-
-      devShells.${system}.default = pkgs.mkShell {
-        packages = [
-          pkgs.scalpello
-          pkgs.go
-          pkgs.gopls
-          pkgs.racket
-          pkgs.tmux
-          pkgs.fzf
-          pkgs.ripgrep
-          pkgs.gnumake
-        ];
+      devShells.${system} = {
+        default = pkgs.mkShell {
+          packages = [
+            pkgs.scalpello
+            pkgs.go
+            pkgs.gopls
+            pkgs.racket
+            pkgs.tmux
+            pkgs.fzf
+            pkgs.ripgrep
+            pkgs.gnumake
+          ];
+        };
+        # The loop on real clusters (giro/giro.sh): kind, kubectl, and an Emacs to run the steps.
+        giro = pkgs.mkShell {
+          packages = [ pkgs.kind pkgs.kubectl pkgs.emacs-nox pkgs.git ];
+        };
       };
 
       formatter.${system} = pkgs.nixpkgs-fmt;
