@@ -198,8 +198,7 @@ alla luce degli attriti annotati nel frattempo.
    le prove programmi, senza rinunciare a Curry–Howard.}
  #:choice @elem{Il cuore di un pezzo si scrive in bottega, in
    @tt{core/}, con i suoi teoremi. bottega lo controlla e lo compila in
-   Emacs Lisp (@tt{bottega/elisp.rkt}, per ora sul ramo
-   @tt{verso-emacs}), cancellando soltanto gli argomenti di tipo e i
+   Emacs Lisp (@tt{bottega/elisp.rkt}), cancellando soltanto gli argomenti di tipo e i
    teoremi. Il guscio, che agisce su Emacs, resta in Emacs Lisp. Il primo
    pezzo è il cuore dell'arpione.}
  #:alternatives @elem{@bold{Eseguire bottega accanto a Emacs}, in un

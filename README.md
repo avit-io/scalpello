@@ -134,7 +134,8 @@ tasto `g`, un processo che parla, un file che cambia): la pagina delle opere, un
 cluster con un `kubectl` che resta in ascolto, e sente quando cambiano i file di ciò che è dichiarato. Scalpello non parla mai con il sistema operativo: passa
 sempre da Emacs.
 
-Il backend è sul ramo `verso-emacs` di bottega.
+Il backend è in bottega, `bottega/elisp.rkt`: il sito di bottega racconta come un modulo controllato diventa
+Emacs Lisp, https://avit-io.github.io/bottega/emacs.html.
 
 Il codice è in inglese: nomi, commenti, messaggi. Il sito e questa pagina restano, per ora, in italiano.
 

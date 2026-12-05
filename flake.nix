@@ -5,8 +5,7 @@
   # From bottega we need Ocra (ocra/main.rkt: the colours of the theme, of tmux and of the site) and
   # the Emacs Lisp backend (bottega/elisp.rkt: the modules of sdk/ and core/). As source, without
   # evaluating its flake.
-  # ponytail: the verso-emacs branch until the backend is on main.
-  inputs.bottega = { url = "github:avit-io/bottega/verso-emacs"; flake = false; };
+  inputs.bottega = { url = "github:avit-io/bottega"; flake = false; };
 
   outputs = { self, nixpkgs, bottega }:
     let
