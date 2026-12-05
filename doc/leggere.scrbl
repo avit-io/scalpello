@@ -8,8 +8,9 @@ un attrezzo. Non è un altro mestiere: è lo stesso, visto dall'altra parte.
 Chi ha letto @garzoncello[] sa che cos'è un valutatore, ha visto
 @tt{quote} trasformare il codice in un dato e gli ambienti cercare i nomi;
 in Emacs ritrova tutto questo, ma non più su una pagina: sotto le dita.
-Questo capitolo è per chi apre Emacs per la prima volta, e usa il codice
-di Scalpello come testo su cui esercitarsi.
+Questo capitolo è per chi ha passato il primo giorno (@secref["primo-giorno"])
+e vuole cominciare a leggere il codice, usando quello di Scalpello come
+testo su cui esercitarsi.
 
 @section{Un valutatore con un editor intorno}
 
@@ -22,7 +23,8 @@ L'editor è il modo in cui il valutatore mostra il suo stato: i buffer sono
 dati, il cursore è un numero, le finestre sono oggetti a cui si possono
 fare domande.
 
-@elisp|{(+ 1 2)
+@elisp|{
+(+ 1 2)
 (type-of (current-buffer))
 (key-description (where-is-internal 'forward-char nil t))
 (symbol-function 'scalpello-stato)}|
@@ -73,7 +75,8 @@ Le definizioni si somigliano molto. Al posto di @tt{define} si scrive
 @tt{defun}, gli argomenti vanno in una lista a sé, e subito dopo può venire
 una stringa: è la documentazione, quella che @tasto{C-h f} mostrerà.
 
-@elisp|{(defun quadrato (x)
+@elisp|{
+(defun quadrato (x)
   "Il quadrato di X."
   (* x x))
 (quadrato 21)
@@ -86,7 +89,8 @@ In Racket la lista vuota e il falso sono due valori diversi, @tt{'()} e
 @tt{#f}. In Emacs Lisp sono lo stesso valore, @tt{nil}, e il vero si
 scrive @tt{t}.
 
-@elisp|{(eq nil '())
+@elisp|{
+(eq nil '())
 (if '() "pieno" "vuoto")
 (null (cdr '(solo)))}|
 
@@ -103,7 +107,8 @@ simbolo ha due caselle: una per il valore, una per la funzione. Quando si
 scrive @tt{(f x)}, Emacs guarda nella seconda; quando si scrive @tt{f} da
 solo, nella prima. Le due non si disturbano.
 
-@elisp|{(defun quadrato (x) (* x x))
+@elisp|{
+(defun quadrato (x) (* x x))
 (setq quadrato 7)
 (quadrato quadrato)
 (mapcar #'quadrato '(1 2 3))}|
@@ -121,7 +126,8 @@ Le funzioni sono valori anche qui; abitano soltanto in un'altra casella.
 assegnare non solo a un nome ma a un @emph{posto}: un elemento di una
 lista, il valore associato a una chiave.
 
-@elisp|{(setq botteghe '((garzoncello . "libro") (bottega . "linguaggio")))
+@elisp|{
+(setq botteghe '((garzoncello . "libro") (bottega . "linguaggio")))
 (setf (alist-get 'scalpello botteghe) "attrezzo")
 botteghe}|
 
@@ -141,7 +147,8 @@ Ma le variabili dichiarate con @tt{defvar} o @tt{defcustom} sono
 mentre il @tt{let} è in corso, anche dentro funzioni scritte altrove, che
 di quel @tt{let} non sanno niente.
 
-@elisp|{(defvar bottega-corrente "nessuna")
+@elisp|{
+(defvar bottega-corrente "nessuna")
 (defun dove-sono () (format "sono in %s" bottega-corrente))
 (dove-sono)
 (let ((bottega-corrente "garzoncello")) (dove-sono))
@@ -172,7 +179,8 @@ momento, può legare in un altro modo.
 dove serve costruire liste con dei buchi. La funzione che traduce la
 tabella di Ocra in ciò che Emacs vuole ne è un esempio:
 
-@elisp|{(scalpello-ocra--attributi '(font-lock-comment-face syn-comment nil corsivo) 'scura)
+@elisp|{
+(scalpello-ocra--attributi '(font-lock-comment-face syn-comment nil corsivo) 'scura)
 (let ((colore "#d6b866")) `(:foreground ,colore :weight bold))}|
 
 Le macro, invece, sono un poco diverse. Quelle di Racket sono
@@ -182,7 +190,8 @@ non lo sono, e chi le scrive deve fare attenzione da sé. Restano però la
 stessa cosa nel fondo: funzioni che ricevono codice e restituiscono
 codice. L'arpione ne ha una che scrive nove comandi al posto nostro.
 
-@elisp|{(macroexpand '(scalpello-arpione--definisci-salti 2))}|
+@elisp|{
+(macroexpand '(scalpello-arpione--definisci-salti 2))}|
 
 @subsection{Il resto, in breve}
 

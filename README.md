@@ -8,9 +8,11 @@ lavorare di Primeagen: un progetto per sessione di tmux, pochi file a portata di
 che non fa aspettare, uno schermo senza ornamenti. Non rifà Neovim dentro Emacs: ne prende le idee e
 le realizza in Lisp, che in Emacs è il materiale di cui è fatto tutto.
 
-Il codice è scritto per chi comincia. Ogni file si apre con una pagina che spiega le forme di Emacs
-Lisp che vi compaiono, e il sito accompagna chi viene da garzoncello dal Racket del libro all'Emacs
-Lisp di tutti i giorni.
+Il codice è scritto per chi comincia. Il sito si apre con «Il primo giorno», che mette in fila le
+poche astrazioni su cui Emacs è costruito: il buffer, il punto e la regione, la finestra e il frame,
+il minibuffer, i comandi e i tasti, i modi, il kill ring. Ogni file si apre con una pagina che spiega
+le forme di Emacs Lisp che vi compaiono, e il sito accompagna chi viene da garzoncello dal Racket del
+libro all'Emacs Lisp di tutti i giorni.
 
 Nelle botteghe lo scalpellino si batteva da sé i ferri alla forgia. Questo è un ferro di quel genere.
 

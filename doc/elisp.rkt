@@ -60,7 +60,8 @@ ELISP
 (define (elisp . pezzi)
   (define righe
     (for/list ([r (valuta (apply string-append pezzi))])
-      (string-append "› " (car r) "\n  ⇒ " (cadr r))))
+      ;; le righe che seguono la prima si spostano quanto «› », così la forma resta allineata
+      (string-append "› " (string-replace (car r) "\n" "\n  ") "\n  ⇒ " (cadr r))))
   (apply verbatim (add-between righe "\n")))
 
 (define (add-between l sep)

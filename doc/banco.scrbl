@@ -43,7 +43,8 @@ cui si sta lavorando, scritto a partire dalla radice. Se il progetto ha un
 eseguita dentro @tt{nix develop}: in bottega è necessario, perché è il suo
 devShell a dire a Racket dove trovare la collezione @tt{bottega}.
 
-@elisp|{(scalpello-banco--comando '("controlla" "raco make -v %f")
+@elisp|{
+(scalpello-banco--comando '("controlla" "raco make -v %f")
                           "/progetti/bottega/book/03-functions.rkt"
                           "/progetti/bottega/")
 (scalpello-banco--comando '("test" "raco test tests/") nil "/progetti/bottega/"
@@ -96,7 +97,8 @@ legge. Un piccolo programma Racket, @tt{tools/ocra-emacs.rkt}, chiede a
 rilegge con @tt{read}, lo stesso lettore che Emacs usa per il codice, e
 una tabella dice quale ruolo di Ocra colora ogni face di Emacs.
 
-@elisp|{(scalpello-ocra-colore 'syn-value 'scura)
+@elisp|{
+(scalpello-ocra-colore 'syn-value 'scura)
 (scalpello-ocra-colore 'syn-value 'chiara)
 (assq 'font-lock-string-face scalpello-ocra-facce)
 (car (scalpello-ocra-specifiche 'scura))}|

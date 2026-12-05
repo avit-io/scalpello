@@ -22,12 +22,17 @@ ornamenti. Non prova a rifare Neovim dentro Emacs. Ne prende le idee e le
 realizza con ciò che Emacs sa fare meglio di qualunque altro editor:
 essere un programma Lisp che si può cambiare mentre lo si usa.
 
-È anche scritto per essere letto. Chi apre Emacs per la prima volta trova
-in testa a ogni file una pagina che spiega le forme di Lisp che vi
-compaiono, e il capitolo @secref["leggere"] accompagna chi viene da
-garzoncello dal Racket del libro all'Emacs Lisp di tutti i giorni. Come
-nel libro, ogni esempio di codice di queste pagine è stato valutato da un
-Emacs vero mentre il sito veniva costruito.
+È anche scritto per essere letto, da chi apre Emacs per la prima volta.
+I primi quattro capitoli sono per chi lo usa. @secref["primo-giorno"] mette
+in fila le poche astrazioni su cui Emacs è costruito (il buffer, il punto,
+la finestra, il minibuffer, i modi), e conviene leggerlo con Emacs aperto
+accanto. @secref["flusso"] racconta una giornata di lavoro.
+@secref["leggere"] accompagna chi viene da garzoncello dal Racket del libro
+all'Emacs Lisp di tutti i giorni, e @secref["banco"] dice come Scalpello
+lavora nella bottega. Gli altri quattro capitoli sono per chi vuole
+capire com'è fatto, o cambiarlo: i principi, l'architettura, le decisioni
+e il cammino che resta. Come nel libro, ogni esempio di codice di queste
+pagine è stato valutato da un Emacs vero mentre il sito veniva costruito.
 
 Per provarlo basta Nix:
 
@@ -38,10 +43,11 @@ nix run github:avit-io/scalpello#sessionizer  # scegli un progetto e aprine la s
 
 @table-of-contents[]
 
+@include-section["primo-giorno.scrbl"]
+@include-section["flusso.scrbl"]
+@include-section["leggere.scrbl"]
+@include-section["banco.scrbl"]
 @include-section["principi.scrbl"]
 @include-section["architettura.scrbl"]
-@include-section["flusso.scrbl"]
-@include-section["banco.scrbl"]
-@include-section["leggere.scrbl"]
 @include-section["decisioni.scrbl"]
 @include-section["cammino.scrbl"]
