@@ -364,3 +364,27 @@ alla luce degli attriti annotati nel frattempo.
    lavora. Il modello delle opere non dipende più dall'affresco. Il
    guscio in Emacs Lisp, che ancora rifà alcune cose di Emacs, si
    riordina con la stessa domanda.}]
+
+@decision[#:number 20
+ #:title "Si dimostra com'è fatto il piano, non che il mondo lo esegua"
+ #:status "presa"
+ #:context @elem{Con i tipi dipendenti è facile lasciar credere troppo:
+   che, se un piano è dimostrato, il file comparirà, il cluster si
+   allineerà, la risposta arriverà. Non è così, e va detto prima che
+   qualcuno lo pensi.}
+ #:choice @elem{Bottega dimostra cose sui dati: sui piani, sulle
+   richieste, su ciò che un modello fa di una risposta. Ciò che accade nel
+   mondo lo fa Emacs, e lo si sa guardando: la risposta torna come
+   messaggio, passa dal confine, e il fallimento ha un tipo. Ogni garanzia
+   dice il suo grado: dimostrata, controllata mentre gira, provata, fidata
+   (@secref["dimostrare"]). I teoremi sul piano comune di @tt{mestica/}
+   saranno, come nel vecchio disegno, per ogni storia possibile e quindi per
+   ogni risposta del mondo; non sul mondo.}
+ #:alternatives @elem{@bold{Modellare il mondo nel tipo}, con assiomi su
+   ciò che un processo o un file fanno: sarebbero assiomi, cioè fiducia
+   travestita da prova. @bold{Non dirlo}: chi legge «dimostrato» capirebbe
+   di più di quello che c'è.}
+ #:consequences @elem{Un esempio in un mondo finto si chiama fatto su una
+   storia, non garanzia. Una scrittura si rilegge prima del commit, perché
+   nessun teorema lo può sostituire. Il guscio e il backend restano
+   fidati, e per questo piccoli.}]

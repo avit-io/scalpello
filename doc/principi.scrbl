@@ -82,3 +82,74 @@ Ogni file in @tt{lisp/} fa una cosa sola. Le librerie di casa non cambiano
 nulla quando vengono caricate e hanno i loro test; i tasti globali stanno
 tutti in un modulo. Le regole precise sono nel capitolo
 @secref["architettura"].
+
+@section[#:tag "dimostrare"]{Che cosa si dimostra, e che cosa no}
+
+Un teorema non fa apparire un file. Bottega dimostra cose sui dati: su un
+piano, su una richiesta, su ciò che un modello fa di una risposta. Non
+dimostra che il mondo obbedisca: che un processo parta, che un file venga
+scritto, che un cluster si allinei, che Prometheus risponda. Quelle cose
+le fa Emacs, e si sanno soltanto guardando com'è andata.
+
+Ogni garanzia di Scalpello ha uno di quattro gradi, e conviene dire sempre
+quale.
+
+@headed-table['("Grado" "Che cosa vuol dire")
+ (list @bold{dimostrato} "il kernel lo ha controllato, per ogni valore possibile o su un fatto calcolato")
+ (list @bold{controllato mentre gira} "una risposta del mondo diventa un valore del modello solo se ne ha la forma; altrimenti si dice perché")
+ (list @bold{provato} @elem{un test confronta ciò che è dimostrato con ciò che Emacs fa davvero; vale per i casi provati})
+ (list @bold{fidato} "nessuno lo controlla: va tenuto piccolo")]
+
+@subsection{Piano per piano}
+
+@bold{@tt{sdk/}}, ciò che Emacs offre. È dimostrato, per ogni buffer: che
+una posizione cade dentro il testo, perché un @tt{Pos n} porta con sé la
+prova; che @tt{within}, @tt{backward} e @tt{forward} non ne escono mai; che
+una regione ha gli estremi in ordine e non perde né inventa caratteri.
+Delle modifiche di un comando è dimostrato che al guscio arriva soltanto un
+piano in cui nessuna tocca il tratto di un'altra, in un ordine che non le
+fa scivolare. Della mappa dei tasti, che nessuna sequenza è l'inizio di
+un'altra. @emph{Non} è dimostrato che la vista osservata sia il buffer
+vero: la compone il guscio, che è fidato, e i numeri fuori misura vengono
+riportati dentro. Né che Emacs esegua le modifiche come dice: lo fa lui,
+dentro un'unica modifica annullabile. Che il buffer finto e quello vero
+diano lo stesso testo è provato, sui casi dei test.
+
+@bold{@tt{mestica/}}, ciò che si lavora da Emacs. Il confine è controllato
+mentre gira: un dato del mondo diventa un valore solo se ne ha la forma,
+e un elenco o è giusto per intero o non è un elenco. Di questo oggi ci sono
+fatti su esempi, non leggi per ogni dato. Lo stesso per ciò che vive
+altrove: in attesa, non letto, letto, vecchio. @emph{Da fare}, e qui c'è la
+promessa più forte che si possa fare onestamente, è il piano comune: passi
+uniti da «poi», «se fallisce» e «secondo la risposta». Su un piano si
+enunciano teoremi per @emph{ogni} storia possibile, fallimenti compresi,
+come faceva il vecchio disegno: «in ogni storia, B parte solo dopo che A è
+riuscito». Si dimostra com'è fatto il piano, qualunque cosa il mondo
+risponda; non che il mondo risponda.
+
+@bold{@tt{affresco/}}, la forma di un'applicazione. La geometria della
+pagina ha fatti su esempi. Una sessione nel mondo finto è un fatto su
+@emph{una} storia, scritta a mano: dice che con quelle risposte si vede
+quella pagina, non che si vedrà con ogni risposta.
+
+@bold{Le opere}, in @tt{core/}, portano la prova dentro i dati: una
+transizione di una issue è ammessa per costruzione, e solo una transizione
+diventa una richiesta; un cambio di un'opera rispetta le regole ed è
+esprimibile dall'adattatore, e solo un cambio così si scrive; un servizio
+@emph{soffre} solo con la prova di quale segnale ha passato il limite.
+Mettere i peggiori in cima non perde nessuno, per ogni elenco.
+
+@subsection{Quando il mondo non fa la sua parte}
+
+Un fallimento non sfugge al modello: torna come messaggio, e il modello ha
+un tipo per tenerlo (non letto, vecchio, ascolto finito, illeggibile con il
+perché). Quando si scrive, si rilegge ciò che è stato scritto e lo si
+confronta con ciò che si voleva, prima del commit: è un controllo, non una
+prova, e se non torna non si va avanti.
+
+@subsection{Su che cosa ci si fida}
+
+Il kernel di bottega. Il backend che porta un modulo in Emacs Lisp, che
+toglie soltanto i tipi e le prove. Il guscio in Emacs Lisp, che è tenuto
+sottile apposta. Ed Emacs. Tutto il resto, se è detto dimostrato, lo è
+(@secref["D20"]).

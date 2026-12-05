@@ -128,6 +128,11 @@ pittura, cioè una tabella da tono a faccia. Così sono fatte le issue, Limes e 
 promettono è scritto una volta, nella carta del repository, e Limes lo guarda dal confine: dice quale
 promessa è a rischio, non solo quale servizio soffre.
 
+Che cosa si dimostra, di preciso: bottega dimostra com'è fatto un piano, una richiesta, ciò che un modello fa
+di una risposta; non che il mondo esegua. Che un file venga scritto o un cluster si allinei lo fa Emacs, e si
+sa guardando: la risposta torna come messaggio, e il fallimento ha un tipo. Il sito lo dice piano per piano
+(https://avit-io.github.io/scalpello/principi.html), e la decisione D20 lo fissa.
+
 Nessuna applicazione aspetta: una richiesta risponde dopo, con un messaggio, e ciò che si vuole sapere
 del mondo si ascolta invece di richiederlo. Si ascolta solo ciò che Emacs offre (il `revert-buffer` del
 tasto `g`, un processo che parla, un file che cambia): la pagina delle opere, una volta letta, segue i
