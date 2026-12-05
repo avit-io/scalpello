@@ -1,5 +1,5 @@
 #lang bottega
-(require bottega/lib/text "../sdk/position.rkt" "../sdk/app.rkt")
+(require bottega/lib/text "../sdk/position.rkt" "../sdk/app.rkt" "pledge.rkt")
 ; The model of what runs on the clusters: the types and the rules. What touches the world (the
 ; cluster reader, the repository adapter) is in lisp/scalpello-stacks.el, and calls this module.
 ;
@@ -205,11 +205,7 @@
   (environment Environment)
   (components (List Component)))
 
-; A pledge is what the stack undertakes for those who use it, and the components without which it does not deliver.
-(record Pledge
-  (name String)
-  (requires (List String)))
-
+; What a stack pledges is written in pledge.rkt: the same pledges are looked at from the edge.
 (record Stack
   (name String)
   (pledges (List Pledge))

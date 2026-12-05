@@ -51,6 +51,7 @@
 (require 'scalpello-bench)
 (require 'scalpello-commands)   ; the commands written on the SDK, in bottega
 (require 'scalpello-jira)       ; an application written on the SDK
+(require 'scalpello-stacks)     ; the stacks on every cluster, from git and kubectl
 (require 'scalpello-limes)  ; another: is everything well, from Prometheus
 (require 'scalpello-keys)
 

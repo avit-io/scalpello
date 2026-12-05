@@ -49,6 +49,7 @@ mostra da sé che cosa contiene.
 | `C-z r`, `C-z q` | il banco: le ricette del progetto, il quaderno di Racket |
 | `C-z o` | Ocra chiara o scura |
 | `C-z i`, `C-z w` | le issue; Limes: va tutto bene, e se no dove fa male (da Prometheus) |
+| `C-z k` | le opere su tutti i cluster: che cosa è dichiarato in git, che cosa si osserva |
 | `C-z g`, `C-z u` | magit, l'albero degli annullamenti |
 
 ## Il repository
@@ -118,9 +119,12 @@ Prometheus attraverso delle sonde; la prima è Traefik. Il titolo dice subito se
 peggiori stanno in cima, e un servizio non può «soffrire» senza la prova di quale segnale ha passato
 il limite.
 
-Limes è anche la prima pagina scritta con il layout dell'SDK (`sdk/layout.rkt`): l'applicazione scrive
-componenti fatti di celle con un tono, la geometria la calcola bottega una volta per tutte, e a Emacs
-resta la pittura, cioè una tabella da tono a faccia.
+Le pagine sono scritte con il layout dell'SDK (`sdk/layout.rkt`): l'applicazione scrive componenti
+fatti di celle con un tono, la geometria la calcola bottega una volta per tutte, e a Emacs resta la
+pittura, cioè una tabella da tono a faccia. Così sono fatte le issue, Limes e la pagina delle opere
+(`core/stacks-view.rkt`, `C-z k`): una riga per componente, una colonna per cluster. Ciò che le opere
+promettono è scritto una volta, nella carta del repository, e Limes lo guarda dal confine: dice quale
+promessa è a rischio, non solo quale servizio soffre.
 
 Il backend è sul ramo `verso-emacs` di bottega.
 

@@ -24,6 +24,7 @@
 ;;               comment line  C-z ;     scalpello-comment-line
 ;;               the issues    C-z i     scalpello-jira
 ;;               the watch     C-z w     scalpello-limes
+;;               the stacks    C-z k     scalpello-stacks
 ;;
 ;; This is the only module that touches the global map.  The same map is
 ;; written, and proved free of clashes, in sdk/keys.rkt; a test checks
@@ -75,6 +76,7 @@
   ;; applications written on the SDK (core/jira.rkt, core/limes.rkt)
   "i" #'scalpello-jira
   "w" #'scalpello-limes
+  "k" #'scalpello-stacks
   ;; look
   "o" #'scalpello-ocra-toggle
   ;; tools

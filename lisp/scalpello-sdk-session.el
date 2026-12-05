@@ -189,7 +189,7 @@
 
 (defun scalpello-sdk-session--page-text (a_168)
   (let* ((s_170 a_168))
-    (scalpello-sdk-session--page-text/match1707 s_170 (scalpello-sdk-session--Page.lines s_170))))
+    (scalpello-sdk-session--page-text/match1511 s_170 (scalpello-sdk-session--Page.lines s_170))))
 
 (defun scalpello-sdk-session--app-start (a_171)
   (let* ((s_174 a_171)) (scalpello-sdk-session--App.start s_174)))
@@ -214,7 +214,7 @@
     ((and (consp a_196) (eq (car a_196) 'page)) (let* ((s_198 (nth 1 a_196))) s_198))
     (t (error "bottega: Page.lines has no case for these arguments"))))
 
-(defun scalpello-sdk-session--page-text/match1707 (_a_200 a_201)
+(defun scalpello-sdk-session--page-text/match1511 (_a_200 a_201)
   (cond
     ((null a_201) "")
     ((consp a_201)
@@ -222,7 +222,7 @@
         (scalpello-sdk-session--concat
           (scalpello-sdk-session--spans-text (scalpello-sdk-session--Laid.spans s_206))
           (scalpello-sdk-session--more-lines s_207))))
-    (t (error "bottega: page-text/match1707 has no case for these arguments"))))
+    (t (error "bottega: page-text/match1511 has no case for these arguments"))))
 
 (defun scalpello-sdk-session--App.start (a_208)
   (cond

@@ -473,6 +473,18 @@ follows), and the matching messages for `session' in the fake world."
     (should (equal (scalpello-stacks--observed (funcall deployment 3 3 3)) '(3 "(updating)")))
     (should (equal (scalpello-stacks--observed (funcall deployment 2 1 4)) '(2 "(updating)")))))
 
+;;;; The page of the stacks (core/stacks-view.rkt)
+
+(ert-deftest scalpello-stacks-the-page-says-why-it-cannot-read ()
+  "A repository that cannot be read is not shown as if it were fine."
+  (let ((inhibit-message t))
+    (save-window-excursion
+      (with-current-buffer (scalpello-stacks "/nowhere/at/all")
+        (unwind-protect
+            (should (string-prefix-p "The stacks cannot be read: "
+                                     (plist-get (scalpello-app-look) :title)))
+          (kill-buffer))))))
+
 ;;;; The watch (core/limes.rkt): Prometheus, played by a function
 
 (defun scalpello-test--vector (label &rest samples)
@@ -576,6 +588,39 @@ follows), and the matching messages for `session' in the fake world."
       (should (equal (scalpello-test--faces-of "beyond") '(highlight)))
       (should-not (scalpello-test--faces-of "fine"))
       (should (equal (buffer-substring-no-properties (point-min) (point-max)) text)))))
+
+(ert-deftest scalpello-limes-looks-after-the-pledges-of-the-stacks ()
+  "What the stacks undertake is read from their charter and looked at from the edge."
+  (let ((charter (make-temp-file "stacks-" nil ".eld")))
+    (unwind-protect
+        (progn
+          (with-temp-file charter
+            (prin1 '(:clusters (("eu" . "production"))
+                     :stacks (("shop" ("sell" "api" "checkout") ("find" "search"))
+                              ("back-office" ("archive" "api" "vault"))))
+                   (current-buffer)))
+          (let ((scalpello-limes-charter charter)
+                (scalpello-limes-pledges nil))
+            (scalpello-test--with-the-watch #'scalpello-test--bad-night
+              (should (equal (seq-take (split-string (buffer-string) "\n") 4)
+                             (list (concat "1 pledge at risk, 1 pledge unvouched, 1 suffering, 1 silent,"
+                                           " 1 blind, 1 strained, of 5 services")
+                                   "«sell» is at risk: checkout suffering"
+                                   "«archive» cannot be vouched for: vault is not at the edge"
+                                   "«find» holds")))
+              (should (equal (scalpello-test--faces-of "«sell»") '(error)))
+              (should (equal (scalpello-test--faces-of "«archive»") '(warning)))
+              (should (equal (scalpello-test--faces-of "«find»") '(success)))
+              ;; point still lands on the worst service, below the pledges
+              (should (equal (plist-get (scalpello-app-look) :point) "checkout")))))
+      (delete-file charter))))
+
+(ert-deftest scalpello-limes-a-probe-names-components ()
+  "The :component of a probe takes the name the stacks use out of the label."
+  (let ((probe '(:label "service" :component "\\`[^-]+-\\(.+\\)-[0-9]+@kubernetes\\'")))
+    (should (equal (scalpello-limes--component probe "shop-checkout-80@kubernetes") "checkout"))
+    (should (equal (scalpello-limes--component probe "something-else") "something-else"))
+    (should (equal (scalpello-limes--component '(:label "service") "api@file") "api@file"))))
 
 (ert-deftest scalpello-limes-does-not-pretend ()
   "If Prometheus cannot be asked, the page says so; what was read before is kept, as stale."

@@ -42,6 +42,7 @@
 (require 'json)
 (require 'scalpello-app)                ; to translate Emacs values into Datum
 (require 'scalpello-stacks-core)
+(require 'scalpello-stacks-view-core)
 
 (defconst scalpello-stacks-pause-annotation "scalpello.avit.io/pause"
   "The annotation that carries the reason of a declared pause.")
@@ -193,27 +194,40 @@ It names the clusters, each with its environment, and what the stacks pledge."
 
 ;;;; Reading: git and cluster together, in the model
 
-(defun scalpello-stacks-components (repo cluster)
-  "The components of CLUSTER: a list of pairs (STACK . COMPONENT).
-Each component puts together what REPO declares, what the cluster was
-asked for, and what is observed."
+(defun scalpello-stacks--raw-components (repo cluster)
+  "What was read of CLUSTER, not yet in the model.
+A list of (STACK NAME KIND DECLARED REQUESTED OBSERVED): what REPO
+declares, what the cluster was asked for, and what is observed."
   (let ((live (scalpello-stacks--live cluster)))
     (mapcar
      (lambda (manifest)
        (let* ((name (scalpello-stacks--name manifest))
               (alive (cdr (assoc name live)))
-              (declared (scalpello-stacks--requested manifest))
-              ;; ponytail: a component not yet on the cluster reads as zero replicas
-              (requested (if alive (scalpello-stacks--requested alive) (list (car declared) 0)))
-              (observed (if alive (scalpello-stacks--observed alive) (list 0 "(absent)"))))
-         (pcase (scalpello-stacks-core-read-component
-                 name (or (scalpello-stacks--label manifest "component") "")
-                 (scalpello-app--datum declared)
-                 (scalpello-app--datum requested)
-                 (scalpello-app--datum observed))
-           (`(read ,component) (cons (scalpello-stacks--label manifest "part-of") component))
-           (`(unreadable ,why) (user-error "%s: %s" cluster why)))))
+              (declared (scalpello-stacks--requested manifest)))
+         (list (scalpello-stacks--label manifest "part-of")
+               name
+               (or (scalpello-stacks--label manifest "component") "")
+               declared
+               ;; ponytail: a component not yet on the cluster reads as zero replicas
+               (if alive (scalpello-stacks--requested alive) (list (car declared) 0))
+               (if alive (scalpello-stacks--observed alive) (list 0 "(absent)")))))
      (scalpello-stacks--declared repo cluster))))
+
+(defun scalpello-stacks-components (repo cluster)
+  "The components of CLUSTER in REPO: a list of pairs (STACK . COMPONENT).
+Each component puts together what REPO declares, what the cluster was
+asked for, and what is observed."
+  (mapcar
+   (lambda (raw)
+     (pcase-let ((`(,stack ,name ,kind ,declared ,requested ,observed) raw))
+       (pcase (scalpello-stacks-core-read-component
+               name kind
+               (scalpello-app--datum declared)
+               (scalpello-app--datum requested)
+               (scalpello-app--datum observed))
+         (`(read ,component) (cons stack component))
+         (`(unreadable ,why) (user-error "%s: %s" cluster why)))))
+   (scalpello-stacks--raw-components repo cluster)))
 
 (defun scalpello-stacks-health (repo cluster)
   "The health of every component of CLUSTER in REPO: alist NAME → word."
@@ -284,6 +298,54 @@ wanted, commit.  Return the commit message."
            message)))
       (`(forbidden ,why) (user-error "Forbidden: %s" why))
       (`(inexpressible ,why) (user-error "Cannot be written: %s" why)))))
+
+;;;; The page: every stack on every cluster (core/stacks-view.rkt)
+
+(defcustom scalpello-stacks-repository nil
+  "The repository that declares the stacks, the one ArgoCD reads.
+nil to be asked each time."
+  :type '(choice directory (const nil))
+  :group 'tools)
+
+(defun scalpello-stacks-read-all (repo)
+  "Everything REPO declares and its clusters show, as data for the page.
+A list of (STACK PLEDGES PLACEMENTS): the pledges as the charter writes
+them, and for each cluster its name, its environment and the components
+of the stack there, each as `scalpello-stacks--raw-components' gives it."
+  (let* ((charter (scalpello-stacks--charter repo))
+         (per-cluster (mapcar (lambda (c)
+                                (list (car c) (cdr c)
+                                      (scalpello-stacks--raw-components repo (car c))))
+                              (plist-get charter :clusters))))
+    (mapcar
+     (lambda (stack)
+       (pcase-let ((`(,name . ,pledges) stack))
+         (list name
+               pledges
+               (mapcar (lambda (c)
+                         (pcase-let ((`(,cluster ,environment ,components) c))
+                           (list cluster environment
+                                 (mapcar #'cdr (cl-remove-if-not
+                                                (lambda (x) (equal (car x) name))
+                                                components)))))
+                       per-cluster))))
+     (plist-get charter :stacks))))
+
+;;;###autoload
+(defun scalpello-stacks (repo)
+  "Open the page of the stacks REPO declares, on every cluster at once."
+  (interactive
+   (list (or scalpello-stacks-repository
+             (read-directory-name "Repository that declares the stacks: "))))
+  (scalpello-app-start
+   "*stacks*"
+   (scalpello-stacks-view-core-fleet)
+   `(("stacks/read"
+      . ,(lambda (_arguments reply)
+           (funcall reply
+                    (condition-case err
+                        (scalpello-stacks-read-all repo)
+                      (error (error-message-string err)))))))))
 
 (provide 'scalpello-stacks)
 ;;; scalpello-stacks.el ends here

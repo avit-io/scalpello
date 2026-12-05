@@ -91,7 +91,7 @@ init.el         ordina i moduli
  (list @tt{commands} @elem{i comandi scritti sull'SDK (@tt{core/commands.rkt}), vestiti da comandi di Emacs} @elem{@tt{sdk}, @tt{commands-core}})
  (list @tt{app} @elem{il guscio delle applicazioni: un buffer, i tasti, le richieste; guardare e premere (@secref["applicazione"])} @elem{@tt{sdk-app}})
  (list @tt{jira} @elem{le issue: i due servizi che l'applicazione chiama (@tt{core/jira.rkt})} @elem{@tt{app}, @tt{jira-core}})
- (list @tt{stacks} @elem{le opere sui cluster: il lettore (kubectl) e l'adattatore del repository che ArgoCD legge (@tt{core/stacks.rkt})} @elem{@tt{app}, @tt{stacks-core}})
+ (list @tt{stacks} @elem{le opere sui cluster: il lettore (kubectl), l'adattatore del repository che ArgoCD legge (@tt{core/stacks.rkt}) e la pagina con tutte le opere su tutti i cluster (@tt{core/stacks-view.rkt})} @elem{@tt{app}, @tt{stacks-core}, @tt{stacks-view-core}})
  (list @tt{limes} @elem{Limes, la guardia al confine: le sonde che interrogano Prometheus (@secref["limes"])} @elem{@tt{app}, @tt{limes-core}})
  (list @tt{keys} "la mappa leader e i salti dell'arpione" "tutti i precedenti")]
 

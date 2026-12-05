@@ -15,6 +15,8 @@
 ;;   - checkout is paused on one cluster: the other holds, no warning
 ;;   - checkout is paused on both: the change is allowed, and the stack warns
 ;;     that it no longer undertakes to sell
+;;   - twice along the way the page of the stacks (core/stacks-view.rkt) is
+;;     opened, and must say the same
 ;;
 ;; Nothing here writes to a cluster except `roundtrip-sync', which plays ArgoCD:
 ;; it applies what git declares.  Scalpello itself only reads clusters and
@@ -122,6 +124,29 @@
                       (string-empty-p (scalpello-stacks--git roundtrip--repo "status" "--porcelain")))
                  reason)))
 
+;;;; The page
+
+(defun roundtrip--page (what title row caption)
+  "Open the page of the stacks; check its TITLE and that ROW reads like CAPTION.
+RET on the row must then show its state on every cluster.  WHAT names the step."
+  (save-window-excursion
+    (with-current-buffer (let ((inhibit-message t)) (scalpello-stacks roundtrip--repo))
+      (unwind-protect
+          (let ((seen (scalpello-app-look)))
+            (message "%s" (buffer-substring-no-properties (point-min) (point-max)))
+            (roundtrip--check (format "%s: the title" what)
+                              (equal (plist-get seen :title) title) (plist-get seen :title))
+            (roundtrip--check (format "%s: %s" what row)
+                              (string-match-p caption (or (nth 1 (assoc row (plist-get seen :rows))) ""))
+                              (nth 1 (assoc row (plist-get seen :rows))))
+            (let ((opened (let ((inhibit-message t)) (scalpello-app-press "RET" row))))
+              (roundtrip--check (format "%s: RET shows %s on every cluster" what row)
+                                (cl-every (lambda (cluster)
+                                            (assoc (concat row "@" cluster) (plist-get opened :rows)))
+                                          roundtrip-clusters)
+                                (mapcar #'car (plist-get opened :rows)))))
+        (kill-buffer)))))
+
 ;;;; The loop
 
 (defun roundtrip-run ()
@@ -140,6 +165,7 @@
         (roundtrip--wait (format "%s on %s is aligned" name cluster)
                     (lambda () (equal (roundtrip--health cluster name) "aligned")))))
     (roundtrip--check "the stack warns of nothing" (null (roundtrip--warnings)) (roundtrip--warnings))
+    (roundtrip--page "the page" "1 stack: every pledge holds" "shop/api" "\\`api +aligned +aligned\\'")
 
     (message "3. what is forbidden is not written")
     (roundtrip--refused "one replica of a service in production" "at least 2 replicas"
@@ -181,6 +207,7 @@
     (roundtrip-sync us)
     (roundtrip--wait "checkout on us is still"
                 (lambda () (equal (roundtrip--health us "checkout") "resting")))
+    (roundtrip--page "the page" "1 warning, on 1 stack" "shop/checkout" "\\`checkout +resting +resting\\'")
 
     (message "8. back to work")
     (scalpello-stacks-change roundtrip--repo eu "checkout" (list roundtrip-image 2))

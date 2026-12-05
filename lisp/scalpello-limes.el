@@ -68,6 +68,19 @@
   "The objective: a 95th percentile of at most this many milliseconds."
   :type 'natnum)
 
+(defcustom scalpello-limes-pledges nil
+  "The pledges to look after from the edge: a list of (NAME REQUIRED...).
+Each says what is undertaken and the services without which it is not
+delivered, as the charter of the stacks writes them (stacks.eld).  When
+nil, the pledges are read from `scalpello-limes-charter', if set."
+  :type '(repeat (repeat string)))
+
+(defcustom scalpello-limes-charter nil
+  "The stacks.eld whose pledges Limes looks after, or nil.
+It is the charter of the repository that declares the stacks: what is
+looked at there from the clusters is looked at here from the edge."
+  :type '(choice file (const nil)))
+
 (defcustom scalpello-limes-probes
   '((:name "traefik"
      :label "service"
@@ -76,9 +89,11 @@
      :duration "histogram_quantile(0.95, sum by (service, le) (rate(traefik_service_request_duration_seconds_bucket[%w])))"))
   "The probes: who guards the edge, and how to ask Prometheus about it.
 Each entry is a plist (:name NAME :label LABEL :rate Q :errors Q
-:duration Q).  Each query answers an instant vector with LABEL; %w
-becomes `scalpello-limes-window'.  A query left out is a signal the
-probe does not measure."
+:duration Q :component REGEXP).  Each query answers an instant vector
+with LABEL; %w becomes `scalpello-limes-window'.  A query left out is a
+signal the probe does not measure.  REGEXP, if given, has one group: it
+takes from the value of LABEL the name the stacks know the component by
+\(from \"shop-checkout-80@kubernetes\", say, \"checkout\")."
   :type '(repeat plist))
 
 (defvar scalpello-limes-query-function #'scalpello-limes--query
@@ -117,6 +132,13 @@ received.")
            (decode-coding-string (buffer-substring-no-properties (point) (point-max)) 'utf-8)))
       (kill-buffer buffer))))
 
+(defun scalpello-limes--component (probe name)
+  "NAME as the stacks know it, by the :component regexp of PROBE if it has one."
+  (let ((regexp (plist-get probe :component)))
+    (if (and name regexp (string-match regexp name))
+        (match-string 1 name)
+      name)))
+
 (defun scalpello-limes--series (probe signal)
   "What PROBE measures for SIGNAL: alist SERVICE → number, or nil if it does not.
 NaN and infinities are left out."
@@ -125,7 +147,8 @@ NaN and infinities are left out."
           (label (plist-get probe :label)))
       (cl-loop for sample across (funcall scalpello-limes-query-function query
                                           (or scalpello-limes--instant (float-time)))
-               for service = (gethash label (gethash "metric" sample))
+               for service = (scalpello-limes--component
+                              probe (gethash label (gethash "metric" sample)))
                for written = (aref (gethash "value" sample) 1)
                ;; Prometheus writes "NaN" and "+Inf" too, and those are not measures
                when (and service (string-match-p "\\`[-+]?[0-9.]" written))
@@ -171,13 +194,26 @@ If they cannot be read, give it the reason instead, as a string."
                (scalpello-limes-read-all)
              (error (error-message-string err)))))
 
+(defun scalpello-limes--pledges ()
+  "The pledges to look after: those set by hand, or those of the charter."
+  (or scalpello-limes-pledges
+      (and scalpello-limes-charter
+           (with-temp-buffer
+             (insert-file-contents scalpello-limes-charter)
+             ;; every pledge of every stack: (:stacks ((STACK (NAME REQUIRED...)...)...))
+             (mapcan (lambda (stack) (copy-sequence (cdr stack)))
+                     (plist-get (read (current-buffer)) :stacks))))))
+
 ;;;###autoload
 (defun scalpello-limes ()
   "Open the watch: is everything well, and if not, where does it hurt."
   (interactive)
   (scalpello-app-start "*limes*"
-                       (scalpello-limes-core-limes scalpello-limes-max-errors
-                                                           scalpello-limes-max-duration)
+                       (scalpello-limes-core-limes
+                        scalpello-limes-max-errors
+                        scalpello-limes-max-duration
+                        (mapcar (lambda (p) (scalpello-limes-core-pledge-named (car p) (cdr p)))
+                                (scalpello-limes--pledges)))
                        '(("limes/read" . scalpello-limes--read))))
 
 (provide 'scalpello-limes)

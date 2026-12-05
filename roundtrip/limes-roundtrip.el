@@ -7,7 +7,7 @@
 ;; Traefik.  Then, step by step:
 ;;
 ;;   - the Traefik probe reads both services, in whole numbers
-;;   - the page says that one suffers, and puts it first
+;;   - the page says which pledge is at risk, that one service suffers, and puts it first
 ;;   - RET on it shows the signal beyond its limit
 ;;   - if Prometheus stops answering, the page says the reading is stale
 ;;
@@ -39,8 +39,8 @@
 
 (defun limes-roundtrip--settled (readings)
   "Non-nil once READINGS has both services with their errors measured."
-  (and (nth 2 (assoc "good@file" readings))
-       (nth 2 (assoc "bad@file" readings))))
+  (and (nth 2 (assoc "good" readings))
+       (nth 2 (assoc "bad" readings))))
 
 (defun limes-roundtrip--caption (seen row)
   (nth 1 (assoc row (plist-get seen :rows))))
@@ -52,6 +52,11 @@
         (scalpello-limes-window "1m")
         (scalpello-limes-max-errors 10)
         (scalpello-limes-max-duration 500)
+        ;; Traefik calls them good@file and bad@file; the stacks would call them good and bad
+        (scalpello-limes-probes
+         (mapcar (lambda (probe) (append probe '(:component "\\`\\(.*\\)@file\\'")))
+                 scalpello-limes-probes))
+        (scalpello-limes-pledges '(("serve" "good" "bad") ("answer" "good") ("archive" "vault")))
         (tries 0)
         readings)
     (message "1. the Traefik probe reads the edge")
@@ -60,12 +65,12 @@
       (setq tries (1+ tries))
       (sleep-for limes-roundtrip-rest))
     (message "        %S" readings)
-    (pcase-let ((`(,_ ,rate ,errors ,duration) (assoc "good@file" readings)))
+    (pcase-let ((`(,_ ,rate ,errors ,duration) (assoc "good" readings)))
       (limes-roundtrip--check "good has traffic" (and rate (> rate 0)) rate)
       (limes-roundtrip--check "good fails no request" (eql errors 0) errors)
       (limes-roundtrip--check "good has a p95, in milliseconds"
                               (and duration (< duration 500)) duration))
-    (pcase-let ((`(,_ ,rate ,errors ,_) (assoc "bad@file" readings)))
+    (pcase-let ((`(,_ ,rate ,errors ,_) (assoc "bad" readings)))
       (limes-roundtrip--check "bad has traffic" (and rate (> rate 0)) rate)
       (limes-roundtrip--check "bad fails every request" (eql errors 1000) errors))
 
@@ -73,32 +78,39 @@
     (with-current-buffer (let ((inhibit-message t)) (scalpello-limes))
       (let ((seen (scalpello-app-look)))
         (message "%s" (buffer-substring-no-properties (point-min) (point-max)))
-        (limes-roundtrip--check "the title counts one suffering"
-                                (string-prefix-p "1 suffering, of " (plist-get seen :title))
+        (limes-roundtrip--check "the title counts what is at stake, then who suffers"
+                                (string-prefix-p "1 pledge at risk, 1 pledge unvouched, 1 suffering, of "
+                                                 (plist-get seen :title))
                                 (plist-get seen :title))
-        (limes-roundtrip--check "bad is the first row" (equal (plist-get seen :point) "bad@file")
+        (limes-roundtrip--check "the pledge that needs bad is at risk; the others are told apart"
+                                (equal (seq-take (cdr (split-string (buffer-string) "\n")) 3)
+                                       '("«serve» is at risk: bad suffering"
+                                         "«archive» cannot be vouched for: vault is not at the edge"
+                                         "«answer» holds"))
+                                (seq-take (cdr (split-string (buffer-string) "\n")) 3))
+        (limes-roundtrip--check "bad is the first row" (equal (plist-get seen :point) "bad")
                                 (plist-get seen :point))
         (limes-roundtrip--check "bad suffers of its errors"
                                 (string-match-p "suffering +errors 100\\.0%, limit 1\\.0%"
-                                                (or (limes-roundtrip--caption seen "bad@file") ""))
-                                (limes-roundtrip--caption seen "bad@file"))
+                                                (or (limes-roundtrip--caption seen "bad") ""))
+                                (limes-roundtrip--caption seen "bad"))
         (limes-roundtrip--check "good is fine"
                                 (string-match-p " fine +errors 0\\.0%"
-                                                (or (limes-roundtrip--caption seen "good@file") ""))
-                                (limes-roundtrip--caption seen "good@file")))
+                                                (or (limes-roundtrip--caption seen "good") ""))
+                                (limes-roundtrip--caption seen "good")))
 
       (message "3. RET on the one that suffers")
-      (let ((seen (let ((inhibit-message t)) (scalpello-app-press "RET" "bad@file"))))
+      (let ((seen (let ((inhibit-message t)) (scalpello-app-press "RET" "bad"))))
         (limes-roundtrip--check "its errors are beyond the limit"
                                 (string-match-p "errors +100\\.0% +limit 1\\.0% +beyond"
-                                                (or (limes-roundtrip--caption seen "bad@file/errors") ""))
-                                (limes-roundtrip--caption seen "bad@file/errors")))
+                                                (or (limes-roundtrip--caption seen "bad/errors") ""))
+                                (limes-roundtrip--caption seen "bad/errors")))
 
       (message "4. Prometheus stops answering")
       (let* ((scalpello-limes-prometheus "http://127.0.0.1:9")
              (seen (let ((inhibit-message t)) (scalpello-app-press "g"))))
         (limes-roundtrip--check "the page keeps the reading, and says it is stale"
-                                (string-match-p "\\`1 suffering, of .* (stale: Prometheus does not answer"
+                                (string-match-p " 1 suffering, of .* (stale: Prometheus does not answer"
                                                 (plist-get seen :title))
                                 (plist-get seen :title)))))
   (message "%s" (if (zerop limes-roundtrip--failures)

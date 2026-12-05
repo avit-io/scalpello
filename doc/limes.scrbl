@@ -116,8 +116,33 @@ parola, mai soltanto un colore.
 
 Questo non tocca il modo in cui il modello cambia. Un componente è una
 funzione da dati a un pezzo di pagina: non ha uno stato suo, né un giro
-suo. Le issue stanno ancora su uno schermo semplice, con le colonne
-contate a mano, e convivono: uno schermo è la pagina più povera.
+suo. Con gli stessi componenti sono scritte ora le issue e la pagina
+delle opere su più cluster (@key{C-z k}), che ha chiesto al vocabolario
+una cosa sola in più: una riga con i nomi delle colonne.
+
+@section{Le promesse, dal confine}
+
+Sapere quale servizio soffre non basta: chi è di turno vuole sapere che
+cosa è in gioco. Le opere, nel loro repository, dichiarano che cosa
+promettono e di quali componenti hanno bisogno: «vendere» vuole le api e
+la cassa. È scritto una volta sola, nella carta delle opere, e si guarda
+da due parti: dai cluster, per sapere se ogni componente è dichiarato e
+risponde, e da qui, dal confine, per sapere se qualcuno di quelli soffre
+dove lo incontrano gli utenti.
+
+@(excerpt limes "pledges")
+
+Una promessa è @emph{a rischio} se un servizio che le serve soffre o non
+riceve più nessuno; @emph{senza garante} se uno non si vede, perché al
+confine non c'è o nessuna sonda lo misura; altrimenti @emph{tiene}. Come
+per i servizi, non si può dire che una promessa è a rischio senza dire
+per colpa di chi. Sulla pagina stanno sotto il titolo, le più urgenti
+per prime, e il titolo le conta prima dei servizi.
+
+Perché i nomi tornino, una sonda può dire come dal nome che Prometheus
+conosce si ricava quello che conoscono le opere: è la sua
+@tt{:component}. Le promesse si leggono dalla carta
+(@tt{scalpello-limes-charter}) o si scrivono a mano.
 
 @section{Le sonde}
 
@@ -171,11 +196,9 @@ ritorna in tutte vale la pena di guardarlo.
         sa misurare. Ciò che non è dichiarato non si presume: è
         «inesprimibile» in un caso, «cieco» nell'altro.}
   @item{@bold{L'elenco che si apre.} Righe con una chiave, @key{RET} che
-        ne apre una, @key{g} che rilegge: le issue e Limes hanno la
-        stessa pagina, e anche questa ora è dell'SDK
-        (@tt{sdk/listing.rkt}). Il kernel ha fatto da testimone: dopo lo
-        spostamento le sessioni dimostrate delle due applicazioni sono
-        passate senza cambiare un carattere.}
+        ne apre una, @key{g} che rilegge: le issue, Limes e le opere
+        hanno la stessa pagina, e ora è dell'SDK, insieme al posto di
+        ogni cosa (@tt{sdk/layout.rkt}).}
   @item{@bold{Il mondo finto.} Sessioni dimostrate, e un test che
         confronta ciò che è dimostrato con ciò che Emacs fa davvero: tre
         volte lo stesso test.}]
@@ -185,14 +208,13 @@ ritorna in tutte vale la pena di guardarlo.
 Dell'allineamento ci sono esempi, non un teorema: per bottega le
 stringhe vengono da fuori, e ciò che si può dimostrare per ogni tabella
 è la parte fatta di numeri, che non è ancora scritta. Il vocabolario dei
-componenti è piccolo (intestazione, nota, tabella con dettagli) e
-crescerà solo quando una pagina vera lo chiederà: la prossima è la vista
-delle opere su più cluster. L'obiettivo è uno per tutti i servizi. La pagina si rilegge quando lo si
+componenti è piccolo (intestazione, nota, tabella con dettagli) e cresce
+solo quando una pagina vera lo chiede. L'obiettivo è uno per tutti i
+servizi. La pagina si rilegge quando lo si
 chiede, e aspetta Prometheus mentre lo fa. Da una riga non si arriva
 ancora alla domanda che l'ha prodotta, né a un intervallo di tempo
-diverso. E Limes non sa
-niente delle opere: quando saprà che «vendere» ha bisogno della cassa,
-potrà dire non solo quale servizio soffre, ma quale promessa è in pericolo.
+diverso. La pagina delle opere per ora guarda soltanto: cambiare ciò che
+è dichiarato si fa ancora chiamando una funzione.
 
 @section{Esercizi}
 

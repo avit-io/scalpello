@@ -1,6 +1,6 @@
 #lang bottega
 (require bottega/lib/text "../sdk/position.rkt" "../sdk/app.rkt" "../sdk/boundary.rkt"
-         "../sdk/listing.rkt" "../sdk/session.rkt")
+         "../sdk/layout.rkt" "../sdk/session.rkt")
 ; The issues, from Emacs: the first application written on the layer of sdk/app.rkt.
 ; A list of issues; RET opens one, s moves it to another status, g reloads.
 ; There is no network here: the shell offers two services, "jira/list" and "jira/move", and
@@ -228,39 +228,41 @@
 
 ; --- rendering ---
 
-(claim issue-row (→ Issue (Row Message)))
-(define (issue-row i)
-  (row (Issue.id i)
-       (concat (pad (Issue.id i) 6)
-               (concat (pad (name-of (Issue.status i)) 14) (Issue.title i)))
-       (list (action "RET" "open" (open (Issue.id i)))
-             (action "s" "move" (move (Issue.id i))))))
-
-(claim issue-details (→ Issue (List (Row Message))))
-(define (issue-details i)
-  (list (row (concat (Issue.id i) "/description")
-             (concat "      " (Issue.description i))
-             nil)))
-
-(claim issue-id (→ Issue String))
-(define (issue-id i) (Issue.id i))
+; What a status means for whoever looks: only what is finished stands out.
+(claim status-tone (→ Status Tone))
+(define (status-tone s)
+  (match s
+    (done good)
+    (_ neutral)))
 
 ; §render
-(claim render (→ Model (Screen Message)))
-(define (render m)
-  (screen "My issues"
-           (listing issue-id issue-row issue-details (Model.items m) (Model.opened m))
-           (list (action "g" "reload" reload))))
+; An issue on the page: its key, its status, its title; below, when open, its description.
+(claim issue-entry (→ Issue (Entry Message)))
+(define (issue-entry i)
+  (entry (item (Issue.id i)
+               (list (plain (Issue.id i))
+                     (toned (status-tone (Issue.status i)) (name-of (Issue.status i)))
+                     (plain (Issue.title i)))
+               (list (action "RET" "open" (open (Issue.id i)))
+                     (action "s" "move" (move (Issue.id i)))))
+         (list (item (concat (Issue.id i) "/description")
+                     (list (plain (Issue.description i)))
+                     nil))))
 
-; This application still lays out its rows by itself, on a plain screen.
-(claim render-page (→ Model (Page Message)))
-(define (render-page m) (screen-page (render m)))
+(claim view (→ Model (Layout Message)))
+(define (view m)
+  (layout (list (heading (plain "My issues"))
+                (table nil (map issue-entry (Model.items m)) (Model.opened m)))
+          (list (action "g" "reload" reload))))
+
+(claim render (→ Model (Page Message)))
+(define (render m) (lay-out (view m)))
 
 (claim jira (App Model Message))
 (define jira
   (app (step (model nil nothing nothing) (list (call "list" "jira/list" nil)))
        update
-       render-page
+       render
        from-world))
 ; §
 
@@ -313,19 +315,19 @@
 ; At start the application asks for the list, and shows it.
 (claim at-start-up
   (≡ (session jira fake-jira nil)
-     "My issues\nAV-1  to do         The site does not build\nAV-2  in progress   The logo is crooked\nAV-3  done          Write the README"))
+     "My issues\nAV-1  to do        The site does not build\nAV-2  in progress  The logo is crooked\nAV-3  done         Write the README"))
 (define at-start-up auto)
 
 ; RET on an issue shows its description.
 (claim one-opened
   (≡ (session jira fake-jira (list (open "AV-2")))
-     "My issues\nAV-1  to do         The site does not build\nAV-2  in progress   The logo is crooked\n      The sphere sticks out of the block.\nAV-3  done          Write the README"))
+     "My issues\nAV-1  to do        The site does not build\nAV-2  in progress  The logo is crooked\n    The sphere sticks out of the block.\nAV-3  done         Write the README"))
 (define one-opened auto)
 
 ; s moves it: it asks where, the world confirms, the list changes and it says so.
 (claim one-moved
   (≡ (session jira fake-jira (list (move "AV-1")))
-     "My issues\nAV-1  in progress   The site does not build\nAV-2  in progress   The logo is crooked\nAV-3  done          Write the README\n» AV-1: now «in progress»"))
+     "My issues\nAV-1  in progress  The site does not build\nAV-2  in progress  The logo is crooked\nAV-3  done         Write the README\n» AV-1: now «in progress»"))
 (define one-moved auto)
 ; §
 
@@ -333,12 +335,12 @@
 ; If the answer is a status one cannot go to, nothing is asked of the world.
 (claim no-skipping
   (≡ (session jira stubborn-jira (list (move "AV-1")))
-     "My issues\nAV-1  to do         The site does not build\nAV-2  in progress   The logo is crooked\nAV-3  done          Write the README\n» from «to do» one cannot go to «done»"))
+     "My issues\nAV-1  to do        The site does not build\nAV-2  in progress  The logo is crooked\nAV-3  done         Write the README\n» from «to do» one cannot go to «done»"))
 (define no-skipping auto)
 
 ; An issue that is done offers no status: the question is not even asked.
 (claim done-stays-done
   (≡ (session jira fake-jira (list (move "AV-3")))
-     "My issues\nAV-1  to do         The site does not build\nAV-2  in progress   The logo is crooked\nAV-3  done          Write the README\n» AV-3 is «done»: it does not move any more"))
+     "My issues\nAV-1  to do        The site does not build\nAV-2  in progress  The logo is crooked\nAV-3  done         Write the README\n» AV-3 is «done»: it does not move any more"))
 (define done-stays-done auto)
 ; §

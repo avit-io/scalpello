@@ -13,6 +13,7 @@
 ;;   where-it-hurts : (≡ (session watch bad-night nil) "1 suffering, 1 silent, 1 blind, 1 strained, of 5 services\ncheckout  suffering  errors 7.2%, limit 1.0%, and 1 more\nreports   silent     no request reaches it\nqueue     blind      no probe measures its errors or its duration\nsearch    strained   near the limit: errors 0.2%, p95 450ms, rate 300/min\napi       fine       errors 0.1%, p95 120ms, rate 720/min")
 ;;   one-opened : (≡ (session watch bad-night (:: (open "checkout") nil)) "1 suffering, 1 silent, 1 blind, 1 strained, of 5 services\ncheckout  suffering  errors 7.2%, limit 1.0%, and 1 more\n    rate    90/min\n    errors  7.2%    limit 1.0%   beyond\n    p95     840ms   limit 500ms  beyond\nreports   silent     no request reaches it\nqueue     blind      no probe measures its errors or its duration\nsearch    strained   near the limit: errors 0.2%, p95 450ms, rate 300/min\napi       fine       errors 0.1%, p95 120ms, rate 720/min")
 ;;   not-reachable : (≡ (session watch no-prometheus nil) "The limes cannot be read: connection refused\n» the limes cannot be read: connection refused")
+;;   what-is-at-stake : (≡ (session guard bad-night nil) "2 pledges at risk, 1 pledge unvouched, 1 suffering, 1 silent, 1 blind, 1 strained, of 5 services\n«sell» is at risk: checkout suffering\n«report» is at risk: reports silent\n«archive» cannot be vouched for: vault is not at the edge\n«find» holds\ncheckout  suffering  errors 7.2%, limit 1.0%, and 1 more\nreports   silent     no request reaches it\nqueue     blind      no probe measures its errors or its duration\nsearch    strained   near the limit: errors 0.2%, p95 450ms, rate 300/min\napi       fine       errors 0.1%, p95 120ms, rate 720/min")
 ;;   Finding.beyond : (Π ((%r Finding)) (So (<? (Finding.limit %r) (Finding.value %r))))
 
 ;;; Code:
@@ -151,7 +152,7 @@
 
 (defun scalpello-limes-core-from-readings (a_96)
   (let* ((s_97 a_96))
-    (scalpello-limes-core--from-readings/match5076
+    (scalpello-limes-core--from-readings/match4728
       s_97
       (scalpello-limes-core--all-of
         (lambda (a_98) (scalpello-limes-core-reading-from a_98))
@@ -174,6 +175,7 @@
           (list
             'model
             (scalpello-limes-core-Model.objective s_107)
+            (scalpello-limes-core-Model.pledges s_107)
             (list s_108)
             nil
             (scalpello-limes-core-Model.opened s_107))
@@ -185,6 +187,7 @@
           (list
             'model
             (scalpello-limes-core-Model.objective s_109)
+            (scalpello-limes-core-Model.pledges s_109)
             (scalpello-limes-core-Model.readings s_109)
             (list s_110)
             (scalpello-limes-core-Model.opened s_109))
@@ -198,6 +201,7 @@
           (list
             'model
             (scalpello-limes-core-Model.objective s_111)
+            (scalpello-limes-core-Model.pledges s_111)
             (scalpello-limes-core-Model.readings s_111)
             (list "the answer does not have the shape of a list of readings")
             (scalpello-limes-core-Model.opened s_111))
@@ -209,6 +213,7 @@
           (list
             'model
             (scalpello-limes-core-Model.objective s_112)
+            (scalpello-limes-core-Model.pledges s_112)
             (scalpello-limes-core-Model.readings s_112)
             (scalpello-limes-core-Model.trouble s_112)
             (scalpello-limes-core--toggle s_113 (scalpello-limes-core-Model.opened s_112)))
@@ -382,7 +387,7 @@
   (let* ((s_175 a_172) (s_176 a_173) (s_177 a_174))
     (cons
       (scalpello-limes-core--plain (scalpello-limes-core-signal-name s_175))
-      (scalpello-limes-core--signal-cells/match5345 s_175 s_176 s_177 s_177 s_176))))
+      (scalpello-limes-core--signal-cells/match4997 s_175 s_176 s_177 s_177 s_176))))
 
 (defun scalpello-limes-core-signal-items (a_178 a_179)
   (let* ((s_180 a_178) (s_181 a_179))
@@ -441,150 +446,359 @@
           nil))
       (scalpello-limes-core-signal-items s_184 s_185))))
 
-(defun scalpello-limes-core-ranked? (a_186 a_187 a_188)
-  (let* ((s_189 a_186) (s_190 a_187) (s_191 a_188))
-    (scalpello-limes-core--nat=? (scalpello-limes-core-rank s_189 s_191) s_190)))
+(defun scalpello-limes-core-find-reading (a_186 a_187)
+  (cond
+    ((null a_187) nil)
+    ((consp a_187)
+      (let* ((s_189 a_186) (s_190 (car a_187)) (s_191 (cdr a_187)))
+        (if (scalpello-limes-core--same? s_189 (scalpello-limes-core-Reading.service s_190))
+          (list s_190)
+          (scalpello-limes-core-find-reading s_189 s_191))))
+    (t (error "bottega: find-reading has no case for these arguments"))))
 
-(defun scalpello-limes-core-count (a_192 a_193 a_194)
-  (let* ((s_195 a_192) (s_196 a_193) (s_197 a_194))
+(defun scalpello-limes-core-sight-of (a_192 a_193)
+  (cond
+    ((and (consp a_193) (eq (car a_193) 'suffering))
+      (let* ((s_194 a_192)) (list 'endangers (scalpello-limes-core--concat s_194 " suffering"))))
+    ((and (consp a_193) (eq (car a_193) 'silent))
+      (let* ((s_197 a_192)) (list 'endangers (scalpello-limes-core--concat s_197 " silent"))))
+    ((and (consp a_193) (eq (car a_193) 'blind))
+      (let* ((s_198 a_192)) (list 'hides (scalpello-limes-core--concat s_198 " is blind"))))
+    (t (list 'vouches))))
+
+(defun scalpello-limes-core-sight (a_201 a_202 a_203)
+  (cond
+    ((null a_203)
+      (let* ((s_205 a_202))
+        (list 'hides (scalpello-limes-core--concat s_205 " is not at the edge"))))
+    ((consp a_203)
+      (let* ((s_206 a_201) (s_207 a_202) (s_208 (car a_203)))
+        (scalpello-limes-core-sight-of s_207 (scalpello-limes-core-judge s_206 s_208))))
+    (t (error "bottega: sight has no case for these arguments"))))
+
+(defun scalpello-limes-core-if-danger (a_209 a_210)
+  (cond
+    ((and (consp a_209) (eq (car a_209) 'endangers))
+      (let* ((s_211 (nth 1 a_209)) (s_212 a_210)) (cons s_211 s_212)))
+    (t (let* ((s_214 a_210)) s_214))))
+
+(defun scalpello-limes-core-dangers (a_215 a_216 a_217)
+  (cond
+    ((null a_216) nil)
+    ((consp a_216)
+      (let* ((s_220 a_215) (s_221 (car a_216)) (s_222 (cdr a_216)) (s_223 a_217))
+        (scalpello-limes-core-if-danger
+          (scalpello-limes-core-sight
+            s_220
+            s_221
+            (scalpello-limes-core-find-reading s_221 s_223))
+          (scalpello-limes-core-dangers s_220 s_222 s_223))))
+    (t (error "bottega: dangers has no case for these arguments"))))
+
+(defun scalpello-limes-core-if-hidden (a_224 a_225)
+  (cond
+    ((and (consp a_224) (eq (car a_224) 'hides))
+      (let* ((s_226 (nth 1 a_224)) (s_227 a_225)) (cons s_226 s_227)))
+    (t (let* ((s_229 a_225)) s_229))))
+
+(defun scalpello-limes-core-blind-spots (a_230 a_231 a_232)
+  (cond
+    ((null a_231) nil)
+    ((consp a_231)
+      (let* ((s_235 a_230) (s_236 (car a_231)) (s_237 (cdr a_231)) (s_238 a_232))
+        (scalpello-limes-core-if-hidden
+          (scalpello-limes-core-sight
+            s_235
+            s_236
+            (scalpello-limes-core-find-reading s_236 s_238))
+          (scalpello-limes-core-blind-spots s_235 s_237 s_238))))
+    (t (error "bottega: blind-spots has no case for these arguments"))))
+
+(defun scalpello-limes-core-standing-from (a_239 a_240 a_241)
+  (cond
+    ((consp a_240)
+      (let* ((s_242 a_239) (s_243 (car a_240)) (s_244 (cdr a_240)))
+        (list 'at-risk s_242 s_243 s_244)))
+    ((and (null a_240) (consp a_241))
+      (let* ((s_246 a_239) (s_247 (car a_241)) (s_248 (cdr a_241)))
+        (list 'unvouched s_246 s_247 s_248)))
+    ((and (null a_240) (null a_241)) (let* ((s_249 a_239)) (list 'kept s_249)))
+    (t (error "bottega: standing-from has no case for these arguments"))))
+
+(defun scalpello-limes-core-standing (a_250 a_251 a_252)
+  (let* ((s_253 a_250) (s_254 a_251) (s_255 a_252))
+    (scalpello-limes-core-standing-from
+      (scalpello-limes-core--Pledge.name s_255)
+      (scalpello-limes-core-dangers s_253 (scalpello-limes-core--Pledge.requires s_255) s_254)
+      (scalpello-limes-core-blind-spots
+        s_253
+        (scalpello-limes-core--Pledge.requires s_255)
+        s_254))))
+
+(defun scalpello-limes-core-standing-note (a_256)
+  (cond
+    ((and (consp a_256) (eq (car a_256) 'at-risk))
+      (let* ((s_257 (nth 1 a_256)) (s_258 (nth 2 a_256)) (s_259 (nth 3 a_256)))
+        (scalpello-limes-core--toned
+          (list 'bad)
+          (scalpello-limes-core--concat
+            "«"
+            (scalpello-limes-core--concat
+              s_257
+              (scalpello-limes-core--concat
+                "» is at risk: "
+                (scalpello-limes-core-join-with ", " (cons s_258 s_259))))))))
+    ((and (consp a_256) (eq (car a_256) 'unvouched))
+      (let* ((s_260 (nth 1 a_256)) (s_261 (nth 2 a_256)) (s_262 (nth 3 a_256)))
+        (scalpello-limes-core--toned
+          (list 'caution)
+          (scalpello-limes-core--concat
+            "«"
+            (scalpello-limes-core--concat
+              s_260
+              (scalpello-limes-core--concat
+                "» cannot be vouched for: "
+                (scalpello-limes-core-join-with ", " (cons s_261 s_262))))))))
+    ((and (consp a_256) (eq (car a_256) 'kept))
+      (let* ((s_263 (nth 1 a_256)))
+        (scalpello-limes-core--toned
+          (list 'good)
+          (scalpello-limes-core--concat "«" (scalpello-limes-core--concat s_263 "» holds")))))
+    (t (error "bottega: standing-note has no case for these arguments"))))
+
+(defun scalpello-limes-core-standing-rank (a_264)
+  (cond
+    ((and (consp a_264) (eq (car a_264) 'at-risk)) 0)
+    ((and (consp a_264) (eq (car a_264) 'unvouched)) 1)
+    ((and (consp a_264) (eq (car a_264) 'kept)) 2)
+    (t (error "bottega: standing-rank has no case for these arguments"))))
+
+(defun scalpello-limes-core-standings (a_272 a_273 a_274)
+  (cond
+    ((null a_274) nil)
+    ((consp a_274)
+      (let* ((s_277 a_272) (s_278 a_273) (s_279 (car a_274)) (s_280 (cdr a_274)))
+        (cons
+          (scalpello-limes-core-standing s_277 s_278 s_279)
+          (scalpello-limes-core-standings s_277 s_278 s_280))))
+    (t (error "bottega: standings has no case for these arguments"))))
+
+(defun scalpello-limes-core-standing-ranked? (a_281 a_282)
+  (let* ((s_283 a_281) (s_284 a_282))
+    (scalpello-limes-core--nat=? (scalpello-limes-core-standing-rank s_284) s_283)))
+
+(defun scalpello-limes-core-count-standing (a_285 a_286)
+  (let* ((s_287 a_285) (s_288 a_286))
     (scalpello-limes-core--length
       (scalpello-limes-core--filter
-        (lambda (a_198) (scalpello-limes-core-ranked? s_195 s_196 a_198))
-        s_197))))
+        (lambda (a_289) (scalpello-limes-core-standing-ranked? s_287 a_289))
+        s_288))))
 
-(defun scalpello-limes-core-part (a_199 a_200)
-  (let* ((s_201 a_199) (s_202 a_200))
-    (if (scalpello-limes-core--nat=? s_201 0)
+(defun scalpello-limes-core-ranked? (a_290 a_291 a_292)
+  (let* ((s_293 a_290) (s_294 a_291) (s_295 a_292))
+    (scalpello-limes-core--nat=? (scalpello-limes-core-rank s_293 s_295) s_294)))
+
+(defun scalpello-limes-core-count (a_296 a_297 a_298)
+  (let* ((s_299 a_296) (s_300 a_297) (s_301 a_298))
+    (scalpello-limes-core--length
+      (scalpello-limes-core--filter
+        (lambda (a_302) (scalpello-limes-core-ranked? s_299 s_300 a_302))
+        s_301))))
+
+(defun scalpello-limes-core-part (a_303 a_304)
+  (let* ((s_305 a_303) (s_306 a_304))
+    (if (scalpello-limes-core--nat=? s_305 0)
       nil
       (cons
         (scalpello-limes-core--concat
-          (scalpello-limes-core--show s_201)
-          (scalpello-limes-core--concat " " s_202))
+          (scalpello-limes-core--show s_305)
+          (scalpello-limes-core--concat " " s_306))
         nil))))
 
-(defun scalpello-limes-core-summary (a_203 a_204)
+(defun scalpello-limes-core-summary (a_307 a_308)
   (cond
-    ((null a_204)
-      (let* ((s_205 a_203))
-        (if (scalpello-limes-core--nat=? s_205 0)
+    ((null a_308)
+      (let* ((s_309 a_307))
+        (if (scalpello-limes-core--nat=? s_309 0)
           "The limes is empty: no service was read"
           (scalpello-limes-core--concat
             "All is well: "
             (scalpello-limes-core--concat
-              (scalpello-limes-core--show s_205)
+              (scalpello-limes-core--show s_309)
               " services within their objectives")))))
-    ((consp a_204)
-      (let* ((s_206 a_203) (s_207 (car a_204)) (s_208 (cdr a_204)))
+    ((consp a_308)
+      (let* ((s_310 a_307) (s_311 (car a_308)) (s_312 (cdr a_308)))
         (scalpello-limes-core--concat
-          (scalpello-limes-core-join-with ", " (cons s_207 s_208))
+          (scalpello-limes-core-join-with ", " (cons s_311 s_312))
           (scalpello-limes-core--concat
             ", of "
-            (scalpello-limes-core--concat (scalpello-limes-core--show s_206) " services")))))
+            (scalpello-limes-core--concat (scalpello-limes-core--show s_310) " services")))))
     (t (error "bottega: summary has no case for these arguments"))))
 
-(defun scalpello-limes-core-headline-of (a_209 a_210)
-  (let* ((s_211 a_209) (s_212 a_210))
-    (scalpello-limes-core-summary
-      (scalpello-limes-core--length s_212)
-      (scalpello-limes-core--++
-        (scalpello-limes-core-part (scalpello-limes-core-count s_211 0 s_212) "suffering")
-        (scalpello-limes-core--++
-          (scalpello-limes-core-part (scalpello-limes-core-count s_211 1 s_212) "silent")
-          (scalpello-limes-core--++
-            (scalpello-limes-core-part (scalpello-limes-core-count s_211 2 s_212) "blind")
-            (scalpello-limes-core-part (scalpello-limes-core-count s_211 3 s_212) "strained")))))))
+(defun scalpello-limes-core-pledge-part (a_313 a_314)
+  (let* ((s_315 a_313) (s_316 a_314))
+    (if (scalpello-limes-core--nat=? s_315 0)
+      nil
+      (cons
+        (scalpello-limes-core--concat
+          (scalpello-limes-core--show s_315)
+          (scalpello-limes-core--concat
+            (if (scalpello-limes-core--nat=? s_315 1) " pledge " " pledges ")
+            s_316))
+        nil))))
 
-(defun scalpello-limes-core-worst-tone (a_213 a_214)
-  (let* ((s_215 a_213) (s_216 a_214))
-    (if (scalpello-limes-core--nat=? (scalpello-limes-core-count s_215 0 s_216) 0)
-      (if (scalpello-limes-core--nat=? (scalpello-limes-core--+ (scalpello-limes-core-count s_215 1 s_216) (scalpello-limes-core--+ (scalpello-limes-core-count s_215 2 s_216) (scalpello-limes-core-count s_215 3 s_216))) 0)
+(defun scalpello-limes-core-headline-of (a_317 a_318 a_319)
+  (let* ((s_320 a_317) (s_321 a_318) (s_322 a_319))
+    (scalpello-limes-core-summary
+      (scalpello-limes-core--length s_322)
+      (scalpello-limes-core--++
+        (scalpello-limes-core-pledge-part
+          (scalpello-limes-core-count-standing 0 s_321)
+          "at risk")
+        (scalpello-limes-core--++
+          (scalpello-limes-core-pledge-part
+            (scalpello-limes-core-count-standing 1 s_321)
+            "unvouched")
+          (scalpello-limes-core--++
+            (scalpello-limes-core-part (scalpello-limes-core-count s_320 0 s_322) "suffering")
+            (scalpello-limes-core--++
+              (scalpello-limes-core-part (scalpello-limes-core-count s_320 1 s_322) "silent")
+              (scalpello-limes-core--++
+                (scalpello-limes-core-part (scalpello-limes-core-count s_320 2 s_322) "blind")
+                (scalpello-limes-core-part
+                  (scalpello-limes-core-count s_320 3 s_322)
+                  "strained")))))))))
+
+(defun scalpello-limes-core-worst-tone (a_323 a_324 a_325)
+  (let* ((s_326 a_323) (s_327 a_324) (s_328 a_325))
+    (if (scalpello-limes-core--nat=? (scalpello-limes-core--+ (scalpello-limes-core-count s_326 0 s_328) (scalpello-limes-core-count-standing 0 s_327)) 0)
+      (if (scalpello-limes-core--nat=? (scalpello-limes-core--+ (scalpello-limes-core-count-standing 1 s_327) (scalpello-limes-core--+ (scalpello-limes-core-count s_326 1 s_328) (scalpello-limes-core--+ (scalpello-limes-core-count s_326 2 s_328) (scalpello-limes-core-count s_326 3 s_328)))) 0)
         (list 'good)
         (list 'caution))
       (list 'bad))))
 
-(defun scalpello-limes-core-headline (a_217)
-  (let* ((s_218 a_217))
-    (scalpello-limes-core--headline/match5647
-      s_218
-      (scalpello-limes-core-Model.readings s_218)
-      (scalpello-limes-core-Model.trouble s_218))))
+(defun scalpello-limes-core-standings-of (a_329 a_330)
+  (let* ((s_331 a_329) (s_332 a_330))
+    (scalpello-limes-core-standings
+      (scalpello-limes-core-Model.objective s_331)
+      s_332
+      (scalpello-limes-core-Model.pledges s_331))))
 
-(defun scalpello-limes-core-readings-or-none (a_219)
+(defun scalpello-limes-core-headline (a_333)
+  (let* ((s_334 a_333))
+    (scalpello-limes-core--headline/match5712
+      s_334
+      (scalpello-limes-core-Model.readings s_334)
+      (scalpello-limes-core-Model.trouble s_334))))
+
+(defun scalpello-limes-core-readings-or-none (a_335)
   (cond
-    ((null a_219) nil)
-    ((consp a_219) (let* ((s_220 (car a_219))) s_220))
+    ((null a_335) nil)
+    ((consp a_335) (let* ((s_336 (car a_335))) s_336))
     (t (error "bottega: readings-or-none has no case for these arguments"))))
 
-(defun scalpello-limes-core-entries-of (a_221 a_222)
+(defun scalpello-limes-core-entries-of (a_337 a_338)
   (cond
-    ((null a_222) nil)
-    ((consp a_222)
-      (let* ((s_224 a_221) (s_225 (car a_222)) (s_226 (cdr a_222)))
+    ((null a_338) nil)
+    ((consp a_338)
+      (let* ((s_340 a_337) (s_341 (car a_338)) (s_342 (cdr a_338)))
         (cons
-          (scalpello-limes-core-reading-entry s_224 s_225)
-          (scalpello-limes-core-entries-of s_224 s_226))))
+          (scalpello-limes-core-reading-entry s_340 s_341)
+          (scalpello-limes-core-entries-of s_340 s_342))))
     (t (error "bottega: entries-of has no case for these arguments"))))
 
-(defun scalpello-limes-core-view (a_227)
-  (let* ((s_228 a_227))
+(defun scalpello-limes-core-urgent-first (a_343)
+  (let* ((s_344 a_343))
+    (scalpello-limes-core--++
+      (scalpello-limes-core--filter
+        (let ((p_345 0)) (lambda (a_346) (scalpello-limes-core-standing-ranked? p_345 a_346)))
+        s_344)
+      (scalpello-limes-core--++
+        (scalpello-limes-core--filter
+          (let ((p_347 1)) (lambda (a_348) (scalpello-limes-core-standing-ranked? p_347 a_348)))
+          s_344)
+        (scalpello-limes-core--filter
+          (let ((p_349 2)) (lambda (a_350) (scalpello-limes-core-standing-ranked? p_349 a_350)))
+          s_344)))))
+
+(defun scalpello-limes-core-pledge-notes (a_351)
+  (cond
+    ((null a_351) nil)
+    ((consp a_351)
+      (let* ((s_352 (car a_351)) (s_353 (cdr a_351)))
+        (cons
+          (list 'note (scalpello-limes-core-standing-note s_352))
+          (scalpello-limes-core-pledge-notes s_353))))
+    (t (error "bottega: pledge-notes has no case for these arguments"))))
+
+(defun scalpello-limes-core-view (a_354)
+  (let* ((s_355 a_354))
     (list
       'layout
       (cons
-        (list 'heading (scalpello-limes-core-headline s_228))
-        (cons
-          (list
-            'table
-            (scalpello-limes-core-entries-of
-              (scalpello-limes-core-Model.objective s_228)
-              (scalpello-limes-core-worst-first
-                (scalpello-limes-core-Model.objective s_228)
+        (list 'heading (scalpello-limes-core-headline s_355))
+        (scalpello-limes-core--++
+          (scalpello-limes-core-pledge-notes
+            (scalpello-limes-core-urgent-first
+              (scalpello-limes-core-standings-of
+                s_355
                 (scalpello-limes-core-readings-or-none
-                  (scalpello-limes-core-Model.readings s_228))))
-            (scalpello-limes-core-Model.opened s_228))
-          nil))
+                  (scalpello-limes-core-Model.readings s_355)))))
+          (cons
+            (list
+              'table
+              nil
+              (scalpello-limes-core-entries-of
+                (scalpello-limes-core-Model.objective s_355)
+                (scalpello-limes-core-worst-first
+                  (scalpello-limes-core-Model.objective s_355)
+                  (scalpello-limes-core-readings-or-none
+                    (scalpello-limes-core-Model.readings s_355))))
+              (scalpello-limes-core-Model.opened s_355))
+            nil)))
       (cons (list 'action "g" "reload" (list 'reload)) nil))))
 
-(defun scalpello-limes-core-render (a_229)
-  (let* ((s_230 a_229)) (scalpello-limes-core--lay-out (scalpello-limes-core-view s_230))))
+(defun scalpello-limes-core-render (a_356)
+  (let* ((s_357 a_356)) (scalpello-limes-core--lay-out (scalpello-limes-core-view s_357))))
 
-(defun scalpello-limes-core-limes (a_231 a_232)
-  (let* ((s_233 a_231) (s_234 a_232))
+(defun scalpello-limes-core-limes (a_358 a_359 a_360)
+  (let* ((s_361 a_358) (s_362 a_359) (s_363 a_360))
     (list
       'app
       (list
         'step
-        (list 'model (list 'objective s_233 s_234) nil nil nil)
+        (list 'model (list 'objective s_361 s_362) s_363 nil nil nil)
         (cons (scalpello-limes-core-read-again) nil))
-      (lambda (a_235) (lambda (a_236) (scalpello-limes-core-update a_235 a_236)))
-      (lambda (a_237) (scalpello-limes-core-render a_237))
-      (lambda (a_238) (lambda (a_239) (scalpello-limes-core-from-world a_238 a_239))))))
+      (lambda (a_364) (lambda (a_365) (scalpello-limes-core-update a_364 a_365)))
+      (lambda (a_366) (scalpello-limes-core-render a_366))
+      (lambda (a_367) (lambda (a_368) (scalpello-limes-core-from-world a_367 a_368))))))
 
-(defun scalpello-limes-core-measure (a_240)
+(defun scalpello-limes-core-measure (a_369)
   (cond
-    ((null a_240) (list 'none))
-    ((consp a_240) (let* ((s_241 (car a_240))) (list 'number s_241)))
+    ((null a_369) (list 'none))
+    ((consp a_369) (let* ((s_370 (car a_369))) (list 'number s_370)))
     (t (error "bottega: measure has no case for these arguments"))))
 
-(defun scalpello-limes-core-entry (a_242 a_243 a_244 a_245)
-  (let* ((s_246 a_242) (s_247 a_243) (s_248 a_244) (s_249 a_245))
+(defun scalpello-limes-core-entry (a_371 a_372 a_373 a_374)
+  (let* ((s_375 a_371) (s_376 a_372) (s_377 a_373) (s_378 a_374))
     (list
       'cell
-      (list 'text s_246)
+      (list 'text s_375)
       (list
         'cell
-        (scalpello-limes-core-measure s_247)
+        (scalpello-limes-core-measure s_376)
         (list
           'cell
-          (scalpello-limes-core-measure s_248)
-          (list 'cell (scalpello-limes-core-measure s_249) (list 'none)))))))
+          (scalpello-limes-core-measure s_377)
+          (list 'cell (scalpello-limes-core-measure s_378) (list 'none)))))))
 
-(defun scalpello-limes-core-answering (a_250 a_251)
+(defun scalpello-limes-core-answering (a_379 a_380)
   (cond
-    ((and (consp a_251) (eq (car a_251) 'call)) (let* ((s_252 a_250)) (list s_252)))
+    ((and (consp a_380) (eq (car a_380) 'call)) (let* ((s_381 a_379)) (list s_381)))
     (t nil)))
 
-(defun scalpello-limes-core-quiet-evening (a_258)
-  (let* ((s_259 a_258))
+(defun scalpello-limes-core-quiet-evening (a_387)
+  (let* ((s_388 a_387))
     (scalpello-limes-core-answering
       (list
         'cell
@@ -596,10 +810,10 @@
             'cell
             (scalpello-limes-core-entry "search" (list 300) (list 2) (list 95))
             (list 'none))))
-      s_259)))
+      s_388)))
 
-(defun scalpello-limes-core-bad-night (a_260)
-  (let* ((s_261 a_260))
+(defun scalpello-limes-core-bad-night (a_389)
+  (let* ((s_390 a_389))
     (scalpello-limes-core-answering
       (list
         'cell
@@ -617,478 +831,532 @@
                 'cell
                 (scalpello-limes-core-entry "search" (list 300) (list 2) (list 450))
                 (list 'none))))))
-      s_261)))
+      s_390)))
 
-(defun scalpello-limes-core-no-prometheus (a_262)
-  (let* ((s_263 a_262))
-    (scalpello-limes-core-answering (list 'text "connection refused") s_263)))
+(defun scalpello-limes-core-no-prometheus (a_391)
+  (let* ((s_392 a_391))
+    (scalpello-limes-core-answering (list 'text "connection refused") s_392)))
 
-(defun scalpello-limes-core-watch () (scalpello-limes-core-limes 10 500))
+(defun scalpello-limes-core-pledge-named (a_393 a_394)
+  (let* ((s_395 a_393) (s_396 a_394)) (list 'pledge s_395 s_396)))
 
-(defun scalpello-limes-core-Finding.limit (a_264)
+(defun scalpello-limes-core-watch () (scalpello-limes-core-limes 10 500 nil))
+
+(defun scalpello-limes-core-guard ()
+  (scalpello-limes-core-limes
+    10
+    500
+    (cons
+      (list 'pledge "sell" (cons "api" (cons "checkout" nil)))
+      (cons
+        (list 'pledge "find" (cons "search" nil))
+        (cons
+          (list 'pledge "report" (cons "reports" (cons "queue" nil)))
+          (cons (list 'pledge "archive" (cons "api" (cons "vault" nil))) nil))))))
+
+(defun scalpello-limes-core-Finding.limit (a_397)
   (cond
-    ((and (consp a_264) (eq (car a_264) 'finding)) (let* ((s_267 (nth 3 a_264))) s_267))
+    ((and (consp a_397) (eq (car a_397) 'finding)) (let* ((s_400 (nth 3 a_397))) s_400))
     (t (error "bottega: Finding.limit has no case for these arguments"))))
 
-(defun scalpello-limes-core-Finding.signal (a_269)
+(defun scalpello-limes-core-Finding.signal (a_402)
   (cond
-    ((and (consp a_269) (eq (car a_269) 'finding)) (let* ((s_270 (nth 1 a_269))) s_270))
+    ((and (consp a_402) (eq (car a_402) 'finding)) (let* ((s_403 (nth 1 a_402))) s_403))
     (t (error "bottega: Finding.signal has no case for these arguments"))))
 
-(defun scalpello-limes-core-Finding.value (a_274)
+(defun scalpello-limes-core-Finding.value (a_407)
   (cond
-    ((and (consp a_274) (eq (car a_274) 'finding)) (let* ((s_276 (nth 2 a_274))) s_276))
+    ((and (consp a_407) (eq (car a_407) 'finding)) (let* ((s_409 (nth 2 a_407))) s_409))
     (t (error "bottega: Finding.value has no case for these arguments"))))
 
-(defun scalpello-limes-core-Model.objective (a_279)
+(defun scalpello-limes-core-Model.objective (a_412)
   (cond
-    ((and (consp a_279) (eq (car a_279) 'model)) (let* ((s_280 (nth 1 a_279))) s_280))
+    ((and (consp a_412) (eq (car a_412) 'model)) (let* ((s_413 (nth 1 a_412))) s_413))
     (t (error "bottega: Model.objective has no case for these arguments"))))
 
-(defun scalpello-limes-core-Model.opened (a_284)
+(defun scalpello-limes-core-Model.opened (a_418)
   (cond
-    ((and (consp a_284) (eq (car a_284) 'model)) (let* ((s_288 (nth 4 a_284))) s_288))
+    ((and (consp a_418) (eq (car a_418) 'model)) (let* ((s_423 (nth 5 a_418))) s_423))
     (t (error "bottega: Model.opened has no case for these arguments"))))
 
-(defun scalpello-limes-core-Model.readings (a_289)
+(defun scalpello-limes-core-Model.pledges (a_424)
   (cond
-    ((and (consp a_289) (eq (car a_289) 'model)) (let* ((s_291 (nth 2 a_289))) s_291))
+    ((and (consp a_424) (eq (car a_424) 'model)) (let* ((s_426 (nth 2 a_424))) s_426))
+    (t (error "bottega: Model.pledges has no case for these arguments"))))
+
+(defun scalpello-limes-core-Model.readings (a_430)
+  (cond
+    ((and (consp a_430) (eq (car a_430) 'model)) (let* ((s_433 (nth 3 a_430))) s_433))
     (t (error "bottega: Model.readings has no case for these arguments"))))
 
-(defun scalpello-limes-core-Model.trouble (a_294)
+(defun scalpello-limes-core-Model.trouble (a_436)
   (cond
-    ((and (consp a_294) (eq (car a_294) 'model)) (let* ((s_297 (nth 3 a_294))) s_297))
+    ((and (consp a_436) (eq (car a_436) 'model)) (let* ((s_440 (nth 4 a_436))) s_440))
     (t (error "bottega: Model.trouble has no case for these arguments"))))
 
-(defun scalpello-limes-core-Objective.max-duration (a_299)
+(defun scalpello-limes-core-Objective.max-duration (a_442)
   (cond
-    ((and (consp a_299) (eq (car a_299) 'objective)) (let* ((s_301 (nth 2 a_299))) s_301))
+    ((and (consp a_442) (eq (car a_442) 'objective)) (let* ((s_444 (nth 2 a_442))) s_444))
     (t (error "bottega: Objective.max-duration has no case for these arguments"))))
 
-(defun scalpello-limes-core-Objective.max-errors (a_302)
+(defun scalpello-limes-core-Objective.max-errors (a_445)
   (cond
-    ((and (consp a_302) (eq (car a_302) 'objective)) (let* ((s_303 (nth 1 a_302))) s_303))
+    ((and (consp a_445) (eq (car a_445) 'objective)) (let* ((s_446 (nth 1 a_445))) s_446))
     (t (error "bottega: Objective.max-errors has no case for these arguments"))))
 
-(defun scalpello-limes-core-Reading.duration (a_305)
+(defun scalpello-limes-core-Reading.duration (a_448)
   (cond
-    ((and (consp a_305) (eq (car a_305) 'reading)) (let* ((s_309 (nth 4 a_305))) s_309))
+    ((and (consp a_448) (eq (car a_448) 'reading)) (let* ((s_452 (nth 4 a_448))) s_452))
     (t (error "bottega: Reading.duration has no case for these arguments"))))
 
-(defun scalpello-limes-core-Reading.errors (a_310)
+(defun scalpello-limes-core-Reading.errors (a_453)
   (cond
-    ((and (consp a_310) (eq (car a_310) 'reading)) (let* ((s_313 (nth 3 a_310))) s_313))
+    ((and (consp a_453) (eq (car a_453) 'reading)) (let* ((s_456 (nth 3 a_453))) s_456))
     (t (error "bottega: Reading.errors has no case for these arguments"))))
 
-(defun scalpello-limes-core-Reading.rate (a_315)
+(defun scalpello-limes-core-Reading.rate (a_458)
   (cond
-    ((and (consp a_315) (eq (car a_315) 'reading)) (let* ((s_317 (nth 2 a_315))) s_317))
+    ((and (consp a_458) (eq (car a_458) 'reading)) (let* ((s_460 (nth 2 a_458))) s_460))
     (t (error "bottega: Reading.rate has no case for these arguments"))))
 
-(defun scalpello-limes-core-Reading.service (a_320)
+(defun scalpello-limes-core-Reading.service (a_463)
   (cond
-    ((and (consp a_320) (eq (car a_320) 'reading)) (let* ((s_321 (nth 1 a_320))) s_321))
+    ((and (consp a_463) (eq (car a_463) 'reading)) (let* ((s_464 (nth 1 a_463))) s_464))
     (t (error "bottega: Reading.service has no case for these arguments"))))
 
-(defun scalpello-limes-core-Signal.name (a_325)
+(defun scalpello-limes-core-Signal.name (a_468)
   (cond
-    ((and (consp a_325) (eq (car a_325) 'the-rate)) "the-rate")
-    ((and (consp a_325) (eq (car a_325) 'the-errors)) "the-errors")
-    ((and (consp a_325) (eq (car a_325) 'the-duration)) "the-duration")
+    ((and (consp a_468) (eq (car a_468) 'the-rate)) "the-rate")
+    ((and (consp a_468) (eq (car a_468) 'the-errors)) "the-errors")
+    ((and (consp a_468) (eq (car a_468) 'the-duration)) "the-duration")
     (t (error "bottega: Signal.name has no case for these arguments"))))
 
-(defun scalpello-limes-core--<? (a_326 a_327) (< a_326 a_327))
+(defun scalpello-limes-core--<? (a_469 a_470) (< a_469 a_470))
 
-(defun scalpello-limes-core--decide (a_328 a_329 a_330)
+(defun scalpello-limes-core--decide (a_471 a_472 a_473)
   (cond
-    (a_328 (let* ((s_332 a_329)) (funcall s_332 (list 'tt))))
-    ((not a_328) (let* ((s_336 a_330)) (funcall s_336 (list 'tt))))
+    (a_471 (let* ((s_475 a_472)) (funcall s_475 (list 'tt))))
+    ((not a_471) (let* ((s_479 a_473)) (funcall s_479 (list 'tt))))
     (t (error "bottega: decide has no case for these arguments"))))
 
-(defun scalpello-limes-core--* (a_337 a_338) (* a_337 a_338))
+(defun scalpello-limes-core--* (a_480 a_481) (* a_480 a_481))
 
-(defun scalpello-limes-core--≤? (a_339 a_340) (<= a_339 a_340))
+(defun scalpello-limes-core--≤? (a_482 a_483) (<= a_482 a_483))
 
-(defun scalpello-limes-core--nat=? (a_341 a_342) (= a_341 a_342))
+(defun scalpello-limes-core--nat=? (a_484 a_485) (= a_484 a_485))
 
-(defun scalpello-limes-core--++ (a_343 a_344)
+(defun scalpello-limes-core--++ (a_486 a_487)
   (cond
-    ((null a_343) (let* ((s_346 a_344)) s_346))
-    ((consp a_343)
-      (let* ((s_348 (car a_343)) (s_349 (cdr a_343)) (s_350 a_344))
-        (cons s_348 (scalpello-limes-core--++ s_349 s_350))))
+    ((null a_486) (let* ((s_489 a_487)) s_489))
+    ((consp a_486)
+      (let* ((s_491 (car a_486)) (s_492 (cdr a_486)) (s_493 a_487))
+        (cons s_491 (scalpello-limes-core--++ s_492 s_493))))
     (t (error "bottega: ++ has no case for these arguments"))))
 
-(defun scalpello-limes-core--number-from (a_351)
+(defun scalpello-limes-core--number-from (a_494)
   (cond
-    ((and (consp a_351) (eq (car a_351) 'number)) (let* ((s_352 (nth 1 a_351))) (list s_352)))
+    ((and (consp a_494) (eq (car a_494) 'number)) (let* ((s_495 (nth 1 a_494))) (list s_495)))
     (t nil)))
 
-(defun scalpello-limes-core--optional (a_354 a_355)
+(defun scalpello-limes-core--optional (a_497 a_498)
   (cond
-    ((and (consp a_355) (eq (car a_355) 'none)) (list nil))
+    ((and (consp a_498) (eq (car a_498) 'none)) (list nil))
     (t
-      (let* ((s_359 a_354) (s_360 a_355)) (scalpello-limes-core--present (funcall s_359 s_360))))))
+      (let* ((s_502 a_497) (s_503 a_498)) (scalpello-limes-core--present (funcall s_502 s_503))))))
 
-(defun scalpello-limes-core--all-of (a_361 a_362)
+(defun scalpello-limes-core--all-of (a_504 a_505)
   (cond
-    ((and (consp a_362) (eq (car a_362) 'none)) (list nil))
-    ((and (consp a_362) (eq (car a_362) 'cell))
-      (let* ((s_366 a_361) (s_367 (nth 1 a_362)) (s_368 (nth 2 a_362)))
+    ((and (consp a_505) (eq (car a_505) 'none)) (list nil))
+    ((and (consp a_505) (eq (car a_505) 'cell))
+      (let* ((s_509 a_504) (s_510 (nth 1 a_505)) (s_511 (nth 2 a_505)))
         (scalpello-limes-core--together
-          (funcall s_366 s_367)
-          (scalpello-limes-core--all-of s_366 s_368))))
+          (funcall s_509 s_510)
+          (scalpello-limes-core--all-of s_509 s_511))))
     (t nil)))
 
-(defun scalpello-limes-core--from-readings/match5076 (_a_372 a_373)
+(defun scalpello-limes-core--from-readings/match4728 (_a_515 a_516)
   (cond
-    ((null a_373) (list 'not-understood))
-    ((consp a_373) (let* ((s_376 (car a_373))) (list 'arrived s_376)))
-    (t (error "bottega: from-readings/match5076 has no case for these arguments"))))
+    ((null a_516) (list 'not-understood))
+    ((consp a_516) (let* ((s_519 (car a_516))) (list 'arrived s_519)))
+    (t (error "bottega: from-readings/match4728 has no case for these arguments"))))
 
 (defun scalpello-limes-core--concat (a b) (concat a b))
 
-(defun scalpello-limes-core--toggle (a_379 a_380)
+(defun scalpello-limes-core--toggle (a_522 a_523)
   (cond
-    ((null a_380) (let* ((s_381 a_379)) (list s_381)))
-    ((consp a_380)
-      (let* ((s_382 a_379) (s_383 (car a_380)))
-        (if (scalpello-limes-core--same? s_383 s_382) nil (list s_382))))
+    ((null a_523) (let* ((s_524 a_522)) (list s_524)))
+    ((consp a_523)
+      (let* ((s_525 a_522) (s_526 (car a_523)))
+        (if (scalpello-limes-core--same? s_526 s_525) nil (list s_525))))
     (t (error "bottega: toggle has no case for these arguments"))))
 
 (defun scalpello-limes-core--show (n) (number-to-string n))
 
 (defun scalpello-limes-core--string-length (s) (length s))
 
-(defun scalpello-limes-core--∸ (a_386 a_387) (max 0 (- a_386 a_387)))
+(defun scalpello-limes-core--∸ (a_529 a_530) (max 0 (- a_529 a_530)))
 
 (defun scalpello-limes-core--substring (s a b)
   (let* ((n (length s)) (a (min a n))) (substring s a (max a (min b n)))))
 
-(defun scalpello-limes-core--length (a_391)
+(defun scalpello-limes-core--length (a_534)
   (cond
-    ((null a_391) 0)
-    ((consp a_391)
-      (let* ((s_395 (cdr a_391)))
-        (scalpello-limes-core--+ 1 (scalpello-limes-core--length s_395))))
+    ((null a_534) 0)
+    ((consp a_534)
+      (let* ((s_538 (cdr a_534)))
+        (scalpello-limes-core--+ 1 (scalpello-limes-core--length s_538))))
     (t (error "bottega: length has no case for these arguments"))))
 
-(defun scalpello-limes-core--toned (a_396 a_397)
-  (let* ((s_398 a_396) (s_399 a_397)) (list 'span s_398 s_399)))
+(defun scalpello-limes-core--toned (a_539 a_540)
+  (let* ((s_541 a_539) (s_542 a_540)) (list 'span s_541 s_542)))
 
-(defun scalpello-limes-core--plain (a_400)
-  (let* ((s_401 a_400)) (list 'span (list 'neutral) s_401)))
+(defun scalpello-limes-core--plain (a_543)
+  (let* ((s_544 a_543)) (list 'span (list 'neutral) s_544)))
 
-(defun scalpello-limes-core--signal-cells/match5345 (a_402 _a_403 _a_404 a_405 a_406)
+(defun scalpello-limes-core--signal-cells/match4997 (a_545 _a_546 _a_547 a_548 a_549)
   (cond
-    ((null a_405) (cons (scalpello-limes-core--toned (list 'muted) "not measured") nil))
-    ((and (consp a_405) (null a_406))
-      (let* ((s_411 a_402) (s_414 (car a_405)))
-        (cons (scalpello-limes-core--plain (scalpello-limes-core-value-text s_411 s_414)) nil)))
-    ((and (consp a_405) (consp a_406))
-      (let* ((s_415 a_402) (s_418 (car a_405)) (s_419 (car a_406)))
+    ((null a_548) (cons (scalpello-limes-core--toned (list 'muted) "not measured") nil))
+    ((and (consp a_548) (null a_549))
+      (let* ((s_554 a_545) (s_557 (car a_548)))
+        (cons (scalpello-limes-core--plain (scalpello-limes-core-value-text s_554 s_557)) nil)))
+    ((and (consp a_548) (consp a_549))
+      (let* ((s_558 a_545) (s_561 (car a_548)) (s_562 (car a_549)))
         (cons
-          (scalpello-limes-core--plain (scalpello-limes-core-value-text s_415 s_418))
+          (scalpello-limes-core--plain (scalpello-limes-core-value-text s_558 s_561))
           (cons
             (scalpello-limes-core--plain
               (scalpello-limes-core--concat
                 "limit "
-                (scalpello-limes-core-value-text s_415 s_419)))
-            (cons (scalpello-limes-core-against s_419 s_418) nil)))))
-    (t (error "bottega: signal-cells/match5345 has no case for these arguments"))))
+                (scalpello-limes-core-value-text s_558 s_562)))
+            (cons (scalpello-limes-core-against s_562 s_561) nil)))))
+    (t (error "bottega: signal-cells/match4997 has no case for these arguments"))))
 
-(defun scalpello-limes-core--filter (a_420 a_421)
+(defun scalpello-limes-core--same? (a_563 a_564)
+  (let* ((s_565 a_563) (s_566 a_564))
+    (scalpello-limes-core--not (scalpello-limes-core--distinct? s_565 s_566))))
+
+(defun scalpello-limes-core--Pledge.name (a_567)
   (cond
-    ((null a_421) nil)
-    ((consp a_421)
-      (let* ((s_425 a_420) (s_426 (car a_421)) (s_427 (cdr a_421)))
-        (if (funcall s_425 s_426)
-          (cons s_426 (scalpello-limes-core--filter s_425 s_427))
-          (scalpello-limes-core--filter s_425 s_427))))
+    ((and (consp a_567) (eq (car a_567) 'pledge)) (let* ((s_568 (nth 1 a_567))) s_568))
+    (t (error "bottega: Pledge.name has no case for these arguments"))))
+
+(defun scalpello-limes-core--Pledge.requires (a_570)
+  (cond
+    ((and (consp a_570) (eq (car a_570) 'pledge)) (let* ((s_572 (nth 2 a_570))) s_572))
+    (t (error "bottega: Pledge.requires has no case for these arguments"))))
+
+(defun scalpello-limes-core--filter (a_573 a_574)
+  (cond
+    ((null a_574) nil)
+    ((consp a_574)
+      (let* ((s_578 a_573) (s_579 (car a_574)) (s_580 (cdr a_574)))
+        (if (funcall s_578 s_579)
+          (cons s_579 (scalpello-limes-core--filter s_578 s_580))
+          (scalpello-limes-core--filter s_578 s_580))))
     (t (error "bottega: filter has no case for these arguments"))))
 
-(defun scalpello-limes-core--+ (a_428 a_429) (+ a_428 a_429))
+(defun scalpello-limes-core--+ (a_581 a_582) (+ a_581 a_582))
 
-(defun scalpello-limes-core--headline/match5647 (a_430 a_431 a_432)
+(defun scalpello-limes-core--headline/match5712 (a_583 a_584 a_585)
   (cond
-    ((and (null a_431) (null a_432))
+    ((and (null a_584) (null a_585))
       (scalpello-limes-core--toned (list 'muted) "Limes: reading..."))
-    ((and (null a_431) (consp a_432))
-      (let* ((s_435 (car a_432)))
+    ((and (null a_584) (consp a_585))
+      (let* ((s_588 (car a_585)))
         (scalpello-limes-core--toned
           (list 'bad)
-          (scalpello-limes-core--concat "The limes cannot be read: " s_435))))
-    ((and (consp a_431) (null a_432))
-      (let* ((s_436 a_430) (s_437 (car a_431)))
+          (scalpello-limes-core--concat "The limes cannot be read: " s_588))))
+    ((and (consp a_584) (null a_585))
+      (let* ((s_589 a_583) (s_590 (car a_584)))
         (scalpello-limes-core--toned
-          (scalpello-limes-core-worst-tone (scalpello-limes-core-Model.objective s_436) s_437)
-          (scalpello-limes-core-headline-of (scalpello-limes-core-Model.objective s_436) s_437))))
-    ((and (consp a_431) (consp a_432))
-      (let* ((s_438 a_430) (s_439 (car a_431)) (s_440 (car a_432)))
+          (scalpello-limes-core-worst-tone
+            (scalpello-limes-core-Model.objective s_589)
+            (scalpello-limes-core-standings-of s_589 s_590)
+            s_590)
+          (scalpello-limes-core-headline-of
+            (scalpello-limes-core-Model.objective s_589)
+            (scalpello-limes-core-standings-of s_589 s_590)
+            s_590))))
+    ((and (consp a_584) (consp a_585))
+      (let* ((s_591 a_583) (s_592 (car a_584)) (s_593 (car a_585)))
         (scalpello-limes-core--toned
           (list 'caution)
           (scalpello-limes-core--concat
             (scalpello-limes-core-headline-of
-              (scalpello-limes-core-Model.objective s_438)
-              s_439)
-            (scalpello-limes-core--concat " (stale: " (scalpello-limes-core--concat s_440 ")"))))))
-    (t (error "bottega: headline/match5647 has no case for these arguments"))))
+              (scalpello-limes-core-Model.objective s_591)
+              (scalpello-limes-core-standings-of s_591 s_592)
+              s_592)
+            (scalpello-limes-core--concat " (stale: " (scalpello-limes-core--concat s_593 ")"))))))
+    (t (error "bottega: headline/match5712 has no case for these arguments"))))
 
-(defun scalpello-limes-core--lay-out (a_441)
-  (let* ((s_443 a_441))
+(defun scalpello-limes-core--lay-out (a_594)
+  (let* ((s_596 a_594))
     (list
       'page
-      (scalpello-limes-core--lay-blocks (scalpello-limes-core--Layout.blocks s_443))
-      (scalpello-limes-core--Layout.anywhere s_443))))
+      (scalpello-limes-core--lay-blocks (scalpello-limes-core--Layout.blocks s_596))
+      (scalpello-limes-core--Layout.anywhere s_596))))
 
-(defun scalpello-limes-core--present (a_444)
+(defun scalpello-limes-core--present (a_597)
   (cond
-    ((null a_444) nil)
-    ((consp a_444) (let* ((s_447 (car a_444))) (list (list s_447))))
+    ((null a_597) nil)
+    ((consp a_597) (let* ((s_600 (car a_597))) (list (list s_600))))
     (t (error "bottega: present has no case for these arguments"))))
 
-(defun scalpello-limes-core--together (a_448 a_449)
+(defun scalpello-limes-core--together (a_601 a_602)
   (cond
-    ((and (consp a_448) (consp a_449))
-      (let* ((s_451 (car a_448)) (s_452 (car a_449))) (list (cons s_451 s_452))))
+    ((and (consp a_601) (consp a_602))
+      (let* ((s_604 (car a_601)) (s_605 (car a_602))) (list (cons s_604 s_605))))
     (t nil)))
-
-(defun scalpello-limes-core--same? (a_456 a_457)
-  (let* ((s_458 a_456) (s_459 a_457))
-    (scalpello-limes-core--not (scalpello-limes-core--distinct? s_458 s_459))))
-
-(defun scalpello-limes-core--Layout.blocks (a_460)
-  (cond
-    ((and (consp a_460) (eq (car a_460) 'layout)) (let* ((s_462 (nth 1 a_460))) s_462))
-    (t (error "bottega: Layout.blocks has no case for these arguments"))))
-
-(defun scalpello-limes-core--lay-blocks (a_464)
-  (cond
-    ((null a_464) nil)
-    ((consp a_464)
-      (let* ((s_467 (car a_464)) (s_468 (cdr a_464)))
-        (scalpello-limes-core--++
-          (scalpello-limes-core--lay-block s_467)
-          (scalpello-limes-core--lay-blocks s_468))))
-    (t (error "bottega: lay-blocks has no case for these arguments"))))
-
-(defun scalpello-limes-core--Layout.anywhere (a_469)
-  (cond
-    ((and (consp a_469) (eq (car a_469) 'layout)) (let* ((s_472 (nth 2 a_469))) s_472))
-    (t (error "bottega: Layout.anywhere has no case for these arguments"))))
 
 (defun scalpello-limes-core--distinct? (a b) (not (string= a b)))
 
-(defun scalpello-limes-core--not (a_475)
-  (cond (a_475 nil) ((not a_475) t) (t (error "bottega: not has no case for these arguments"))))
+(defun scalpello-limes-core--not (a_611)
+  (cond (a_611 nil) ((not a_611) t) (t (error "bottega: not has no case for these arguments"))))
 
-(defun scalpello-limes-core--lay-block (a_476)
+(defun scalpello-limes-core--Layout.blocks (a_612)
   (cond
-    ((and (consp a_476) (eq (car a_476) 'heading))
-      (let* ((s_478 (nth 1 a_476)))
-        (cons (list 'laid (list 'heading-line) nil (cons s_478 nil) nil) nil)))
-    ((and (consp a_476) (eq (car a_476) 'note))
-      (let* ((s_480 (nth 1 a_476)))
-        (cons (list 'laid (list 'note-line) nil (cons s_480 nil) nil) nil)))
-    ((and (consp a_476) (eq (car a_476) 'table))
-      (let* ((s_482 (nth 1 a_476)) (s_483 (nth 2 a_476)))
-        (scalpello-limes-core--lay-entries
-          (scalpello-limes-core--widths (scalpello-limes-core--items-of s_482))
-          s_483
-          s_482)))
+    ((and (consp a_612) (eq (car a_612) 'layout)) (let* ((s_614 (nth 1 a_612))) s_614))
+    (t (error "bottega: Layout.blocks has no case for these arguments"))))
+
+(defun scalpello-limes-core--lay-blocks (a_616)
+  (cond
+    ((null a_616) nil)
+    ((consp a_616)
+      (let* ((s_619 (car a_616)) (s_620 (cdr a_616)))
+        (scalpello-limes-core--++
+          (scalpello-limes-core--lay-block s_619)
+          (scalpello-limes-core--lay-blocks s_620))))
+    (t (error "bottega: lay-blocks has no case for these arguments"))))
+
+(defun scalpello-limes-core--Layout.anywhere (a_621)
+  (cond
+    ((and (consp a_621) (eq (car a_621) 'layout)) (let* ((s_624 (nth 2 a_621))) s_624))
+    (t (error "bottega: Layout.anywhere has no case for these arguments"))))
+
+(defun scalpello-limes-core--lay-block (a_625)
+  (cond
+    ((and (consp a_625) (eq (car a_625) 'heading))
+      (let* ((s_627 (nth 1 a_625)))
+        (cons (list 'laid (list 'heading-line) nil (cons s_627 nil) nil) nil)))
+    ((and (consp a_625) (eq (car a_625) 'note))
+      (let* ((s_629 (nth 1 a_625)))
+        (cons (list 'laid (list 'note-line) nil (cons s_629 nil) nil) nil)))
+    ((and (consp a_625) (eq (car a_625) 'table))
+      (let* ((s_631 (nth 1 a_625)) (s_632 (nth 2 a_625)) (s_633 (nth 3 a_625)))
+        (scalpello-limes-core--++
+          (scalpello-limes-core--header-if
+            (scalpello-limes-core--none-left? s_631)
+            (scalpello-limes-core--fill
+              (scalpello-limes-core--widen
+                (scalpello-limes-core--widths (scalpello-limes-core--items-of s_632))
+                (scalpello-limes-core--lengths s_631))
+              s_631))
+          (scalpello-limes-core--lay-entries
+            (scalpello-limes-core--widen
+              (scalpello-limes-core--widths (scalpello-limes-core--items-of s_632))
+              (scalpello-limes-core--lengths s_631))
+            s_633
+            s_632))))
     (t (error "bottega: lay-block has no case for these arguments"))))
 
-(defun scalpello-limes-core--items-of (a_484)
+(defun scalpello-limes-core--none-left? (a_634)
   (cond
-    ((null a_484) nil)
-    ((consp a_484)
-      (let* ((s_487 (car a_484)) (s_488 (cdr a_484)))
-        (cons (scalpello-limes-core--Entry.item s_487) (scalpello-limes-core--items-of s_488))))
+    ((null a_634) t)
+    ((consp a_634) nil)
+    (t (error "bottega: none-left? has no case for these arguments"))))
+
+(defun scalpello-limes-core--items-of (a_637)
+  (cond
+    ((null a_637) nil)
+    ((consp a_637)
+      (let* ((s_640 (car a_637)) (s_641 (cdr a_637)))
+        (cons (scalpello-limes-core--Entry.item s_640) (scalpello-limes-core--items-of s_641))))
     (t (error "bottega: items-of has no case for these arguments"))))
 
-(defun scalpello-limes-core--widths (a_489)
+(defun scalpello-limes-core--widths (a_642)
   (cond
-    ((null a_489) nil)
-    ((consp a_489)
-      (let* ((s_492 (car a_489)) (s_493 (cdr a_489)))
+    ((null a_642) nil)
+    ((consp a_642)
+      (let* ((s_645 (car a_642)) (s_646 (cdr a_642)))
         (scalpello-limes-core--widen
-          (scalpello-limes-core--widths s_493)
-          (scalpello-limes-core--lengths (scalpello-limes-core--Item.cells s_492)))))
+          (scalpello-limes-core--widths s_646)
+          (scalpello-limes-core--lengths (scalpello-limes-core--Item.cells s_645)))))
     (t (error "bottega: widths has no case for these arguments"))))
 
-(defun scalpello-limes-core--lay-entries (a_494 a_495 a_496)
+(defun scalpello-limes-core--lengths (a_647)
   (cond
-    ((null a_496) nil)
-    ((consp a_496)
-      (let* ((s_501 a_494) (s_502 a_495) (s_503 (car a_496)) (s_504 (cdr a_496)))
+    ((null a_647) nil)
+    ((consp a_647)
+      (let* ((s_648 (car a_647)) (s_649 (cdr a_647)))
+        (cons
+          (scalpello-limes-core--string-length (scalpello-limes-core--Span.text s_648))
+          (scalpello-limes-core--lengths s_649))))
+    (t (error "bottega: lengths has no case for these arguments"))))
+
+(defun scalpello-limes-core--widen (a_650 a_651)
+  (cond
+    ((null a_650) (let* ((s_652 a_651)) s_652))
+    ((and (consp a_650) (null a_651))
+      (let* ((s_653 (car a_650)) (s_654 (cdr a_650))) (cons s_653 s_654)))
+    ((and (consp a_650) (consp a_651))
+      (let* ((s_655 (car a_650)) (s_656 (cdr a_650)) (s_657 (car a_651)) (s_658 (cdr a_651)))
+        (cons
+          (scalpello-limes-core--larger s_655 s_657)
+          (scalpello-limes-core--widen s_656 s_658))))
+    (t (error "bottega: widen has no case for these arguments"))))
+
+(defun scalpello-limes-core--fill (a_659 a_660)
+  (cond
+    ((null a_660) nil)
+    ((consp a_660)
+      (let* ((s_662 a_659) (s_663 (car a_660)) (s_664 (cdr a_660)))
+        (cons
+          (scalpello-limes-core--filled
+            (scalpello-limes-core--none-left? s_664)
+            (scalpello-limes-core--first-width s_662)
+            s_663)
+          (scalpello-limes-core--fill (scalpello-limes-core--other-widths s_662) s_664))))
+    (t (error "bottega: fill has no case for these arguments"))))
+
+(defun scalpello-limes-core--header-if (a_665 a_666)
+  (cond
+    (a_665 nil)
+    ((not a_665)
+      (let* ((s_670 a_666)) (cons (list 'laid (list 'header-line) nil s_670 nil) nil)))
+    (t (error "bottega: header-if has no case for these arguments"))))
+
+(defun scalpello-limes-core--lay-entries (a_671 a_672 a_673)
+  (cond
+    ((null a_673) nil)
+    ((consp a_673)
+      (let* ((s_678 a_671) (s_679 a_672) (s_680 (car a_673)) (s_681 (cdr a_673)))
         (cons
           (list
             'laid
             (list 'row-line)
-            (list (scalpello-limes-core--Item.id (scalpello-limes-core--Entry.item s_503)))
+            (list (scalpello-limes-core--Item.id (scalpello-limes-core--Entry.item s_680)))
             (scalpello-limes-core--fill
-              s_501
-              (scalpello-limes-core--Item.cells (scalpello-limes-core--Entry.item s_503)))
-            (scalpello-limes-core--Item.actions (scalpello-limes-core--Entry.item s_503)))
+              s_678
+              (scalpello-limes-core--Item.cells (scalpello-limes-core--Entry.item s_680)))
+            (scalpello-limes-core--Item.actions (scalpello-limes-core--Entry.item s_680)))
           (scalpello-limes-core--++
             (scalpello-limes-core--details-if
               (scalpello-limes-core--open?
-                (scalpello-limes-core--Item.id (scalpello-limes-core--Entry.item s_503))
-                s_502)
-              (scalpello-limes-core--Entry.details s_503))
-            (scalpello-limes-core--lay-entries s_501 s_502 s_504)))))
+                (scalpello-limes-core--Item.id (scalpello-limes-core--Entry.item s_680))
+                s_679)
+              (scalpello-limes-core--Entry.details s_680))
+            (scalpello-limes-core--lay-entries s_678 s_679 s_681)))))
     (t (error "bottega: lay-entries has no case for these arguments"))))
 
-(defun scalpello-limes-core--Entry.item (a_505)
+(defun scalpello-limes-core--Entry.item (a_682)
   (cond
-    ((and (consp a_505) (eq (car a_505) 'entry)) (let* ((s_507 (nth 1 a_505))) s_507))
+    ((and (consp a_682) (eq (car a_682) 'entry)) (let* ((s_684 (nth 1 a_682))) s_684))
     (t (error "bottega: Entry.item has no case for these arguments"))))
 
-(defun scalpello-limes-core--Item.cells (a_509)
+(defun scalpello-limes-core--Item.cells (a_686)
   (cond
-    ((and (consp a_509) (eq (car a_509) 'item)) (let* ((s_512 (nth 2 a_509))) s_512))
+    ((and (consp a_686) (eq (car a_686) 'item)) (let* ((s_689 (nth 2 a_686))) s_689))
     (t (error "bottega: Item.cells has no case for these arguments"))))
 
-(defun scalpello-limes-core--lengths (a_514)
+(defun scalpello-limes-core--Span.text (a_691)
   (cond
-    ((null a_514) nil)
-    ((consp a_514)
-      (let* ((s_515 (car a_514)) (s_516 (cdr a_514)))
-        (cons
-          (scalpello-limes-core--string-length (scalpello-limes-core--Span.text s_515))
-          (scalpello-limes-core--lengths s_516))))
-    (t (error "bottega: lengths has no case for these arguments"))))
-
-(defun scalpello-limes-core--widen (a_517 a_518)
-  (cond
-    ((null a_517) (let* ((s_519 a_518)) s_519))
-    ((and (consp a_517) (null a_518))
-      (let* ((s_520 (car a_517)) (s_521 (cdr a_517))) (cons s_520 s_521)))
-    ((and (consp a_517) (consp a_518))
-      (let* ((s_522 (car a_517)) (s_523 (cdr a_517)) (s_524 (car a_518)) (s_525 (cdr a_518)))
-        (cons
-          (scalpello-limes-core--larger s_522 s_524)
-          (scalpello-limes-core--widen s_523 s_525))))
-    (t (error "bottega: widen has no case for these arguments"))))
-
-(defun scalpello-limes-core--Item.id (a_526)
-  (cond
-    ((and (consp a_526) (eq (car a_526) 'item)) (let* ((s_528 (nth 1 a_526))) s_528))
-    (t (error "bottega: Item.id has no case for these arguments"))))
-
-(defun scalpello-limes-core--fill (a_531 a_532)
-  (cond
-    ((null a_532) nil)
-    ((consp a_532)
-      (let* ((s_534 a_531) (s_535 (car a_532)) (s_536 (cdr a_532)))
-        (cons
-          (scalpello-limes-core--filled
-            (scalpello-limes-core--none-left? s_536)
-            (scalpello-limes-core--first-width s_534)
-            s_535)
-          (scalpello-limes-core--fill (scalpello-limes-core--other-widths s_534) s_536))))
-    (t (error "bottega: fill has no case for these arguments"))))
-
-(defun scalpello-limes-core--Item.actions (a_537)
-  (cond
-    ((and (consp a_537) (eq (car a_537) 'item)) (let* ((s_541 (nth 3 a_537))) s_541))
-    (t (error "bottega: Item.actions has no case for these arguments"))))
-
-(defun scalpello-limes-core--open? (a_542 a_543)
-  (cond
-    ((null a_543) nil)
-    ((consp a_543)
-      (let* ((s_545 a_542) (s_546 (car a_543))) (scalpello-limes-core--same? s_546 s_545)))
-    (t (error "bottega: open? has no case for these arguments"))))
-
-(defun scalpello-limes-core--Entry.details (a_547)
-  (cond
-    ((and (consp a_547) (eq (car a_547) 'entry)) (let* ((s_550 (nth 2 a_547))) s_550))
-    (t (error "bottega: Entry.details has no case for these arguments"))))
-
-(defun scalpello-limes-core--details-if (a_551 a_552)
-  (cond
-    (a_551
-      (let* ((s_554 a_552))
-        (scalpello-limes-core--lay-details (scalpello-limes-core--widths s_554) s_554)))
-    ((not a_551) nil)
-    (t (error "bottega: details-if has no case for these arguments"))))
-
-(defun scalpello-limes-core--Span.text (a_557)
-  (cond
-    ((and (consp a_557) (eq (car a_557) 'span)) (let* ((s_559 (nth 2 a_557))) s_559))
+    ((and (consp a_691) (eq (car a_691) 'span)) (let* ((s_693 (nth 2 a_691))) s_693))
     (t (error "bottega: Span.text has no case for these arguments"))))
 
-(defun scalpello-limes-core--larger (a_560 a_561)
-  (let* ((s_562 a_560) (s_563 a_561)) (if (scalpello-limes-core--≤? s_562 s_563) s_563 s_562)))
+(defun scalpello-limes-core--larger (a_694 a_695)
+  (let* ((s_696 a_694) (s_697 a_695)) (if (scalpello-limes-core--≤? s_696 s_697) s_697 s_696)))
 
-(defun scalpello-limes-core--none-left? (a_564)
+(defun scalpello-limes-core--first-width (a_698)
   (cond
-    ((null a_564) t)
-    ((consp a_564) nil)
-    (t (error "bottega: none-left? has no case for these arguments"))))
-
-(defun scalpello-limes-core--first-width (a_567)
-  (cond
-    ((null a_567) 0)
-    ((consp a_567) (let* ((s_568 (car a_567))) s_568))
+    ((null a_698) 0)
+    ((consp a_698) (let* ((s_699 (car a_698))) s_699))
     (t (error "bottega: first-width has no case for these arguments"))))
 
-(defun scalpello-limes-core--filled (a_570 a_571 a_572)
+(defun scalpello-limes-core--filled (a_701 a_702 a_703)
   (cond
-    (a_570 (let* ((s_574 a_572)) s_574))
-    ((not a_570)
-      (let* ((s_575 a_571) (s_576 a_572))
+    (a_701 (let* ((s_705 a_703)) s_705))
+    ((not a_701)
+      (let* ((s_706 a_702) (s_707 a_703))
         (list
           'span
-          (scalpello-limes-core--Span.tone s_576)
+          (scalpello-limes-core--Span.tone s_707)
           (scalpello-limes-core--concat
-            (scalpello-limes-core--Span.text s_576)
+            (scalpello-limes-core--Span.text s_707)
             (scalpello-limes-core--spaces
               (scalpello-limes-core--+
                 (scalpello-limes-core--gap)
                 (scalpello-limes-core--∸
-                  s_575
-                  (scalpello-limes-core--string-length (scalpello-limes-core--Span.text s_576)))))))))
+                  s_706
+                  (scalpello-limes-core--string-length (scalpello-limes-core--Span.text s_707)))))))))
     (t (error "bottega: filled has no case for these arguments"))))
 
-(defun scalpello-limes-core--other-widths (a_577)
+(defun scalpello-limes-core--other-widths (a_708)
   (cond
-    ((null a_577) nil)
-    ((consp a_577) (let* ((s_579 (cdr a_577))) s_579))
+    ((null a_708) nil)
+    ((consp a_708) (let* ((s_710 (cdr a_708))) s_710))
     (t (error "bottega: other-widths has no case for these arguments"))))
 
-(defun scalpello-limes-core--lay-details (a_580 a_581)
+(defun scalpello-limes-core--Item.id (a_711)
   (cond
-    ((null a_581) nil)
-    ((consp a_581)
-      (let* ((s_585 a_580) (s_586 (car a_581)) (s_587 (cdr a_581)))
-        (cons
-          (list
-            'laid
-            (list 'detail-line)
-            (list (scalpello-limes-core--Item.id s_586))
-            (cons
-              (scalpello-limes-core--indent)
-              (scalpello-limes-core--fill s_585 (scalpello-limes-core--Item.cells s_586)))
-            (scalpello-limes-core--Item.actions s_586))
-          (scalpello-limes-core--lay-details s_585 s_587))))
-    (t (error "bottega: lay-details has no case for these arguments"))))
+    ((and (consp a_711) (eq (car a_711) 'item)) (let* ((s_713 (nth 1 a_711))) s_713))
+    (t (error "bottega: Item.id has no case for these arguments"))))
 
-(defun scalpello-limes-core--Span.tone (a_588)
+(defun scalpello-limes-core--Item.actions (a_716)
   (cond
-    ((and (consp a_588) (eq (car a_588) 'span)) (let* ((s_589 (nth 1 a_588))) s_589))
+    ((and (consp a_716) (eq (car a_716) 'item)) (let* ((s_720 (nth 3 a_716))) s_720))
+    (t (error "bottega: Item.actions has no case for these arguments"))))
+
+(defun scalpello-limes-core--open? (a_721 a_722)
+  (cond
+    ((null a_722) nil)
+    ((consp a_722)
+      (let* ((s_724 a_721) (s_725 (car a_722))) (scalpello-limes-core--same? s_725 s_724)))
+    (t (error "bottega: open? has no case for these arguments"))))
+
+(defun scalpello-limes-core--Entry.details (a_726)
+  (cond
+    ((and (consp a_726) (eq (car a_726) 'entry)) (let* ((s_729 (nth 2 a_726))) s_729))
+    (t (error "bottega: Entry.details has no case for these arguments"))))
+
+(defun scalpello-limes-core--details-if (a_730 a_731)
+  (cond
+    (a_730
+      (let* ((s_733 a_731))
+        (scalpello-limes-core--lay-details (scalpello-limes-core--widths s_733) s_733)))
+    ((not a_730) nil)
+    (t (error "bottega: details-if has no case for these arguments"))))
+
+(defun scalpello-limes-core--Span.tone (a_736)
+  (cond
+    ((and (consp a_736) (eq (car a_736) 'span)) (let* ((s_737 (nth 1 a_736))) s_737))
     (t (error "bottega: Span.tone has no case for these arguments"))))
 
 (defun scalpello-limes-core--gap () 2)
 
-(defun scalpello-limes-core--spaces (a_591)
+(defun scalpello-limes-core--spaces (a_739)
   (cond
-    ((eql a_591 0) "")
-    ((> a_591 0)
-      (let* ((s_592 (1- a_591)))
-        (scalpello-limes-core--concat " " (scalpello-limes-core--spaces s_592))))
+    ((eql a_739 0) "")
+    ((> a_739 0)
+      (let* ((s_740 (1- a_739)))
+        (scalpello-limes-core--concat " " (scalpello-limes-core--spaces s_740))))
     (t (error "bottega: spaces has no case for these arguments"))))
+
+(defun scalpello-limes-core--lay-details (a_741 a_742)
+  (cond
+    ((null a_742) nil)
+    ((consp a_742)
+      (let* ((s_746 a_741) (s_747 (car a_742)) (s_748 (cdr a_742)))
+        (cons
+          (list
+            'laid
+            (list 'detail-line)
+            (list (scalpello-limes-core--Item.id s_747))
+            (cons
+              (scalpello-limes-core--indent)
+              (scalpello-limes-core--fill s_746 (scalpello-limes-core--Item.cells s_747)))
+            (scalpello-limes-core--Item.actions s_747))
+          (scalpello-limes-core--lay-details s_746 s_748))))
+    (t (error "bottega: lay-details has no case for these arguments"))))
 
 (defun scalpello-limes-core--indent () (list 'span (list 'neutral) "    "))
 

@@ -39,11 +39,20 @@
 (data Block : (→ Type Type)
   (heading : (→ Span (Block A)))
   (note : (→ Span (Block A)))
-  (table : (→ (List (Entry A)) (Maybe String) (Block A))))    ; the entries, and which one is open
+  ; the names of the columns (none, if they need none), the entries, and which one is open
+  (table : (→ (List Span) (List (Entry A)) (Maybe String) (Block A))))
 
 (record (Layout Msg)
   (blocks (List (Block Msg)))
   (anywhere (List (Action Msg))))
+
+; Which entry is open is the application's to remember. Opening what is open closes it; opening
+; another closes the first.
+(claim toggle (→ String (Maybe String) (Maybe String)))
+(define (toggle k opened)
+  (match opened
+    (nothing (just k))
+    ((just j) (if (same? j k) nothing (just k)))))
 ; §
 
 ; --- geometry ---
@@ -155,12 +164,21 @@
          (++ (details-if (open? (Item.id (Entry.item e)) opened) (Entry.details e))
              (lay-entries ws opened rest))))))
 
+; The names of the columns are a line of their own, as wide as the columns they name.
+(claim header-if (∀ ((Msg Type)) (→ Bool (List Span) (List (Laid Msg)))))
+(define (header-if absent names)
+  (match absent
+    (true nil)
+    (false (list (laid header-line nothing names nil)))))
+
 (claim lay-block (∀ ((Msg Type)) (→ (Block Msg) (List (Laid Msg)))))
 (define (lay-block b)
   (match b
     ((heading s) (list (laid heading-line nothing (list s) nil)))
     ((note s) (list (laid note-line nothing (list s) nil)))
-    ((table es opened) (lay-entries (widths (items-of es)) opened es))))
+    ((table names es opened)
+     (++ (header-if (none-left? names) (fill (widen (widths (items-of es)) (lengths names)) names))
+         (lay-entries (widen (widths (items-of es)) (lengths names)) opened es)))))
 
 (claim lay-blocks (∀ ((Msg Type)) (→ (List (Block Msg)) (List (Laid Msg)))))
 (define (lay-blocks bs)
@@ -186,7 +204,8 @@
 (claim small-table (→ (Maybe String) (Layout String)))
 (define (small-table opened)
   (layout (list (heading (plain "Two entries"))
-                (table (list (entry-of "api" "fine" "all good")
+                (table (list (toned muted "service") (toned muted "condition") (toned muted "why"))
+                       (list (entry-of "api" "fine" "all good")
                              (entry-of "default-checkout-80@kubernetes" "suffering" "errors"))
                        opened))
           nil))
@@ -195,12 +214,17 @@
 ; neighbour.
 (claim columns-follow-the-widest
   (≡ (page-text (lay-out (small-table nothing)))
-     "Two entries\napi                             fine       all good\ndefault-checkout-80@kubernetes  suffering  errors"))
+     "Two entries\nservice                         condition  why\napi                             fine       all good\ndefault-checkout-80@kubernetes  suffering  errors"))
 (define columns-follow-the-widest auto)
 
 ; The details of the open entry are a small table of their own, indented.
 (claim details-are-their-own-table
   (≡ (page-text (lay-out (small-table (just "api"))))
-     "Two entries\napi                             fine       all good\n    first       1\n    the second  2\ndefault-checkout-80@kubernetes  suffering  errors"))
+     "Two entries\nservice                         condition  why\napi                             fine       all good\n    first       1\n    the second  2\ndefault-checkout-80@kubernetes  suffering  errors"))
 (define details-are-their-own-table auto)
+(claim open-then-close (≡ (toggle "b" (toggle "b" nothing)) nothing))
+(define open-then-close auto)
+
+(claim one-at-a-time (≡ (toggle "c" (toggle "b" nothing)) (just "c")))
+(define one-at-a-time auto)
 ; §

@@ -8,7 +8,7 @@
 ; data, and the shell in Emacs carries them out and brings back the answer as another message.
 ;
 ; Everything that passes between core and shell is data one can read, print and redo: the
-; requests, the screen, the answers. There is no other way out.
+; requests, the page, the answers. There is no other way out.
 ;
 ; What is left to Emacs, and not remade here: moving and searching in the buffer, closing the
 ; window, choosing among several answers (the minibuffer), the echo area, network and secrets.
@@ -40,21 +40,6 @@
   (name String)
   (sends Msg))
 
-; A row has an id, which recognizes it from one screen to the next (the shell uses it to put
-; point back where it was), its caption, and the keys that hold when point is there.
-(record (Row Msg)
-  (id String)
-  (caption String)
-  (actions (List (Action Msg))))
-
-(record (Screen Msg)
-  (title String)
-  (rows (List (Row Msg)))
-  (anywhere (List (Action Msg))))            ; the keys that hold on every row
-
-; --- the application ---
-
-; A step: the new model, and what to ask of the world.
 (record (Step M)
   (model M)
   (requests (List Request)))
@@ -77,6 +62,7 @@
 ; What a line is on the page.
 (data Role
   (heading-line)
+  (header-line)             ; the names of the columns of a table
   (row-line)
   (detail-line)
   (note-line))
@@ -113,15 +99,6 @@
 (claim app-page (∀ ((M Type) (Msg Type)) (→ (App M Msg) M (Page Msg))))
 (define (app-page a m) ((App.render a) m))
 
-(claim captions (∀ ((Msg Type)) (→ (List (Row Msg)) String)))
-(define (captions rs)
-  (match rs
-    (nil "")
-    ((:: r rest) (concat "\n" (concat (Row.caption r) (captions rest))))))
-
-(claim screen-text (∀ ((Msg Type)) (→ (Screen Msg) String)))
-(define (screen-text s) (concat (Screen.title s) (captions (Screen.rows s))))
-
 ; --- the page as text ---
 
 (claim spans-text (→ (List Span) String))
@@ -142,22 +119,3 @@
   (match (Page.lines p)
     (nil "")
     ((:: l rest) (concat (spans-text (Laid.spans l)) (more-lines rest)))))
-
-; --- the plain screen, as a page ---
-
-; A screen is the simplest page: a title, and rows whose text the application lays out by itself.
-(claim row-laid (∀ ((Msg Type)) (→ (Row Msg) (Laid Msg))))
-(define (row-laid r)
-  (laid row-line (just (Row.id r)) (list (span neutral (Row.caption r))) (Row.actions r)))
-
-(claim rows-laid (∀ ((Msg Type)) (→ (List (Row Msg)) (List (Laid Msg)))))
-(define (rows-laid rs)
-  (match rs
-    (nil nil)
-    ((:: r rest) (:: (row-laid r) (rows-laid rest)))))
-
-(claim screen-page (∀ ((Msg Type)) (→ (Screen Msg) (Page Msg))))
-(define (screen-page s)
-  (page (:: (laid heading-line nothing (list (span neutral (Screen.title s))) nil)
-            (rows-laid (Screen.rows s)))
-        (Screen.anywhere s)))

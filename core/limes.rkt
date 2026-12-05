@@ -1,6 +1,6 @@
 #lang bottega
 (require bottega/lib/text "../sdk/position.rkt" "../sdk/app.rkt" "../sdk/boundary.rkt"
-         "../sdk/listing.rkt" "../sdk/layout.rkt" "../sdk/session.rkt")
+         "../sdk/layout.rkt" "../sdk/session.rkt" "pledge.rkt")
 ; Limes: is everything well, and if not, where does it hurt?
 ;
 ; The limes was the frontier of Rome: a line of watchtowers, each in sight of the next. Here it is
@@ -185,6 +185,7 @@
 ; §model
 (record Model
   (objective Objective)
+  (pledges (List Pledge))               ; what the stacks undertake, to be looked at from here
   (readings (Maybe (List Reading)))     ; nothing: not read yet
   (trouble (Maybe String))              ; why the last reading failed, if it did
   (opened (Maybe String)))              ; the service whose signals are shown
@@ -218,17 +219,17 @@
 (define (update m msg)
   (match msg
     ((arrived rs)
-     (step (model (Model.objective m) (just rs) nothing (Model.opened m)) nil))
+     (step (model (Model.objective m) (Model.pledges m) (just rs) nothing (Model.opened m)) nil))
     ((unreachable why)
-     (step (model (Model.objective m) (Model.readings m) (just why) (Model.opened m))
+     (step (model (Model.objective m) (Model.pledges m) (Model.readings m) (just why) (Model.opened m))
            (list (say (concat "the limes cannot be read: " why)))))
     (not-understood
-     (step (model (Model.objective m) (Model.readings m)
+     (step (model (Model.objective m) (Model.pledges m) (Model.readings m)
                   (just "the answer does not have the shape of a list of readings")
                   (Model.opened m))
            (list (say "did not understand the readings"))))
     ((open k)
-     (step (model (Model.objective m) (Model.readings m) (Model.trouble m)
+     (step (model (Model.objective m) (Model.pledges m) (Model.readings m) (Model.trouble m)
                   (toggle k (Model.opened m)))
            nil))
     (reload (step m (list read-again)))))
@@ -371,6 +372,109 @@
          (signal-items o r)))
 ; §
 
+; §pledges
+; A pledge seen from the edge. What the stacks undertake is written in their charter; here each
+; required service is looked up among the readings.
+(claim find-reading (→ String (List Reading) (Maybe Reading)))
+(define (find-reading name rs)
+  (match rs
+    (nil nothing)
+    ((:: r rest) (if (same? name (Reading.service r)) (just r) (find-reading name rest)))))
+
+; What one required service does to the pledge.
+(data Sight
+  (endangers String)                   ; it suffers, or nobody reaches it
+  (hides String)                       ; it cannot be seen: not at the edge, or not measured
+  (vouches))
+
+(claim sight-of (→ String Condition Sight))
+(define (sight-of name c)
+  (match c
+    ((suffering _ _) (endangers (concat name " suffering")))
+    (silent (endangers (concat name " silent")))
+    (blind (hides (concat name " is blind")))
+    (_ vouches)))
+
+(claim sight (→ Objective String (Maybe Reading) Sight))
+(define (sight o name r)
+  (match r
+    (nothing (hides (concat name " is not at the edge")))
+    ((just x) (sight-of name (judge o x)))))
+
+(claim if-danger (→ Sight (List String) (List String)))
+(define (if-danger s more)
+  (match s
+    ((endangers why) (:: why more))
+    (_ more)))
+
+(claim dangers (→ Objective (List String) (List Reading) (List String)))
+(define (dangers o names rs)
+  (match names
+    (nil nil)
+    ((:: n rest) (if-danger (sight o n (find-reading n rs)) (dangers o rest rs)))))
+
+(claim if-hidden (→ Sight (List String) (List String)))
+(define (if-hidden s more)
+  (match s
+    ((hides why) (:: why more))
+    (_ more)))
+
+(claim blind-spots (→ Objective (List String) (List Reading) (List String)))
+(define (blind-spots o names rs)
+  (match names
+    (nil nil)
+    ((:: n rest) (if-hidden (sight o n (find-reading n rs)) (blind-spots o rest rs)))))
+
+; How a pledge stands. It is not at risk, nor unvouched, without at least one name to answer for
+; it.
+(data Standing
+  (at-risk String String (List String))       ; the pledge, and who endangers it
+  (unvouched String String (List String))     ; the pledge, and who cannot be seen
+  (kept String))
+
+(claim standing-from (→ String (List String) (List String) Standing))
+(define (standing-from name ds hs)
+  (match* (ds hs)
+    (((:: d rest) _) (at-risk name d rest))
+    ((nil (:: h rest)) (unvouched name h rest))
+    ((nil nil) (kept name))))
+
+(claim standing (→ Objective (List Reading) Pledge Standing))
+(define (standing o rs p)
+  (standing-from (Pledge.name p)
+                 (dangers o (Pledge.requires p) rs)
+                 (blind-spots o (Pledge.requires p) rs)))
+
+(claim standing-note (→ Standing Span))
+(define (standing-note s)
+  (match s
+    ((at-risk name d rest)
+     (toned bad (concat "«" (concat name (concat "» is at risk: " (join-with ", " (:: d rest)))))))
+    ((unvouched name h rest)
+     (toned caution (concat "«" (concat name (concat "» cannot be vouched for: "
+                                                     (join-with ", " (:: h rest)))))))
+    ((kept name) (toned good (concat "«" (concat name "» holds"))))))
+
+(claim standing-rank (→ Standing Nat))
+(define (standing-rank s)
+  (match s
+    ((at-risk _ _ _) 0)
+    ((unvouched _ _ _) 1)
+    ((kept _) 2)))
+
+(claim standings (→ Objective (List Reading) (List Pledge) (List Standing)))
+(define (standings o rs ps)
+  (match ps
+    (nil nil)
+    ((:: p rest) (:: (standing o rs p) (standings o rs rest)))))
+
+(claim standing-ranked? (→ Nat Standing Bool))
+(define (standing-ranked? k s) (nat=? (standing-rank s) k))
+
+(claim count-standing (→ Nat (List Standing) Nat))
+(define (count-standing k ss) (length (filter (standing-ranked? k) ss)))
+; §
+
 ; §headline
 ; How many services are in a condition of that rank.
 (claim ranked? (→ Objective Nat Reading Bool))
@@ -393,30 +497,46 @@
     ((:: p rest) (concat (join-with ", " (:: p rest))
                          (concat ", of " (concat (show total) " services"))))))
 
-(claim headline-of (→ Objective (List Reading) String))
-(define (headline-of o rs)
+(claim pledge-part (→ Nat String (List String)))
+(define (pledge-part n what)
+  (if (nat=? n 0)
+      nil
+      (list (concat (show n) (concat (if (nat=? n 1) " pledge " " pledges ") what)))))
+
+(claim headline-of (→ Objective (List Standing) (List Reading) String))
+(define (headline-of o ss rs)
   (summary (length rs)
+           (++ (pledge-part (count-standing 0 ss) "at risk")
+           (++ (pledge-part (count-standing 1 ss) "unvouched")
            (++ (part (count o 0 rs) "suffering")
                (++ (part (count o 1 rs) "silent")
                    (++ (part (count o 2 rs) "blind")
-                       (part (count o 3 rs) "strained"))))))
+                       (part (count o 3 rs) "strained"))))))))
 
 ; The tone of the title is that of the worst thing on the page.
-(claim worst-tone (→ Objective (List Reading) Tone))
-(define (worst-tone o rs)
-  (if (nat=? (count o 0 rs) 0)
-      (if (nat=? (+ (count o 1 rs) (+ (count o 2 rs) (count o 3 rs))) 0) good caution)
+(claim worst-tone (→ Objective (List Standing) (List Reading) Tone))
+(define (worst-tone o ss rs)
+  (if (nat=? (+ (count o 0 rs) (count-standing 0 ss)) 0)
+      (if (nat=? (+ (count-standing 1 ss) (+ (count o 1 rs) (+ (count o 2 rs) (count o 3 rs)))) 0)
+          good
+          caution)
       bad))
+
+(claim standings-of (→ Model (List Reading) (List Standing)))
+(define (standings-of m rs) (standings (Model.objective m) rs (Model.pledges m)))
 
 (claim headline (→ Model Span))
 (define (headline m)
   (match* ((Model.readings m) (Model.trouble m))
     ((nothing nothing) (toned muted "Limes: reading..."))
     ((nothing (just why)) (toned bad (concat "The limes cannot be read: " why)))
-    (((just rs) nothing) (toned (worst-tone (Model.objective m) rs) (headline-of (Model.objective m) rs)))
+    (((just rs) nothing)
+     (toned (worst-tone (Model.objective m) (standings-of m rs) rs)
+            (headline-of (Model.objective m) (standings-of m rs) rs)))
     (((just rs) (just why))
      (toned caution
-            (concat (headline-of (Model.objective m) rs) (concat " (stale: " (concat why ")")))))))
+            (concat (headline-of (Model.objective m) (standings-of m rs) rs)
+                    (concat " (stale: " (concat why ")")))))))
 ; §
 
 (claim readings-or-none (→ (Maybe (List Reading)) (List Reading)))
@@ -432,22 +552,38 @@
     (nil nil)
     ((:: r rest) (:: (reading-entry o r) (entries-of o rest)))))
 
+; Like the services: what is at risk first, then what cannot be vouched for, then what holds.
+(claim urgent-first (→ (List Standing) (List Standing)))
+(define (urgent-first ss)
+  (++ (filter (standing-ranked? 0) ss)
+      (++ (filter (standing-ranked? 1) ss)
+          (filter (standing-ranked? 2) ss))))
+
+(claim pledge-notes (→ (List Standing) (List (Block Message))))
+(define (pledge-notes ss)
+  (match ss
+    (nil nil)
+    ((:: s rest) (:: (note (standing-note s)) (pledge-notes rest)))))
+
 (claim view (→ Model (Layout Message)))
 (define (view m)
-  (layout (list (heading (headline m))
-                (table (entries-of (Model.objective m)
+  (layout (:: (heading (headline m))
+              (++ (pledge-notes (urgent-first (standings-of m (readings-or-none (Model.readings m)))))
+                  (list (table nil
+                       (entries-of (Model.objective m)
                                    (worst-first (Model.objective m)
                                                 (readings-or-none (Model.readings m))))
-                       (Model.opened m)))
+                       (Model.opened m)))))
           (list (action "g" "reload" reload))))
 
 (claim render (→ Model (Page Message)))
 (define (render m) (lay-out (view m)))
 
-; The application, given the objective: errors out of a thousand, and milliseconds.
-(claim limes (→ Nat Nat (App Model Message)))
-(define (limes max-errors max-duration)
-  (app (step (model (objective max-errors max-duration) nothing nothing nothing)
+; The application, given the objective (errors out of a thousand, and milliseconds) and the
+; pledges to look after.
+(claim limes (→ Nat Nat (List Pledge) (App Model Message)))
+(define (limes max-errors max-duration pledges)
+  (app (step (model (objective max-errors max-duration) pledges nothing nothing nothing)
              (list read-again))
        update
        render
@@ -498,8 +634,20 @@
 (define (no-prometheus r) (answering (text "connection refused") r))
 ; §
 
+; For the shell: a pledge as the charter writes it, its name and what it requires.
+(claim pledge-named (→ String (List String) Pledge))
+(define (pledge-named name requires) (pledge name requires))
+
 (claim watch (App Model Message))
-(define watch (limes 10 500))
+(define watch (limes 10 500 nil))
+
+; The same watch, looking after what a shop undertakes.
+(claim guard (App Model Message))
+(define guard
+  (limes 10 500 (list (pledge "sell" (list "api" "checkout"))
+                      (pledge "find" (list "search"))
+                      (pledge "report" (list "reports" "queue"))
+                      (pledge "archive" (list "api" "vault")))))
 
 ; §examples
 ; When all is well the title says so, and that is the whole page.
@@ -525,4 +673,10 @@
   (≡ (session watch no-prometheus nil)
      "The limes cannot be read: connection refused\n» the limes cannot be read: connection refused"))
 (define not-reachable auto)
+
+; With the pledges of the stacks: not only which service suffers, but what is at stake.
+(claim what-is-at-stake
+  (≡ (session guard bad-night nil)
+     "2 pledges at risk, 1 pledge unvouched, 1 suffering, 1 silent, 1 blind, 1 strained, of 5 services\n«sell» is at risk: checkout suffering\n«report» is at risk: reports silent\n«archive» cannot be vouched for: vault is not at the edge\n«find» holds\ncheckout  suffering  errors 7.2%, limit 1.0%, and 1 more\nreports   silent     no request reaches it\nqueue     blind      no probe measures its errors or its duration\nsearch    strained   near the limit: errors 0.2%, p95 450ms, rate 300/min\napi       fine       errors 0.1%, p95 120ms, rate 720/min"))
+(define what-is-at-stake auto)
 ; §
