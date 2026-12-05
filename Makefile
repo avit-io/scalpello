@@ -5,13 +5,22 @@ RACKET ?= racket
 RACO   ?= raco
 # Ocra, if bottega is cloned alongside: the site takes its colours; without it, Scribble's style.
 OCRA   ?= ../bottega/ocra/main.rkt
-# bottega, to compile the modules written in it (sdk/*.rkt, core/*.rkt) to Emacs Lisp.
+# bottega, to compile the modules written in it (sdk/, mestica/, affresco/, core/) to Emacs Lisp.
 BOTTEGA ?= ../bottega
 
 # The modules written in bottega and compiled: not to be touched by hand (make core).
-SDK       = position command fake-buffer keys app boundary layout remote session
+#   sdk/       what Emacs has to offer, as types
+#   mestica/   what Emacs does not have, worked from that
+#   affresco/  the shape of an application and of its page
+#   core/      what Scalpello writes with them
+SDK       = datum position command fake-buffer keys
+MESTICA   = boundary remote
+AFFRESCO  = app layout session
 ON_TOP    = harpoon commands jira stacks stacks-view limes
-COMPILED  = $(foreach m,$(SDK),lisp/scalpello-sdk-$(m).el) $(foreach m,$(ON_TOP),lisp/scalpello-$(m)-core.el)
+COMPILED  = $(foreach m,$(SDK),lisp/scalpello-sdk-$(m).el) \
+            $(foreach m,$(MESTICA),lisp/scalpello-mestica-$(m).el) \
+            $(foreach m,$(AFFRESCO),lisp/scalpello-affresco-$(m).el) \
+            $(foreach m,$(ON_TOP),lisp/scalpello-$(m)-core.el)
 LIBRARIES = $(COMPILED) lisp/scalpello-sdk.el lisp/scalpello-commands.el lisp/scalpello-app.el \
             lisp/scalpello-jira.el lisp/scalpello-stacks.el lisp/scalpello-limes.el lisp/scalpello-harpoon.el \
             lisp/scalpello-tmux.el lisp/scalpello-ocra.el lisp/scalpello-bench.el
@@ -49,12 +58,20 @@ ocra:
 	$(RACKET) tools/ocra-emacs.rkt $(OCRA) > lisp/scalpello-ocra-colors.eld
 
 # Every module in bottega: the kernel checks its proofs, then it becomes Emacs Lisp.
-#   sdk/NAME.rkt   → lisp/scalpello-sdk-NAME.el    the SDK
-#   core/NAME.rkt  → lisp/scalpello-NAME-core.el   what Scalpello writes on top of it
+#   sdk/NAME.rkt       → lisp/scalpello-sdk-NAME.el
+#   mestica/NAME.rkt   → lisp/scalpello-mestica-NAME.el
+#   affresco/NAME.rkt  → lisp/scalpello-affresco-NAME.el
+#   core/NAME.rkt      → lisp/scalpello-NAME-core.el
 BOTTEGA_RACKET = PLTCOLLECTS="$(abspath $(BOTTEGA)):" $(RACKET) -l bottega/elisp --
 core:
 	for m in $(SDK); do \
 	  $(BOTTEGA_RACKET) sdk/$$m.rkt scalpello-sdk-$$m > lisp/scalpello-sdk-$$m.el || exit 1; \
+	done
+	for m in $(MESTICA); do \
+	  $(BOTTEGA_RACKET) mestica/$$m.rkt scalpello-mestica-$$m > lisp/scalpello-mestica-$$m.el || exit 1; \
+	done
+	for m in $(AFFRESCO); do \
+	  $(BOTTEGA_RACKET) affresco/$$m.rkt scalpello-affresco-$$m > lisp/scalpello-affresco-$$m.el || exit 1; \
 	done
 	for m in $(ON_TOP); do \
 	  $(BOTTEGA_RACKET) core/$$m.rkt scalpello-$$m-core > lisp/scalpello-$$m-core.el || exit 1; \

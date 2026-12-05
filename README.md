@@ -62,7 +62,9 @@ mostra da sé che cosa contiene.
 | `cmd/scalpello-sessionizer/` | il sessionizer, in Go |
 | `tmux/` | il frammento di configurazione per tmux |
 | `doc/` | il sito, in [Scribble](https://docs.racket-lang.org/scribble/) |
-| `sdk/` | l'SDK, in bottega: con che cosa si scrive un comando o un'applicazione |
+| `sdk/` | ciò che Emacs offre, detto con i tipi di bottega: dati, posizioni, comandi, tasti |
+| `mestica/` | ciò che Emacs non ha, lavorato da quello: il confine, ciò che vive altrove |
+| `affresco/` | la forma di un'applicazione e della sua pagina, alla maniera di Elm |
 | `core/` | ciò che Scalpello ci scrive sopra, con le sue prove: l'arpione, i comandi, le issue, le opere sui cluster |
 | `roundtrip/` | il giro intero su due cluster kind: dichiarare in git, sincronizzare, osservare, cambiare |
 | `tools/` | i colori presi da Ocra, e il logo, disegnato a puntini |
@@ -101,7 +103,7 @@ lavoro dell'SDK, che le prove le ha fatte una volta. Il tutorial è nel sito, al
 comando».
 
 Un piano più su ci sono le applicazioni, programmi con un buffer loro, nella forma di Elm: un
-modello, dei messaggi, `update` e `render` (`sdk/app.rkt`). La prima è l'elenco delle issue
+modello, dei messaggi, `update` e `render` (`affresco/app.rkt`). La prima è l'elenco delle issue
 (`core/jira.rkt`, `C-z i`), per ora con un Jira finto: gli stati e i passaggi ammessi stanno nei
 tipi, e le sessioni intere sono esempi dimostrati. Richieste, schermo e risposte sono dati, e un
 guscio solo li esegue passando a Emacs ciò che Emacs sa già fare (il minibuffer, i messaggi, il
@@ -119,7 +121,7 @@ Prometheus attraverso delle sonde; la prima è Traefik. Il titolo dice subito se
 peggiori stanno in cima, e un servizio non può «soffrire» senza la prova di quale segnale ha passato
 il limite.
 
-Le pagine sono scritte con il layout dell'SDK (`sdk/layout.rkt`): l'applicazione scrive componenti
+Le pagine sono scritte con il layout dell'affresco (`affresco/layout.rkt`): l'applicazione scrive componenti
 fatti di celle con un tono, la geometria la calcola bottega una volta per tutte, e a Emacs resta la
 pittura, cioè una tabella da tono a faccia. Così sono fatte le issue, Limes e la pagina delle opere
 (`core/stacks-view.rkt`, `C-z k`): una riga per componente, una colonna per cluster. Ciò che le opere

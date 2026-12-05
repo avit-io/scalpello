@@ -19,11 +19,16 @@
         export HOME=''${TMPDIR:-/tmp} PLTCOLLECTS="${bottega}:"
         ${pkgs.racket}/bin/racket -l bottega/elisp -- ${module} ${name}
       '';
-      # The modules in bottega and the Emacs Lisp file each becomes: the SDK (sdk/) and what
-      # Scalpello writes on top of it (core/).
+      # The modules in bottega and the Emacs Lisp file each becomes: what Emacs offers (sdk/),
+      # what was worked from it (mestica/), the shape of an application (affresco/), and what
+      # Scalpello writes with them (core/).
       modules =
         map (m: { module = "sdk/${m}.rkt"; name = "scalpello-sdk-${m}"; })
-          [ "position" "command" "fake-buffer" "keys" "app" "boundary" "layout" "remote" "session" ]
+          [ "datum" "position" "command" "fake-buffer" "keys" ]
+        ++ map (m: { module = "mestica/${m}.rkt"; name = "scalpello-mestica-${m}"; })
+          [ "boundary" "remote" ]
+        ++ map (m: { module = "affresco/${m}.rkt"; name = "scalpello-affresco-${m}"; })
+          [ "app" "layout" "session" ]
         ++ map (m: { module = "core/${m}.rkt"; name = "scalpello-${m}-core"; })
           [ "harpoon" "commands" "jira" "stacks" "stacks-view" "limes" ];
       recompile-all = dest: pkgs.lib.concatMapStrings (c: ''
@@ -92,11 +97,13 @@
           touch $out
         '';
 
-        # The modules in bottega (sdk/, core/): the kernel rechecks their proofs, the backend
+        # The modules in bottega (sdk/, mestica/, affresco/, core/): the kernel rechecks their proofs, the backend
         # recompiles them, and the result must be what is in the repository.
         core = pkgs.runCommand "scalpello-core-aligned" { } ''
           cp -r ${./core} core
           cp -r ${./sdk} sdk
+          cp -r ${./mestica} mestica
+          cp -r ${./affresco} affresco
           mkdir generated
           ${recompile-all "generated"}
           for f in generated/*.el; do diff -u ${./lisp}/$(basename $f) $f; done

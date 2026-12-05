@@ -19,7 +19,7 @@
 (require 'scalpello-stacks)
 (require 'scalpello-limes)
 (require 'roundtrip)
-(require 'scalpello-sdk-session)
+(require 'scalpello-affresco-session)
 (require 'scalpello-sdk-keys)
 
 ;;;; Harpoon
@@ -335,7 +335,7 @@ the shell on a real buffer must give the same text."
         (should (equal (cons keys (keymap-lookup nil keys))
                        (cons keys command)))))))
 
-;;;; The applications (sdk/app.rkt) and the first one, the issues (core/jira.rkt)
+;;;; The applications (affresco/app.rkt) and the first one, the issues (core/jira.rkt)
 
 (defmacro scalpello-test--with-the-issues (&rest body)
   "Run BODY in the application's buffer, with a newborn fake Jira."
@@ -374,7 +374,7 @@ follows), and the matching messages for `session' in the fake world."
             (when (nth 2 key)
               (scalpello-app-answer (nth 2 key))))
           (should (equal (scalpello-test--account)
-                         (scalpello-sdk-session-session
+                         (scalpello-affresco-session-session
                           (scalpello-jira-core-jira) #'scalpello-jira-core-fake-jira messages))))))))
 
 (ert-deftest scalpello-app-the-pending-question ()
@@ -637,7 +637,7 @@ Nothing is read again unless the buffer is reverted."
   "The page bottega proves for a bad night is the page Emacs draws from Prometheus."
   (scalpello-test--with-the-watch #'scalpello-test--bad-night
     (should (equal (buffer-substring-no-properties (point-min) (point-max))
-                   (scalpello-sdk-session-session
+                   (scalpello-affresco-session-session
                     (scalpello-limes-core-watch) #'scalpello-limes-core-bad-night nil)))
     (should (equal (plist-get (scalpello-app-look) :title)
                    "1 suffering, 1 silent, 1 blind, 1 strained, of 5 services"))

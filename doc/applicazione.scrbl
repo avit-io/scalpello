@@ -15,7 +15,7 @@ c'erano un foglio all'andata e una risposta al ritorno.
 
 Un'applicazione di Scalpello è fatta così. È un programma che ha un
 buffer suo, come l'elenco delle issue di questo capitolo, ed è scritta in
-@bottega[] sul piano più alto dell'SDK, @tt{sdk/app.rkt}. Non esce mai
+@bottega[] sul piano dell'affresco, @tt{affresco/app.rkt}. Non esce mai
 dalla bottega: quando le serve qualcosa dal mondo scrive una richiesta,
 che è un dato, e il guscio in Emacs fa da garzone. La forma è quella che
 chi conosce Elm chiama la sua architettura, e che qui torna utile per la
@@ -47,11 +47,11 @@ successivo e rimette il punto dov'era.
 
 @(excerpt jira "render")
 
-La pagina è scritta con i componenti dell'SDK (@tt{sdk/layout.rkt}): una
+La pagina è scritta con i componenti dell'affresco (@tt{affresco/layout.rkt}): una
 voce per issue, fatta di celle, e sotto la sua descrizione, che compare
 quando la voce è aperta. Non c'è una larghezza: dove va ogni cosa lo
 decide l'SDK, e @secref["limes"] racconta come. Allo stesso modo ciò che
-arriva dal mondo si legge con i lettori di @tt{sdk/boundary.rkt}:
+arriva dal mondo si legge con i lettori di @tt{mestica/boundary.rkt}:
 l'applicazione scrive come si riconosce una issue, e @tt{all-of} ne fa il
 lettore di un elenco, che o ha la forma giusta per intero o non è un
 elenco.
@@ -62,7 +62,7 @@ Un'applicazione non aspetta nessuno. Quando chiede qualcosa al mondo la
 risposta arriva dopo, come un messaggio, e nel frattempo la pagina mostra
 il modello com'è: per questo ciò che vive altrove sta nel modello con un
 tipo che dice a che punto si è, e non con un valore che finge di esserci
-sempre (@tt{sdk/remote.rkt}: in attesa, non letto, letto, letto ma
+sempre (@tt{mestica/remote.rkt}: in attesa, non letto, letto, letto ma
 vecchio).
 
 E un'applicazione non torna a chiedere per sapere che cosa è cambiato:

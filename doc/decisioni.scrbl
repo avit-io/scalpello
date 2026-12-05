@@ -245,7 +245,7 @@ alla luce degli attriti annotati nel frattempo.
    risposte. Ogni programma del genere rischia di reinventare lo stesso
    giro, e bottega, che è totale e pura, quel giro non lo può fare.}
  #:choice @elem{Un'applicazione è un modello, dei messaggi, @tt{update}
-   e @tt{render} (@tt{sdk/app.rkt}). Richieste, schermo e risposte sono
+   e @tt{render} (@tt{affresco/app.rkt}). Richieste, schermo e risposte sono
    dati; un guscio solo, in Emacs Lisp, li esegue per tutte. L'SDK è un
    tramite verso ciò che Emacs ha già (minibuffer, messaggi, movimento,
    rete) e non lo rifà. Le richieste portano un'etichetta invece di una
@@ -295,7 +295,7 @@ alla luce degli attriti annotati nel frattempo.
    arrivano dal mondo le colonne saltavano.}
  #:choice @elem{Tre piani. L'applicazione scrive @emph{componenti}
    (intestazione, nota, tabella con dettagli) fatti di celle con un tono.
-   La @emph{geometria} è dell'SDK, in bottega (@tt{sdk/layout.rkt}): la
+   La @emph{geometria} è dell'SDK, in bottega (@tt{affresco/layout.rkt}): la
    larghezza di una colonna è quella della sua cella più larga. La
    @emph{pittura} è di Emacs: una tabella da tono a faccia, uguale per
    tutte. Il layout è ortogonale alla forma di Elm: cambia ciò che
@@ -336,3 +336,30 @@ alla luce degli attriti annotati nel frattempo.
    niente da ascoltare, perché Prometheus risponde e basta, e per ora
    aspetta ancora la sua risposta. Ciò che è dichiarato in git cambia
    senza che la pagina lo sappia: è un file, e si ascolterà come tale.}]
+
+@decision[#:number 19
+ #:title "Tre posti: ciò che Emacs offre, ciò che se ne lavora, l'affresco"
+ #:status "presa"
+ #:context @elem{Sotto il nome di SDK erano finite tre cose diverse: il
+   modello di ciò che Emacs ha, la forma delle applicazioni, e qualche
+   attrezzo che Emacs non ha. Mescolate, non si vedeva più quando si
+   stava porgendo Emacs e quando lo si stava rifacendo.}
+ #:choice @elem{Di Emacs non si butta via niente, come del maiale: se una
+   cosa la offre, non la si reinventa. I posti sono tre. @tt{sdk/} è ciò
+   che Emacs offre, detto con i tipi: i dati di Lisp, le posizioni, i
+   comandi, i tasti. @tt{mestica/} è ciò che Emacs non ha e che va
+   composto da quello, come nella bottega il colore già lavorato e
+   tenuto pronto nel suo vasetto: il confine, e il tipo per ciò che vive
+   altrove. @tt{affresco/} è la forma di un'applicazione e della sua
+   pagina, alla maniera di Elm: si dipinge su un muro che c'era già, con
+   ciò che la bottega ha pronto. Il layout sta qui, perché è della
+   pittura e non del muro.}
+ #:alternatives @elem{@bold{Tenere tutto in @tt{sdk/}}: è come si è
+   arrivati a contare gli spazi in bottega. @bold{Una libreria per ogni
+   cosa nuova}: una mestica si prepara solo quando un colore serve
+   davvero, e solo se la terra non lo dà già.}
+ #:consequences @elem{Ogni cosa nuova si deve chiedere prima da che parte
+   sta: se Emacs la offre va porta da @tt{sdk/}, e solo altrimenti si
+   lavora. Il modello delle opere non dipende più dall'affresco. Il
+   guscio in Emacs Lisp, che ancora rifà alcune cose di Emacs, si
+   riordina con la stessa domanda.}]

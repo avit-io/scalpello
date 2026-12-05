@@ -1,6 +1,10 @@
 #lang bottega
-(require "app.rkt")
+(require "../sdk/datum.rkt")
 ; The boundary: from the data of the world to the values of a model.
+;
+; (A mestica, in the workshop, is a colour already worked and kept ready in its pot: not what the
+; earth gives, but what was made of it. Here is what Emacs does not have, composed from what it
+; has; sdk/ is what it has.)
 ;
 ; What a service answers is a Datum, and a Datum can be anything. An application reads it here,
 ; once: a reader takes a Datum and gives back a value of the model, or nothing if the Datum does

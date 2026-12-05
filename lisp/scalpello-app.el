@@ -1,13 +1,13 @@
 ;;; scalpello-app.el --- The shell of the applications  -*- lexical-binding: t; -*-
 
 ;;; Commentary:
-;; An application written in bottega (sdk/app.rkt) is made of data and
+;; An application written in bottega (affresco/app.rkt) is made of data and
 ;; pure functions: a model, how a message changes it, how it is shown.
 ;; This file is its shell, one for all applications: it gives it a
 ;; buffer, paints the page it describes, turns its keys into messages,
 ;; carries out its requests and brings back the answers.
 ;;
-;; The page arrives already laid out (sdk/layout.rkt): lines made of
+;; The page arrives already laid out (affresco/layout.rkt): lines made of
 ;; spans, each span with a tone.  Where things go was decided there, and
 ;; proved there on examples; the shell adds no space and moves nothing.
 ;; What it decides is the look: `scalpello-app-tone-faces' says which
@@ -45,7 +45,7 @@
 
 (require 'cl-lib)
 (require 'subr-x)
-(require 'scalpello-sdk-app)
+(require 'scalpello-affresco-app)
 
 (defvar-local scalpello-app--app nil "The application of this buffer.")
 (defvar-local scalpello-app--model nil "Its model, now.")
@@ -63,7 +63,7 @@
     (bad . error)
     (muted . shadow))
   "The face of each tone, for every application.
-An application says what a piece of text means (sdk/app.rkt: Tone);
+An application says what a piece of text means (affresco/app.rkt: Tone);
 this table says how that looks.  The faces named here are the ones the
 Ocra theme colours as outcomes."
   :type '(alist :key-type symbol :value-type (choice face (const nil)))
@@ -148,7 +148,7 @@ in `scalpello-app-look' and is answered with `scalpello-app-answer'.")
 
 (defun scalpello-app--redraw ()
   "Repaint the buffer from the model, and put point back on its line."
-  (let* ((page (scalpello-sdk-app-app-page scalpello-app--app scalpello-app--model))
+  (let* ((page (scalpello-affresco-app-app-page scalpello-app--app scalpello-app--model))
          (lines (nth 1 page))
          (key (get-text-property (line-beginning-position) 'scalpello-key))
          (inhibit-read-only t)
@@ -211,7 +211,7 @@ MAKE-STEP computes it, when its turn comes, from the model of that moment."
   (scalpello-app--enter
    buffer
    (lambda ()
-     (scalpello-sdk-app-app-answer scalpello-app--app scalpello-app--model
+     (scalpello-affresco-app-app-answer scalpello-app--app scalpello-app--model
                                    label (scalpello-app--datum data)))))
 
 (defun scalpello-app--request (r)
@@ -267,7 +267,7 @@ In `special-mode' that is the key g; `revert-buffer' is Emacs's."
 What it no longer declares is stopped; what is new is started.  A
 source that ended by itself is not started again while it is still
 declared: whether to listen again is for the core to say."
-  (let ((wanted (scalpello-sdk-app-app-listening scalpello-app--app scalpello-app--model))
+  (let ((wanted (scalpello-affresco-app-app-listening scalpello-app--app scalpello-app--model))
         (buffer (current-buffer))
         kept)
     (dolist (entry scalpello-app--listening)
@@ -302,7 +302,7 @@ declared: whether to listen again is for the core to say."
     (scalpello-app--enter
      (current-buffer)
      (lambda ()
-       (scalpello-sdk-app-app-pressed scalpello-app--app scalpello-app--model (nth 3 action))))))
+       (scalpello-affresco-app-app-pressed scalpello-app--app scalpello-app--model (nth 3 action))))))
 
 (defun scalpello-app-start (name app services &optional sources)
   "Open the application APP in a buffer called NAME.
@@ -321,7 +321,7 @@ event; it returns the function that stops it."
             scalpello-app--said nil
             scalpello-app--question nil)
       (add-hook 'kill-buffer-hook #'scalpello-app--stop-listening nil t)
-      (scalpello-app--enter buffer (lambda () (scalpello-sdk-app-app-start app))))
+      (scalpello-app--enter buffer (lambda () (scalpello-affresco-app-app-start app))))
     (pop-to-buffer-same-window buffer)
     buffer))
 

@@ -1,7 +1,7 @@
 #lang scribble/manual
 @(require racket/runtime-path "common.rkt" "elisp.rkt")
 @(define-runtime-path limes "../core/limes.rkt")
-@(define-runtime-path layout "../sdk/layout.rkt")
+@(define-runtime-path layout "../affresco/layout.rkt")
 
 @title[#:tag "limes"]{Il limes}
 
@@ -85,7 +85,7 @@ tiene, dicendo nel titolo che è vecchia e perché.
 Una pagina ha due domande che non c'entrano l'una con l'altra: che cosa
 c'è scritto, e dove sta. Chi scrive un'applicazione dovrebbe rispondere
 solo alla prima. Limes è la prima applicazione che lo fa, con i
-componenti di @tt{sdk/layout.rkt}:
+componenti di @tt{affresco/layout.rkt}:
 
 @(excerpt layout "components")
 
@@ -98,7 +98,7 @@ scrive così, e non c'è una larghezza in tutta la pagina:
 @(excerpt limes "tones")
 
 Il resto si fa su altri due piani, una volta per tutte le applicazioni.
-La @emph{geometria} è dell'SDK, in bottega: dai componenti alle righe
+La @emph{geometria} è dell'affresco, in bottega: dai componenti alle righe
 della pagina, con ogni colonna larga quanto la sua cella più larga. Per
 questo il testo che si legge in Emacs è, carattere per carattere, quello
 delle sessioni dimostrate; e per questo un nome lungo come quelli veri di
@@ -184,8 +184,8 @@ ritorna in tutte vale la pena di guardarlo.
   @item{@bold{Il confine.} Dal mondo arriva un dato qualunque, e diventa
         un valore del modello solo se ne ha la forma; altrimenti si dice
         che cosa non va. Le issue e le letture lo facevano con le
-        stesse righe, copiate: ora quelle righe sono dell'SDK
-        (@tt{sdk/boundary.rkt}), e un'applicazione scrive solo come si
+        stesse righe, copiate: ora quelle righe stanno fra le mestiche
+        (@tt{mestica/boundary.rkt}), e un'applicazione scrive solo come si
         riconosce un elemento.}
   @item{@bold{Il valore con la prova.} Una transizione ammessa, un cambio
         che le regole permettono, un segnale oltre il limite: un
@@ -197,8 +197,8 @@ ritorna in tutte vale la pena di guardarlo.
         «inesprimibile» in un caso, «cieco» nell'altro.}
   @item{@bold{L'elenco che si apre.} Righe con una chiave, @key{RET} che
         ne apre una, @key{g} che rilegge: le issue, Limes e le opere
-        hanno la stessa pagina, e ora è dell'SDK, insieme al posto di
-        ogni cosa (@tt{sdk/layout.rkt}).}
+        hanno la stessa pagina, e ora è dell'affresco, insieme al posto di
+        ogni cosa (@tt{affresco/layout.rkt}).}
   @item{@bold{Il mondo finto.} Sessioni dimostrate, e un test che
         confronta ciò che è dimostrato con ciò che Emacs fa davvero: tre
         volte lo stesso test.}]

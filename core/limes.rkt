@@ -1,6 +1,6 @@
 #lang bottega
-(require bottega/lib/text "../sdk/position.rkt" "../sdk/app.rkt" "../sdk/boundary.rkt"
-         "../sdk/layout.rkt" "../sdk/session.rkt" "pledge.rkt")
+(require bottega/lib/text "../sdk/position.rkt" "../sdk/datum.rkt" "../affresco/app.rkt" "../mestica/boundary.rkt"
+         "../affresco/layout.rkt" "../affresco/session.rkt" "pledge.rkt")
 ; Limes: is everything well, and if not, where does it hurt?
 ;
 ; The limes was the frontier of Rome: a line of watchtowers, each in sight of the next. Here it is
@@ -327,7 +327,7 @@
     (fine (all-measures r))))
 
 ; --- rendering ---
-; The page is written with the components of sdk/layout.rkt: cells with a tone, and no widths.
+; The page is written with the components of affresco/layout.rkt: cells with a tone, and no widths.
 
 ; §tones
 ; What a condition means for whoever looks: the word comes from here, the colour from Emacs.

@@ -1,6 +1,10 @@
 #lang bottega
-(require bottega/lib/text)
-; The application layer: the shape of a program that has a buffer of its own.
+(require bottega/lib/text "../sdk/datum.rkt")
+; The fresco: the shape of a program that has a buffer of its own.
+;
+; A fresco is painted on a wall that was there before it, and with what the workshop has ready.
+; The wall is Emacs, and what it offers is in sdk/; what had to be worked from that is in mestica/.
+; Here is only what is the painting's own: the shape of an application, and of its page.
 ;
 ; It is the Elm architecture. An application has a model (what it knows), messages (what can
 ; happen), and three functions: where to start, how a message changes the model, how the model
@@ -12,16 +16,6 @@
 ;
 ; What is left to Emacs, and not remade here: moving and searching in the buffer, closing the
 ; window, choosing among several answers (the minibuffer), the echo area, network and secrets.
-
-; --- what the world answers ---
-
-; A symbolic expression, like Lisp's: nothing, a text, a number, or a cell. A list is a chain
-; of cells that ends in nothing. The shell translates what it receives this way.
-(data Datum
-  (none)
-  (text String)
-  (number Nat)
-  (cell Datum Datum))
 
 ; --- what is asked of the world ---
 

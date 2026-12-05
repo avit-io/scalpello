@@ -1,5 +1,5 @@
 #lang bottega
-(require bottega/lib/text "../sdk/position.rkt" "../sdk/app.rkt" "pledge.rkt")
+(require bottega/lib/text "../sdk/position.rkt" "../sdk/datum.rkt" "pledge.rkt")
 ; The model of what runs on the clusters: the types and the rules. What touches the world (the
 ; cluster reader, the repository adapter) is in lisp/scalpello-stacks.el, and calls this module.
 ;

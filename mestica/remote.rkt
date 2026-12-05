@@ -2,6 +2,9 @@
 (require bottega/lib/text)
 ; What is known of something that lives elsewhere, at this moment.
 ;
+; Emacs has processes, callbacks, buffers that are reverted; it has no word for "asked, and not
+; yet answered". This is that word, worked from nothing but a type.
+;
 ; An answer does not come at once, and may not come. An application says so in its model, with
 ; this type, instead of pretending that asking and knowing are one step: the page then shows the
 ; waiting, the failure, and what is known but old, each as what it is.

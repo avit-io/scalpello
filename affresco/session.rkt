@@ -1,5 +1,5 @@
 #lang bottega
-(require bottega/lib/text "app.rkt")
+(require bottega/lib/text "../sdk/datum.rkt" "app.rkt")
 ; The fake world: running an application without Emacs and without a network.
 ;
 ; (session app world messages) starts the application, sends it the messages one after the

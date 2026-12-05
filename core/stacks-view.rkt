@@ -1,6 +1,6 @@
 #lang bottega
-(require bottega/lib/text "../sdk/position.rkt" "../sdk/app.rkt" "../sdk/boundary.rkt"
-         "../sdk/layout.rkt" "../sdk/remote.rkt" "../sdk/session.rkt" "pledge.rkt" "stacks.rkt")
+(require bottega/lib/text "../sdk/position.rkt" "../sdk/datum.rkt" "../affresco/app.rkt" "../mestica/boundary.rkt"
+         "../affresco/layout.rkt" "../mestica/remote.rkt" "../affresco/session.rkt" "pledge.rkt" "stacks.rkt")
 ; The stacks, on every cluster at once: the federated view.
 ;
 ; The model of what runs on the clusters is in stacks.rkt. This is the page that shows it: for
