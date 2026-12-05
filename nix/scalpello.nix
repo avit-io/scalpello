@@ -5,6 +5,7 @@
 #   bin/emacs                  → the same, so `emacsclient -a ''` starts this one
 #   bin/emacsclient            → finds the bin/emacs above
 #   bin/scalpello-sessionizer  → with fzf and this emacsclient on the PATH
+#   bin/scalpello-mcp          → joins an agent to the applications of a running Emacs
 #   share/scalpello/           → early-init.el, init.el, lisp/, tmux/
 #   share/scalpello/tmux/ocra.conf → the colours of Ocra for tmux, from bottega
 #
@@ -19,6 +20,7 @@
 , fzf
 , direnv
 , scalpello-sessionizer
+, scalpello-mcp
 , ocra # path of ocra/main.rkt, from bottega
 }:
 
@@ -78,6 +80,8 @@ stdenvNoCC.mkDerivation {
 
     makeWrapper ${lib.getExe scalpello-sessionizer} $out/bin/scalpello-sessionizer \
       --prefix PATH : "$out/bin:${lib.makeBinPath [ fzf ]}"
+
+    ln -s ${lib.getExe scalpello-mcp} $out/bin/scalpello-mcp
 
     runHook postInstall
   '';

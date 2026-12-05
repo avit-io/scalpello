@@ -421,3 +421,27 @@ alla luce degli attriti annotati nel frattempo.
    @tt{git add}; ora si disfa da @tt{HEAD}. Un seguito è una funzione e
    quindi non si stampa: per vedere un piano bisogna seguirlo, contro il
    mondo finto o contro un elenco di risposte.}]
+
+@decision[#:number 22
+ #:title "Un agente entra dalla gabbia, e il server è Emacs"
+ #:status "presa"
+ #:context @elem{Un assistente può lavorare meglio se vede ciò che si vede
+   in Emacs e può agire. La strada più corta sarebbe dargli
+   @tt{emacsclient -e}: tutto Emacs, e quindi tutto il sistema.}
+ #:choice @elem{Le applicazioni si offrono con il Model Context Protocol,
+   parlato da Emacs su un socket locale (@secref["agente"]). Gli strumenti
+   sono quelli della gabbia: aprire, guardare, premere, rispondere, e
+   aspettare che Emacs dipinga. Una per tutte le applicazioni: nessuna ne
+   scrive una sua, perché la pagina è già un dato e i suoi tasti hanno un
+   nome. Il ponte in Go copia righe e basta.}
+ #:alternatives @elem{@bold{@tt{emacsclient -e}}: nessun recinto, e i
+   permessi del client non distinguono guardare da cambiare. @bold{Un
+   server per applicazione}: ripeterebbe ciò che l'affresco dà già.
+   @bold{Un server fuori da Emacs} che parla con il sistema: contro la
+   regola che si passa sempre da Emacs.}
+ #:consequences @elem{Ciò che un agente cambia passa dai piani e dalle
+   regole, come per una persona, e un rifiuto gli arriva come risposta. La
+   gabbia ha dovuto crescere un poco: una domanda che vuole testo libero
+   (@tt{enter}), @key{C-g} per lasciare una domanda, l'ultima parola mostrata
+   solo se è nuova. Una pagina guidata da un agente tiene le sue domande in
+   attesa invece di aprire il minibuffer.}]

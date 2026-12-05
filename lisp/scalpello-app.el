@@ -57,9 +57,13 @@
 (defvar-local scalpello-app--page nil "The page painted last.")
 (defvar-local scalpello-app--services nil "Alist NAME → function (ARGUMENTS GIVE REFUSE).")
 (defvar-local scalpello-app--said nil "What the application said, latest first.")
+(defvar-local scalpello-app--said-before 0
+  "How much had been said when the last key was pressed.
+What is seen shows the last word said only if it was said after that.")
 
 (defvar-local scalpello-app--question nil
-  "The pending question, if any: (WHAT CHOICES GIVE REFUSE).")
+  "The pending question, if any: (WHAT CHOICES GIVE REFUSE).
+CHOICES is `any' when any text is an answer.")
 
 (defcustom scalpello-app-tone-faces
   '((neutral . nil)
@@ -196,6 +200,9 @@ PARENT, if given, is the keymap it falls back on."
 ;; the filter of a process, from a callback.  When nothing is left to
 ;; take in, the page is painted once and the subscriptions are settled.
 
+(defvar scalpello-app-painted-hook nil
+  "Run in the buffer of an application each time its page is painted.")
+
 (defvar-local scalpello-app--pending nil
   "The steps waiting to be taken in, oldest first: functions returning a step.")
 
@@ -218,7 +225,8 @@ MAKE-STEP computes it, when its turn comes, from the model of that moment."
                   (dolist (o orders)
                     (scalpello-app--order buffer o))))
               (scalpello-app--redraw)
-              (scalpello-app--settle))
+              (scalpello-app--settle)
+              (run-hooks 'scalpello-app-painted-hook))
           (setq scalpello-app--taking-in nil
                 scalpello-app--pending nil))))))
 
@@ -253,11 +261,22 @@ MAKE-STEP computes it, when its turn comes, from the model of that moment."
 
 ;;;; Asking Emacs, for a page
 
+(defun scalpello-app--minibuffer (reading give refuse)
+  "Call READING, which reads in the minibuffer; GIVE what it read.
+On C-g, REFUSE instead."
+  (let ((answer (condition-case nil
+                    (cons t (funcall reading))
+                  (quit (cons nil "nothing was chosen")))))
+    (if (car answer)
+        (funcall give (scalpello-app--datum (cdr answer)))
+      (funcall refuse (cdr answer)))))
+
 (defun scalpello-app--ask (buffer r give refuse)
   "Ask Emacs the request R for BUFFER; GIVE the answer as a Datum, or REFUSE.
 A service answers when it is ready, by calling one of the two functions
 it is given; a question is answered in the minibuffer, and C-g there
-refuses it."
+refuses it.  While the application is driven, the question waits for
+`scalpello-app-answer' instead."
   (with-current-buffer buffer
     (pcase r
       (`(choose ,what ,choices)
@@ -266,12 +285,13 @@ refuses it."
          ;; Emacs does the asking: the minibuffer, with completion and only the allowed
          ;; choices; the page behind it shows the model as it now is
          (scalpello-app--redraw)
-         (let ((answer (condition-case nil
-                           (cons t (completing-read (concat what ": ") choices nil t))
-                         (quit (cons nil "nothing was chosen")))))
-           (if (car answer)
-               (funcall give (scalpello-app--datum (cdr answer)))
-             (funcall refuse (cdr answer))))))
+         (scalpello-app--minibuffer
+          (lambda () (completing-read (concat what ": ") choices nil t)) give refuse)))
+      (`(enter ,what)
+       (if scalpello-app--driven
+           (setq scalpello-app--question (list what 'any give refuse))
+         (scalpello-app--redraw)
+         (scalpello-app--minibuffer (lambda () (read-string (concat what ": "))) give refuse)))
       (_ (scalpello-plan-call scalpello-app--services r give refuse)))))
 
 ;;;; Listening: what the application subscribes to, offered by Emacs
@@ -356,7 +376,8 @@ event; it returns the function that stops it."
   "What is seen in the application of BUFFER (or of the current buffer).
 A plist: :title, :rows (each one ID, TEXT and its keys as pairs
 \(KEY . NAME)), :anywhere (the keys that hold on every row), :point (the
-id of the row point is on), :said (the last word said) and :question
+id of the row point is on), :said (the last word said, if it was said
+since the last key) and :question
 \(WHAT and the CHOICES, if a question awaits an answer).  It is the
 page the core described, not the text read back from the buffer."
   (with-current-buffer (or buffer (current-buffer))
@@ -372,19 +393,30 @@ page the core described, not the text read back from the buffer."
                                          (funcall keys (nth 4 line))))
             :anywhere (funcall keys (nth 2 scalpello-app--page))
             :point (get-text-property (line-beginning-position) 'scalpello-key)
-            :said (car scalpello-app--said)
+            :said (and (> (length scalpello-app--said) scalpello-app--said-before)
+                       (car scalpello-app--said))
             :question (and scalpello-app--question
                            (list (nth 0 scalpello-app--question)
                                  (nth 1 scalpello-app--question)))))))
 
-(defun scalpello-app-press (key &optional row buffer)
+(cl-defun scalpello-app-press (key &optional row buffer)
   "Press KEY in the application of BUFFER, after going to the row ROW.
 The key goes through the buffer's keymap, as if it came from the
 keyboard: what holds is what would hold for a person, Emacs's own keys
-included.  Return what is seen afterwards."
+included.  While a question waits, only C-g holds: it gives it up, as in
+the minibuffer.  Return what is seen afterwards."
   (with-current-buffer (or buffer (current-buffer))
     (when scalpello-app--question
-      (user-error "A question is pending: %s" (nth 1 scalpello-app--question)))
+      ;; as in the minibuffer: C-g gives the question up, and the plan is told so
+      (if (not (equal key "C-g"))
+          (user-error "A question is pending: %s (answer it, or press C-g)"
+                      (nth 0 scalpello-app--question))
+        (let ((refuse (nth 3 scalpello-app--question))
+              (scalpello-app--driven t))
+          (setq scalpello-app--question nil)
+          (funcall refuse "nothing was chosen"))
+        (cl-return-from scalpello-app-press (scalpello-app-look))))
+    (setq scalpello-app--said-before (length scalpello-app--said))
     (when row
       (or (scalpello-app--go-to-row row)
           (user-error "There is no row «%s»" row)))
@@ -397,12 +429,13 @@ included.  Return what is seen afterwards."
 
 (defun scalpello-app-answer (answer &optional buffer)
   "Give ANSWER to the pending question in the application of BUFFER.
-Only one of the offered choices is accepted, as in the minibuffer.
+Only one of the offered choices is accepted, as in the minibuffer; to a
+question that wants words, any text.
 Return what is seen afterwards."
   (with-current-buffer (or buffer (current-buffer))
     (pcase-let ((`(,what ,choices ,give ,_refuse)
                  (or scalpello-app--question (user-error "No question is pending"))))
-      (unless (member answer choices)
+      (unless (or (eq choices 'any) (member answer choices))
         (user-error "«%s» is not among the choices of «%s»: %s"
                     answer what (string-join choices ", ")))
       (setq scalpello-app--question nil)

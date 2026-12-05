@@ -596,6 +596,15 @@
 (claim where-it-is (→ String String (List Datum)))
 (define (where-it-is cluster name) (list (text cluster) (text name)))
 
+; A declared state in words, for the commit message: «3 replicas of api:1.4.2», «paused (why)».
+(claim declared-in-words (→ Datum String))
+(define (declared-in-words d)
+  (match d
+    ((cell (text i) (cell (number n) none))
+     (concat (show n) (concat (if (nat=? n 1) " replica of " " replicas of ") i)))
+    ((cell (text _) (cell (text why) none)) (concat "paused (" (concat why ")")))
+    (_ "a state that cannot be said")))
+
 ; Once the change is judged: write, read back what was written, and commit only if it is what was
 ; wanted. Whatever fails once the writing has begun, the writing is undone. The check is a
 ; parameter, so the laws below can speak of every answer it gives.

@@ -22,7 +22,7 @@
       (let* ((s_24 (nth 1 a_4)) (s_27 a_7)) (funcall s_27 s_24)))
     ((and (> a_3 0) (consp a_4) (eq (car a_4) 'ask))
       (let* ((s_29 (1- a_3)) (s_30 (nth 1 a_4)) (s_31 a_5) (s_32 a_6) (s_33 a_7))
-        (scalpello-affresco-session--against/match2599
+        (scalpello-affresco-session--against/match2631
           s_29
           s_30
           s_31
@@ -200,14 +200,14 @@
     ((and (consp a_169) (eq (car a_169) 'turn)) (let* ((s_172 (nth 1 a_169))) s_172))
     (t (error "bottega: Turn.run has no case for these arguments"))))
 
-(defun scalpello-affresco-session--against/match2599 (_a_174 _a_175 _a_176 a_177 a_178 _a_179 _a_180 a_181)
+(defun scalpello-affresco-session--against/match2631 (_a_174 _a_175 _a_176 a_177 a_178 _a_179 _a_180 a_181)
   (cond
     ((null a_181) nil)
     ((and (consp a_181) (consp (car a_181)) (eq (car (car a_181)) 'gives))
       (let* ((s_195 a_177) (s_200 (nth 1 (car a_181)))) (funcall s_195 s_200)))
     ((and (consp a_181) (consp (car a_181)) (eq (car (car a_181)) 'refuses))
       (let* ((s_206 a_178) (s_210 (nth 1 (car a_181)))) (funcall s_206 s_210)))
-    (t (error "bottega: against/match2599 has no case for these arguments"))))
+    (t (error "bottega: against/match2631 has no case for these arguments"))))
 
 (defun scalpello-affresco-session--app-pressed (a_211 a_212 a_213)
   (let* ((s_216 a_211) (s_217 a_212) (s_218 a_213))
@@ -239,7 +239,7 @@
 
 (defun scalpello-affresco-session--page-text (a_245)
   (let* ((s_247 a_245))
-    (scalpello-affresco-session--page-text/match2454
+    (scalpello-affresco-session--page-text/match2486
       s_247
       (scalpello-affresco-session--Page.lines s_247))))
 
@@ -261,7 +261,7 @@
     ((and (consp a_268) (eq (car a_268) 'page)) (let* ((s_270 (nth 1 a_268))) s_270))
     (t (error "bottega: Page.lines has no case for these arguments"))))
 
-(defun scalpello-affresco-session--page-text/match2454 (_a_272 a_273)
+(defun scalpello-affresco-session--page-text/match2486 (_a_272 a_273)
   (cond
     ((null a_273) "")
     ((consp a_273)
@@ -270,7 +270,7 @@
           (scalpello-affresco-session--spans-text
             (scalpello-affresco-session--Laid.spans s_278))
           (scalpello-affresco-session--more-lines s_279))))
-    (t (error "bottega: page-text/match2454 has no case for these arguments"))))
+    (t (error "bottega: page-text/match2486 has no case for these arguments"))))
 
 (defun scalpello-affresco-session--App.start (a_280)
   (cond

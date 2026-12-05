@@ -292,7 +292,8 @@
       (if (same? service "jira/list")
           (just three-issues)
           (if (same? service "jira/move") (confirm arguments) nothing)))
-     ((choose _ choices) (first-choice choices)))))
+     ((choose _ choices) (first-choice choices))
+     (_ nothing))))
 
 ; The same, but it always answers questions with «done», whether it is among the choices or not.
 (claim stubborn-jira World)

@@ -19,90 +19,100 @@
 (defun scalpello-mestica-plan-then (a_8 a_9)
   (let* ((s_12 a_8) (s_13 a_9)) (list 'bind s_12 (lambda (_x_14) s_13))))
 
-(defun scalpello-mestica-plan-guard (a_15 a_16 a_17 a_18)
-  (let* ((s_21 a_15) (s_22 a_16) (s_23 a_17) (s_24 a_18))
+(defun scalpello-mestica-plan-worded (a_15)
+  (let* ((s_16 a_15))
+    (list 'bind s_16 (lambda (d_17) (scalpello-mestica-plan--worded/match969 s_16 d_17 d_17)))))
+
+(defun scalpello-mestica-plan-guard (a_18 a_19 a_20 a_21)
+  (let* ((s_24 a_18) (s_25 a_19) (s_26 a_20) (s_27 a_21))
     (list
       'bind
-      s_21
-      (lambda (a_25) (if (funcall s_22 a_25) (funcall s_24 a_25) (list 'fail s_23))))))
+      s_24
+      (lambda (a_28) (if (funcall s_25 a_28) (funcall s_27 a_28) (list 'fail s_26))))))
 
-(defun scalpello-mestica-plan-asked-first (a_26 a_27)
-  (let* ((s_29 a_26) (s_30 a_27))
+(defun scalpello-mestica-plan-asked-first (a_29 a_30)
+  (let* ((s_32 a_29) (s_33 a_30))
     (list
       'trace
-      (scalpello-mestica-plan-Trace.outcome s_30)
-      (cons s_29 (scalpello-mestica-plan-Trace.asked s_30))
-      (scalpello-mestica-plan-Trace.left s_30))))
+      (scalpello-mestica-plan-Trace.outcome s_33)
+      (cons s_32 (scalpello-mestica-plan-Trace.asked s_33))
+      (scalpello-mestica-plan-Trace.left s_33))))
 
-(defun scalpello-mestica-plan-follow (a_31 a_32 a_33 a_34 a_35)
+(defun scalpello-mestica-plan-follow (a_34 a_35 a_36 a_37 a_38)
   (cond
-    ((eql a_31 0) (let* ((s_39 a_33)) (list 'trace (list 'pending) nil s_39)))
-    ((and (> a_31 0) (consp a_32) (eq (car a_32) 'ret))
-      (let* ((s_45 (nth 1 a_32)) (s_46 a_33) (s_47 a_34)) (funcall (funcall s_47 s_45) s_46)))
-    ((and (> a_31 0) (consp a_32) (eq (car a_32) 'fail))
-      (let* ((s_52 (nth 1 a_32)) (s_53 a_33) (s_55 a_35)) (funcall (funcall s_55 s_52) s_53)))
-    ((and (> a_31 0) (consp a_32) (eq (car a_32) 'ask) (null a_33))
-      (let* ((s_58 (nth 1 a_32))) (list 'trace (list 'pending) (cons s_58 nil) nil)))
-    ((and (> a_31 0) (consp a_32) (eq (car a_32) 'ask) (consp a_33) (consp (car a_33)) (eq (car (car a_33)) 'gives))
-      (let* ((s_63 (nth 1 a_32)) (s_64 (nth 1 (car a_33))) (s_65 (cdr a_33)) (s_66 a_34))
-        (scalpello-mestica-plan-asked-first s_63 (funcall (funcall s_66 s_64) s_65))))
-    ((and (> a_31 0) (consp a_32) (eq (car a_32) 'ask) (consp a_33) (consp (car a_33)) (eq (car (car a_33)) 'refuses))
-      (let* ((s_70 (nth 1 a_32)) (s_71 (nth 1 (car a_33))) (s_72 (cdr a_33)) (s_74 a_35))
-        (scalpello-mestica-plan-asked-first s_70 (funcall (funcall s_74 s_71) s_72))))
-    ((and (> a_31 0) (consp a_32) (eq (car a_32) 'bind))
-      (let* ((s_77 (1- a_31)) (s_79 (nth 1 a_32)) (s_80 (nth 2 a_32)) (s_81 a_33) (s_82 a_34) (s_83 a_35))
+    ((eql a_34 0) (let* ((s_42 a_36)) (list 'trace (list 'pending) nil s_42)))
+    ((and (> a_34 0) (consp a_35) (eq (car a_35) 'ret))
+      (let* ((s_48 (nth 1 a_35)) (s_49 a_36) (s_50 a_37)) (funcall (funcall s_50 s_48) s_49)))
+    ((and (> a_34 0) (consp a_35) (eq (car a_35) 'fail))
+      (let* ((s_55 (nth 1 a_35)) (s_56 a_36) (s_58 a_38)) (funcall (funcall s_58 s_55) s_56)))
+    ((and (> a_34 0) (consp a_35) (eq (car a_35) 'ask) (null a_36))
+      (let* ((s_61 (nth 1 a_35))) (list 'trace (list 'pending) (cons s_61 nil) nil)))
+    ((and (> a_34 0) (consp a_35) (eq (car a_35) 'ask) (consp a_36) (consp (car a_36)) (eq (car (car a_36)) 'gives))
+      (let* ((s_66 (nth 1 a_35)) (s_67 (nth 1 (car a_36))) (s_68 (cdr a_36)) (s_69 a_37))
+        (scalpello-mestica-plan-asked-first s_66 (funcall (funcall s_69 s_67) s_68))))
+    ((and (> a_34 0) (consp a_35) (eq (car a_35) 'ask) (consp a_36) (consp (car a_36)) (eq (car (car a_36)) 'refuses))
+      (let* ((s_73 (nth 1 a_35)) (s_74 (nth 1 (car a_36))) (s_75 (cdr a_36)) (s_77 a_38))
+        (scalpello-mestica-plan-asked-first s_73 (funcall (funcall s_77 s_74) s_75))))
+    ((and (> a_34 0) (consp a_35) (eq (car a_35) 'bind))
+      (let* ((s_80 (1- a_34)) (s_82 (nth 1 a_35)) (s_83 (nth 2 a_35)) (s_84 a_36) (s_85 a_37) (s_86 a_38))
         (scalpello-mestica-plan-follow
-          s_77
-          s_79
-          s_81
-          (lambda (a_84)
-            (lambda (more_85)
-              (scalpello-mestica-plan-follow s_77 (funcall s_80 a_84) more_85 s_82 s_83)))
-          s_83)))
-    ((and (> a_31 0) (consp a_32) (eq (car a_32) 'recover))
-      (let* ((s_88 (1- a_31)) (s_89 (nth 1 a_32)) (s_90 (nth 2 a_32)) (s_91 a_33) (s_92 a_34) (s_93 a_35))
+          s_80
+          s_82
+          s_84
+          (lambda (a_87)
+            (lambda (more_88)
+              (scalpello-mestica-plan-follow s_80 (funcall s_83 a_87) more_88 s_85 s_86)))
+          s_86)))
+    ((and (> a_34 0) (consp a_35) (eq (car a_35) 'recover))
+      (let* ((s_91 (1- a_34)) (s_92 (nth 1 a_35)) (s_93 (nth 2 a_35)) (s_94 a_36) (s_95 a_37) (s_96 a_38))
         (scalpello-mestica-plan-follow
-          s_88
-          s_89
           s_91
           s_92
-          (lambda (why_94)
-            (lambda (more_95)
-              (scalpello-mestica-plan-follow s_88 (funcall s_90 why_94) more_95 s_92 s_93))))))
+          s_94
+          s_95
+          (lambda (why_97)
+            (lambda (more_98)
+              (scalpello-mestica-plan-follow s_91 (funcall s_93 why_97) more_98 s_95 s_96))))))
     (t (error "bottega: follow has no case for these arguments"))))
 
-(defun scalpello-mestica-plan-finished (a_96 a_97)
-  (let* ((s_99 a_96) (s_100 a_97)) (list 'trace (list 'done s_99) nil s_100)))
+(defun scalpello-mestica-plan-finished (a_99 a_100)
+  (let* ((s_102 a_99) (s_103 a_100)) (list 'trace (list 'done s_102) nil s_103)))
 
-(defun scalpello-mestica-plan-halted (a_101 a_102)
-  (let* ((s_104 a_101) (s_105 a_102)) (list 'trace (list 'stopped s_104) nil s_105)))
+(defun scalpello-mestica-plan-halted (a_104 a_105)
+  (let* ((s_107 a_104) (s_108 a_105)) (list 'trace (list 'stopped s_107) nil s_108)))
 
-(defun scalpello-mestica-plan-run (a_106 a_107)
-  (let* ((s_109 a_106) (s_110 a_107))
+(defun scalpello-mestica-plan-run (a_109 a_110)
+  (let* ((s_112 a_109) (s_113 a_110))
     (scalpello-mestica-plan-follow
       1000
-      s_109
-      s_110
-      (lambda (a_111) (lambda (a_112) (scalpello-mestica-plan-finished a_111 a_112)))
-      (lambda (a_113) (lambda (a_114) (scalpello-mestica-plan-halted a_113 a_114))))))
+      s_112
+      s_113
+      (lambda (a_114) (lambda (a_115) (scalpello-mestica-plan-finished a_114 a_115)))
+      (lambda (a_116) (lambda (a_117) (scalpello-mestica-plan-halted a_116 a_117))))))
 
 (defun scalpello-mestica-plan-a-request ()
   (list 'ask (list 'call "files/read" (cons (list 'text "notes") nil))))
 
-(defun scalpello-mestica-plan-Trace.asked (a_115)
+(defun scalpello-mestica-plan-Trace.asked (a_118)
   (cond
-    ((and (consp a_115) (eq (car a_115) 'trace)) (let* ((s_118 (nth 2 a_115))) s_118))
+    ((and (consp a_118) (eq (car a_118) 'trace)) (let* ((s_121 (nth 2 a_118))) s_121))
     (t (error "bottega: Trace.asked has no case for these arguments"))))
 
-(defun scalpello-mestica-plan-Trace.left (a_120)
+(defun scalpello-mestica-plan-Trace.left (a_123)
   (cond
-    ((and (consp a_120) (eq (car a_120) 'trace)) (let* ((s_124 (nth 3 a_120))) s_124))
+    ((and (consp a_123) (eq (car a_123) 'trace)) (let* ((s_127 (nth 3 a_123))) s_127))
     (t (error "bottega: Trace.left has no case for these arguments"))))
 
-(defun scalpello-mestica-plan-Trace.outcome (a_125)
+(defun scalpello-mestica-plan-Trace.outcome (a_128)
   (cond
-    ((and (consp a_125) (eq (car a_125) 'trace)) (let* ((s_127 (nth 1 a_125))) s_127))
+    ((and (consp a_128) (eq (car a_128) 'trace)) (let* ((s_130 (nth 1 a_128))) s_130))
     (t (error "bottega: Trace.outcome has no case for these arguments"))))
+
+(defun scalpello-mestica-plan--worded/match969 (_a_133 _a_134 a_135)
+  (cond
+    ((and (consp a_135) (eq (car a_135) 'text))
+      (let* ((s_138 (nth 1 a_135))) (list 'ret s_138)))
+    (t (list 'fail "an answer in words was expected"))))
 
 (provide 'scalpello-mestica-plan)
 ;;; scalpello-mestica-plan.el ends here

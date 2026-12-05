@@ -188,6 +188,40 @@ come per chiunque. I test di Scalpello usano queste stesse funzioni per
 controllare che una sessione, tasto per tasto, dia in Emacs lo stesso
 racconto che @tt{session} dà nel mondo finto.
 
+@section[#:tag "agente"]{Un agente, dalla stessa gabbia}
+
+La gabbia non è solo per i test. @tt{lisp/scalpello-mcp.el} la offre a un
+agente, un assistente come Claude, con il Model Context Protocol: è Emacs
+stesso a parlarlo, su un socket locale aperto con
+@tt{make-network-process}, uno per ogni Emacs, cioè uno per progetto, come
+li dà il sessionizer. @tt{scalpello-mcp}, in Go, unisce soltanto l'entrata e
+l'uscita dell'agente a quel socket: copia righe, e non sa niente di ciò che
+passa.
+
+@headed-table['("Strumento" "Che cosa fa")
+ (list @tt{apps} "le applicazioni che si possono aprire, e quelle aperte")
+ (list @tt{open} "ne apre una, e la mostra")
+ (list @tt{look} "ciò che si vede: righe, tasti di ogni riga, l'ultima parola, la domanda che aspetta")
+ (list @tt{press} "un tasto, su una riga; mentre una domanda aspetta vale soltanto C-g, che la lascia")
+ (list @tt{answer} "risponde alla domanda, con una delle scelte o, se lo dice, con qualunque testo")
+ (list @tt{wait} "aspetta che la pagina sia ridipinta: lo dice Emacs quando dipinge, nessuno torna a chiedere")]
+
+Non c'è altro: niente @tt{eval}, niente file, niente shell. Un agente può
+fare soltanto ciò che potrebbe fare una persona alla tastiera, e quindi ogni
+cambio passa dai piani e dalle regole scritti in @bottega[]. Un rifiuto non
+è un guasto: torna all'agente come risposta, con le stesse parole che
+vedrebbe una persona. Ogni pagina aperta è anche una risorsa,
+@tt{scalpello://page/NOME}: chi la sottoscrive viene avvisato quando è
+ridipinta, come la pagina viene avvisata quando cambia un cluster.
+
+Il primo lavoro provato così è quello delle opere. Sulla pagina delle opere
+@key{c} su un componente chiede dove, che cosa (repliche, immagine, pausa),
+il valore nuovo mostrando quello di adesso, e poi la conferma; solo con un
+«yes» parte il piano del cambio: giudicare, scrivere, rileggere, il commit.
+La pagina non si ridipinge da sé: sente git, e poi i cluster quando ArgoCD
+li ha portati dove si è dichiarato. Per l'agente è lo stesso giro di una
+persona, e lo vede passare con @tt{wait}.
+
 @section{Che cosa non c'è ancora}
 
 Il Jira è finto: quello vero prenderà il suo posto cambiando le due

@@ -181,6 +181,7 @@ init.el         ordina i moduli
  (list @tt{app} @elem{il guscio delle applicazioni: un buffer, i tasti, i piani; guardare e premere (@secref["applicazione"])} @elem{@tt{affresco-app}, @tt{plan}})
  (list @tt{jira} @elem{le issue: i due servizi che l'applicazione chiama (@tt{core/jira.rkt})} @elem{@tt{app}, @tt{jira-core}})
  (list @tt{stacks} @elem{le opere sui cluster: il lettore (kubectl), i servizi del cambio sul repository che ArgoCD legge (@tt{core/stacks.rkt}) e la pagina con tutte le opere su tutti i cluster (@tt{core/stacks-view.rkt})} @elem{@tt{app}, @tt{plan}, @tt{stacks-core}, @tt{stacks-view-core}})
+ (list @tt{mcp} @elem{le applicazioni offerte a un agente, con il Model Context Protocol: la gabbia e nient'altro (@secref["agente"])} @elem{@tt{app}})
  (list @tt{limes} @elem{Limes, la guardia al confine: le sonde che interrogano Prometheus (@secref["limes"])} @elem{@tt{app}, @tt{limes-core}})
  (list @tt{keys} "la mappa leader e i salti dell'arpione" "tutti i precedenti")]
 
@@ -278,7 +279,11 @@ restituisce l'elenco dei comandi di tmux da eseguire. La funzione
 @tt{main} legge lo stato ed esegue il piano, e non fa altro; i test
 provano @tt{Plan} senza bisogno di tmux.
 
-Due variabili d'ambiente lo regolano. @tt{SCALPELLO_PROJECTS} elenca le
+Accanto c'è @tt{scalpello-mcp}, il ponte fra un agente e un Emacs
+(@secref["agente"]): un altro binario senza dipendenze, che copia righe fra
+l'entrata e l'uscita dell'agente e il socket di quell'Emacs, e nient'altro.
+
+Due variabili d'ambiente regolano il sessionizer. @tt{SCALPELLO_PROJECTS} elenca le
 cartelle che contengono i progetti, separate da due punti, e vale
 @tt{~/projects:~/work} se non la si imposta. @tt{SCALPELLO_EDITOR} è il
 comando della finestra @tt{editor}, dove @tt{{session}} viene sostituito

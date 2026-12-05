@@ -21,6 +21,7 @@
 (require 'roundtrip)
 (require 'scalpello-affresco-session)
 (require 'scalpello-sdk-keys)
+(require 'scalpello-mcp)
 
 ;;;; Harpoon
 
@@ -597,6 +598,32 @@ Inside BODY, `eu' and `us' are the clusters and `reads' counts how often kubectl
     (should (> reads 2))
     (should (string-match-p "\\`api +unsynced " (scalpello-test--row "shop/api")))))
 
+(ert-deftest scalpello-stacks-change-from-the-page ()
+  "c on a component, from the cage: where, what, how many, yes; then git has the commit."
+  (scalpello-test--with-the-stacks
+    (let ((seen (scalpello-app-press "c" "shop/api")))
+      (should (equal (car (plist-get seen :question)) "Change api on")))
+    (scalpello-app-answer eu)
+    (scalpello-app-answer "replicas")
+    (should (equal (plist-get (scalpello-app-look) :question)
+                   (list (format "Replicas of api on %s, now 2 replicas of %s" eu roundtrip-image)
+                         '("1" "2" "3" "4" "5" "6" "7" "8" "9"))))
+    (scalpello-app-answer "4")
+    (should (equal (car (plist-get (scalpello-app-look) :question))
+                   (format "Declare %s/api: 4 replicas of %s?" eu roundtrip-image)))
+    (should (equal (plist-get (scalpello-app-answer "yes") :said)
+                   (format "declared in git: %s/api: 4 replicas of %s" eu roundtrip-image)))
+    (should (equal (scalpello-stacks--git roundtrip--repo "log" "-1" "--format=%s")
+                   (format "%s/api: 4 replicas of %s" eu roundtrip-image)))
+    ;; a pause wants words: any text is an answer, and the rules still judge it
+    (scalpello-app-press "c" "shop/api")
+    (scalpello-app-answer eu)
+    (scalpello-app-answer "pause")
+    (should (eq (cadr (plist-get (scalpello-app-look) :question)) 'any))
+    (scalpello-app-answer "")
+    (should (string-prefix-p "forbidden: "
+                             (plist-get (scalpello-app-answer "yes") :said)))))
+
 (ert-deftest scalpello-stacks-the-page-follows-the-clusters ()
   "Once read, the page listens: a cluster tells a change, and one row changes.
 Nothing is read again unless the buffer is reverted."
@@ -818,5 +845,101 @@ If ANSWER signals an error, that is the reason no answer comes."
   (should-error
    (scalpello-limes--parse
     "{\"status\":\"error\",\"errorType\":\"bad_data\",\"error\":\"parse error\"}")))
+
+;;;; The applications, offered to an agent (lisp/scalpello-mcp.el)
+
+(defmacro scalpello-test--with-an-agent (&rest body)
+  "Run BODY with an Emacs offering its applications on a socket, and an agent on it.
+Inside BODY, (call METHOD PARAMS) sends a request and returns its answer."
+  (declare (indent 0))
+  `(let* ((process-environment (cons (concat "XDG_STATE_HOME=" (make-temp-file "state" t))
+                                     process-environment))
+          (inhibit-message t)
+          (received "")
+          (socket (scalpello-mcp-start))
+          (agent (make-network-process
+                  :name "agent" :family 'local :service socket :noquery t
+                  :coding 'utf-8-unix
+                  :filter (lambda (_p text) (setq received (concat received text)))))
+          (id 0))
+     (cl-flet ((call (method params)
+                 (setq id (1+ id))
+                 (process-send-string
+                  agent (concat (json-serialize `((jsonrpc . "2.0") (id . ,id) (method . ,method)
+                                                  (params . ,params)))
+                                "\n"))
+                 (let ((deadline (time-add (current-time) 5)) answer)
+                   (while (and (not answer) (time-less-p (current-time) deadline))
+                     (accept-process-output agent 0.05)
+                     (while (string-match "\n" received)
+                       (let ((m (json-parse-string (substring received 0 (match-beginning 0))
+                                                   :object-type 'alist :array-type 'list
+                                                   :null-object nil :false-object nil)))
+                         (setq received (substring received (match-end 0)))
+                         (when (equal (alist-get 'id m) id) (setq answer m)))))
+                   answer)))
+       (unwind-protect (progn ,@body)
+         (delete-process agent)
+         (scalpello-mcp-stop)
+         (when (get-buffer "*issues*") (kill-buffer "*issues*"))))))
+
+(defun scalpello-test--tool (answer)
+  "What a tool returned in ANSWER: the page seen, or the refusal."
+  (let ((result (alist-get 'result answer)))
+    (if (alist-get 'isError result)
+        (list :refused (alist-get 'text (car (alist-get 'content result))))
+      (alist-get 'structuredContent result))))
+
+(ert-deftest scalpello-mcp-only-the-cage ()
+  "An agent is offered the cage and nothing else: no eval, no files, no shell."
+  (scalpello-test--with-an-agent
+    (should (equal (alist-get 'name (alist-get 'serverInfo (alist-get 'result
+                                                                     (call "initialize" nil))))
+                   "scalpello"))
+    (should (equal (mapcar (lambda (tool) (alist-get 'name tool))
+                           (alist-get 'tools (alist-get 'result (call "tools/list" nil))))
+                   '("apps" "open" "look" "press" "answer" "wait")))
+    (should (equal (alist-get 'code (alist-get 'error (call "emacs/eval" nil))) -32601))))
+
+(ert-deftest scalpello-mcp-an-agent-moves-an-issue ()
+  "Open, press s on a row, answer: the same story a person would make, told as data."
+  (let ((scalpello-jira-fake
+         (list (list "AV-1" "The site does not build" "to do" "The flake.lock is missing."))))
+    (scalpello-test--with-an-agent
+      (call "initialize" nil)
+      (let ((seen (scalpello-test--tool (call "tools/call" '((name . "open")
+                                                             (arguments (app . "issues")))))))
+        (should (equal (alist-get 'buffer seen) "*issues*"))
+        (should (equal (mapcar (lambda (k) (alist-get 'key k))
+                               (alist-get 'keys (car (alist-get 'rows seen))))
+                       '("RET" "s"))))
+      (let ((seen (scalpello-test--tool
+                   (call "tools/call" '((name . "press")
+                                        (arguments (buffer . "*issues*") (key . "s")
+                                                   (row . "AV-1")))))))
+        (should (equal (alist-get 'question seen)
+                       '((what . "Move AV-1 to") (choices "in progress")))))
+      ;; what a person could not do, the agent cannot: the refusal is an answer, not a failure
+      (should (equal (scalpello-test--tool
+                      (call "tools/call" '((name . "press")
+                                           (arguments (buffer . "*issues*") (key . "RET")))))
+                     '(:refused "A question is pending: Move AV-1 to (answer it, or press C-g)")))
+      (should (equal (alist-get 'said (scalpello-test--tool
+                                       (call "tools/call" '((name . "answer")
+                                                            (arguments (buffer . "*issues*")
+                                                                       (answer . "in progress"))))))
+                     "AV-1: now «in progress»"))
+      (should (equal (nth 2 (assoc "AV-1" scalpello-jira-fake)) "in progress")))))
+
+(ert-deftest scalpello-mcp-c-g-gives-up ()
+  "C-g gives a pending question up, as in the minibuffer: nothing moves, and the plan says so."
+  (scalpello-test--with-the-issues
+    (scalpello-app-press "s" "AV-2")
+    (let ((seen (scalpello-app-press "C-g")))
+      (should-not (plist-get seen :question))
+      (should (equal (plist-get seen :said) "nothing was chosen")))
+    (should (equal (nth 2 (assoc "AV-2" scalpello-jira-fake)) "in progress"))
+    ;; and what was said before the next key is not shown as if it were new
+    (should-not (plist-get (scalpello-app-press "RET" "AV-1") :said))))
 
 ;;; scalpello-test.el ends here

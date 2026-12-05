@@ -8,8 +8,9 @@
 ; cluster, where each cell is the distance between what git declares and what is there. RET on a
 ; component shows, cluster by cluster, what is declared and what is observed.
 ;
-; It only looks. What is declared is changed in git, and that road is in the shell
-; (scalpello-stacks-change); the page will get its keys for it.
+; What is declared is changed in git, with a plan (stacks.rkt: changing): c on a component asks
+; where and what, shows the change, and only if confirmed judges, writes, reads back and commits.
+; The page does not repaint itself after it: it hears git, as for any other change.
 ;
 ; It does not ask again to know what changed. Once read, it listens: each cluster reports its own
 ; changes as they happen, and the page follows one component at a time. If a cluster stops
@@ -98,6 +99,9 @@
   (watch-ended String)                  ; a cluster stopped reporting: why
   (declared-changed)                    ; what git declares changed: its files did
   (open String)                         ; RET on a component
+  (change String (List String))         ; c on a component: its name, the clusters it is on
+  (declared-in-git String)              ; a change was committed: its message
+  (not-changed String)                  ; a change was not made: why
   (reload))                             ; the buffer is reverted: g
 ; §
 
@@ -179,8 +183,85 @@
     (asked-again (step (model stacks asked watching opened) (++ saying (list read-again))))
     (_ (step (model stacks at-rest watching opened) saying))))
 
-(claim update (→ Model Message (Step Model Message)))
-(define (update m msg)
+; §change
+(claim one-to (→ Nat (List String)))             ; "1" … "n"
+(define (one-to n)
+  (match n
+    (zero nil)
+    ((add1 k) (++ (one-to k) (list (show (add1 k)))))))
+
+(claim number-named (→ String Nat (Maybe Nat)))  ; which of 1 … n the text names
+(define (number-named s n)
+  (match n
+    (zero nothing)
+    ((add1 k) (if (same? s (show (add1 k))) (just (add1 k)) (number-named s k)))))
+
+(claim image-of (→ Datum String))
+(define (image-of d)
+  (match d
+    ((cell (text i) _) i)
+    (_ "")))
+
+(claim presence-of (→ Datum Datum))
+(define (presence-of d)
+  (match d
+    ((cell _ (cell x none)) x)
+    (_ none)))
+
+(claim state (→ String Datum Datum))
+(define (state i x) (cell (text i) (cell x none)))
+
+; What is declared now, out of the answer of «stacks/declared-now»: environment, kind, state.
+(claim old-of (→ Datum Datum))
+(define (old-of d)
+  (match d
+    ((cell _ (cell _ (cell old none))) old)
+    (_ none)))
+
+; The new state, asked aspect by aspect: the replicas among those offered, an image or the reason
+; of a pause as words.
+(claim the-new (→ String Datum String (Cmd Datum)))
+(define (the-new aspect old what)
+  (if (same? aspect "image")
+      (as (λ (i) (state i (presence-of old))) (worded (ask (enter (concat "New image of " what)))))
+      (if (same? aspect "pause")
+          (as (λ (why) (state (image-of old) (text why))) (worded (ask (enter (concat "Why pause " what)))))
+          (bind (worded (ask (choose (concat "Replicas of " what) (one-to 9))))
+                (λ (s) (match (number-named s 9)
+                         (nothing (fail (concat s " is not a number of replicas")))
+                         ((just n) (ret (state (image-of old) (number n))))))))))
+
+(claim change-message (→ String String Datum String))
+(define (change-message cluster name new)
+  (concat cluster (concat "/" (concat name (concat ": " (declared-in-words new))))))
+
+; Shown before anything is touched: only «yes» goes on, to the plan of stacks.rkt.
+(claim confirmed-change (→ Capabilities String String Datum Datum (Cmd String)))
+(define (confirmed-change f cluster name now new)
+  (bind (worded (ask (choose (concat "Declare " (concat (change-message cluster name new) "?"))
+                             (list "yes" "no"))))
+        (λ (yes) (if (same? yes "yes")
+                     (judged f cluster name new (change-message cluster name new) now)
+                     (fail "nothing was changed")))))
+
+; c on a component: where, what, the new value; then what is declared now, and the confirmation.
+(claim change-here (→ Capabilities String (List String) (Cmd String)))
+(define (change-here f name clusters)
+  (bind (worded (ask (choose (concat "Change " (concat name " on")) clusters)))
+        (λ (cluster)
+          (bind (worded (ask (choose (concat "What of " (concat name (concat " on " cluster)))
+                                     (list "replicas" "image" "pause"))))
+                (λ (aspect)
+                  (bind (ask (call "stacks/declared-now" (where-it-is cluster name)))
+                        (λ (now)
+                          (bind (the-new aspect (old-of now)
+                                         (concat name (concat " on " (concat cluster (concat ", now "
+                                           (declared-in-words (old-of now)))))))
+                                (confirmed-change f cluster name now)))))))))
+; §
+
+(claim update (→ Capabilities Model Message (Step Model Message)))
+(define (update f m msg)
   (match msg
     ((arrived ss)
      (answered (Model.asking m) (now ss (Model.stacks m)) true (Model.opened m) nil))
@@ -198,6 +279,10 @@
      (step (model (Model.stacks m) (Model.asking m) (Model.watching m)
                   (toggle k (Model.opened m)))
            nil))
+    ((change name clusters)
+     (step m (list (asking (change-here f name clusters) declared-in-git not-changed))))
+    ((declared-in-git message) (step m (list (say (concat "declared in git: " message)))))
+    ((not-changed why) (step m (list (say why))))
     (declared-changed (ask-to-read m))
     (reload (ask-to-read m))))
 ; §
@@ -354,11 +439,26 @@
     ((:: d rest) (++ (state-item id d (find-component name (Placement.components d)))
                      (state-items id name rest)))))
 
+(claim if-placed (→ (Maybe Component) String (List String) (List String)))
+(define (if-placed c cluster others)
+  (match c
+    (nothing others)
+    ((just _) (:: cluster others))))
+
+; The clusters a component is on.
+(claim placed-on (→ String (List Placement) (List String)))
+(define (placed-on name ds)
+  (match ds
+    (nil nil)
+    ((:: d rest) (if-placed (find-component name (Placement.components d)) (Placement.cluster d)
+                            (placed-on name rest)))))
+
 (claim component-entry (→ String (List Placement) String (Entry Message)))
 (define (component-entry stack ds name)
   (entry (item (concat stack (concat "/" name))
                (:: (plain name) (cells-across name ds))
-               (list (action "RET" "states" (open (concat stack (concat "/" name))))))
+               (list (action "RET" "states" (open (concat stack (concat "/" name))))
+                     (action "c" "change" (change name (placed-on name ds)))))
          (state-items (concat stack (concat "/" name)) name ds)))
 
 (claim warning-notes (→ (List String) (List (Block Message))))
@@ -470,13 +570,17 @@
           (watches (Model.watching m) (stacks-or-none (known (Model.stacks m)))))))
 ; §
 
-(claim fleet (App Model Message))
-(define fleet
+; The page, with what the adapter of the repository can write.
+(claim fleet-for (→ Capabilities (App Model Message)))
+(define (fleet-for f)
   (app (step (model waiting asked false nothing) (list read-again))
-       update
+       (update f)
        render
        heard
        listening))
+
+(claim fleet (App Model Message))
+(define fleet (fleet-for in-house))
 ; §
 
 ; --- fake worlds, and sessions as examples ---
@@ -549,6 +653,26 @@
                            (pausing "checkout" "service" "checkout:2.0" "maintenance"))))
    r))
 
+; A repository asked to change the api on eu: it is at 3 replicas, it is asked how many, and what
+; is written reads back as READ-BACK. The other questions get their first choice.
+(claim changing-to (→ String Datum World))
+(define (changing-to replicas read-back r)
+  (match r
+    ((call service _)
+     (if (same? service "stacks/declared-now")
+         (just (gives (items-datum (list (text "production") (text "service")
+                                         (items-datum (list (text "api:1.4.2") (number 3)))))))
+         (if (same? service "stacks/read-back")
+             (just (gives read-back))
+             (if (same? service "stacks/read") (a-good-day r) (just (gives none))))))
+    ((choose what choices)
+     (if (same? what "Replicas of api on eu, now 3 replicas of api:1.4.2")
+         (just (gives (text replicas)))
+         (match choices
+           (nil nothing)
+           ((:: c _) (just (gives (text c)))))))
+    ((enter _) nothing)))
+
 ; A cluster where the api is declared with a «latest» image.
 (claim a-latest World)
 (define (a-latest r)
@@ -617,11 +741,34 @@
 ; Told twice that git changed while a reading is on its way, it does not ask twice: it waits for
 ; the answer, and then reads once more.
 (claim not-asked-twice
-  (≡ (Step.orders (update (model waiting asked false nothing) declared-changed)) nil))
+  (≡ (Step.orders (update in-house (model waiting asked false nothing) declared-changed)) nil))
 (define not-asked-twice auto)
 
 (claim once-more-after
-  (≡ (Step.orders (update (model waiting asked-again false nothing) (arrived nil)))
+  (≡ (Step.orders (update in-house (model waiting asked-again false nothing) (arrived nil)))
      (list read-again)))
 (define once-more-after auto)
+; §
+
+; §changing
+; c on the api, four replicas on eu: the change is shown, confirmed, judged, written, read back as
+; it was asked, and committed. The page is as it was: it will hear git, not repaint itself.
+(claim four-replicas
+  (≡ (session fleet (changing-to "4" (items-datum (list (text "api:1.4.2") (number 4))))
+              (list (change "api" (list "eu" "us"))))
+     "1 stack: every pledge holds\n\nshop\n          eu       us\napi       aligned  aligned\ncheckout  aligned  aligned\nqueue     aligned  converging\n» declared in git: eu/api: 4 replicas of api:1.4.2"))
+(define four-replicas auto)
+
+; One replica of a service in production: the rules say no, and nothing is written.
+(claim one-replica-is-refused
+  (≡ (session fleet (changing-to "1" none) (list (change "api" (list "eu" "us"))))
+     "1 stack: every pledge holds\n\nshop\n          eu       us\napi       aligned  aligned\ncheckout  aligned  aligned\nqueue     aligned  converging\n» forbidden: at least 2 replicas are needed here; to go below, declare a pause, with its reason"))
+(define one-replica-is-refused auto)
+
+; Written, but read back as something else: not committed, and the page says why.
+(claim not-read-back
+  (≡ (session fleet (changing-to "4" (items-datum (list (text "api:1.4.2") (number 3))))
+              (list (change "api" (list "eu" "us"))))
+     "1 stack: every pledge holds\n\nshop\n          eu       us\napi       aligned  aligned\ncheckout  aligned  aligned\nqueue     aligned  converging\n» what was written does not read back as what was wanted"))
+(define not-read-back auto)
 ; §

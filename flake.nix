@@ -38,6 +38,7 @@
       # For those who want Scalpello in their own nixpkgs (NixOS, home-manager...).
       overlays.default = final: prev: {
         scalpello-sessionizer = final.callPackage ./nix/sessionizer.nix { };
+        scalpello-mcp = final.callPackage ./nix/mcp.nix { };
         scalpello = final.callPackage ./nix/scalpello.nix { emacs = final.emacs-nox; inherit ocra; };
         scalpello-gui = final.callPackage ./nix/scalpello.nix { emacs = final.emacs; inherit ocra; };
         scalpello-site = final.callPackage ./nix/site.nix { inherit ocra; };
@@ -46,7 +47,7 @@
       packages.${system} = {
         default = pkgs.scalpello;
         site = pkgs.scalpello-site;
-        inherit (pkgs) scalpello scalpello-gui scalpello-sessionizer;
+        inherit (pkgs) scalpello scalpello-gui scalpello-sessionizer scalpello-mcp;
       };
 
       # nix run github:avit-io/scalpello              → Emacs in the terminal
@@ -71,6 +72,7 @@
       checks.${system} = {
         # The Go tests run in the checkPhase of buildGoModule.
         sessionizer = pkgs.scalpello-sessionizer;
+        mcp = pkgs.scalpello-mcp;
 
         lisp = pkgs.runCommand "scalpello-test-lisp"
           {

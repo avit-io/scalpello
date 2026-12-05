@@ -14,8 +14,11 @@
 ;;   old-is-said-old : (≡ (session fleet a-good-day (:: (watch-ended "the watch on us ended") nil)) "1 stack: every pledge holds (stale: the watch on us ended)\n\nshop\n          eu       us\napi       aligned  aligned\ncheckout  aligned  aligned\nqueue     aligned  converging\n» no longer listening: the watch on us ended")
 ;;   listens-once-read : (≡ (listening (model #:stacks (fresh (:: (stack-of "shop" nil (:: (on-cluster "eu" "production" nil) (:: (on-cluster "us" "production" nil) nil))) nil)) #:asking at-rest #:watching true #:opened nothing)) (:: (on-revert "reload") (:: (listen "declared" "stacks/declared" nil) (:: (listen "changes" "stacks/watch" (:: "eu" nil)) (:: (listen "changes" "stacks/watch" (:: "us" nil)) nil)))))
 ;;   not-before-reading : (≡ (listening (model #:stacks waiting #:asking asked #:watching false #:opened nothing)) (:: (on-revert "reload") (:: (listen "declared" "stacks/declared" nil) nil)))
-;;   not-asked-twice : (≡ (Step.orders (update (model #:stacks waiting #:asking asked #:watching false #:opened nothing) declared-changed)) nil)
-;;   once-more-after : (≡ (Step.orders (update (model #:stacks waiting #:asking asked-again #:watching false #:opened nothing) (arrived nil))) (:: read-again nil))
+;;   not-asked-twice : (≡ (Step.orders (update in-house (model #:stacks waiting #:asking asked #:watching false #:opened nothing) declared-changed)) nil)
+;;   once-more-after : (≡ (Step.orders (update in-house (model #:stacks waiting #:asking asked-again #:watching false #:opened nothing) (arrived nil))) (:: read-again nil))
+;;   four-replicas : (≡ (session fleet (changing-to "4" (items-datum (:: (text "api:1.4.2") (:: (number 4) nil)))) (:: (change "api" (:: "eu" (:: "us" nil))) nil)) "1 stack: every pledge holds\n\nshop\n          eu       us\napi       aligned  aligned\ncheckout  aligned  aligned\nqueue     aligned  converging\n» declared in git: eu/api: 4 replicas of api:1.4.2")
+;;   one-replica-is-refused : (≡ (session fleet (changing-to "1" none) (:: (change "api" (:: "eu" (:: "us" nil))) nil)) "1 stack: every pledge holds\n\nshop\n          eu       us\napi       aligned  aligned\ncheckout  aligned  aligned\nqueue     aligned  converging\n» forbidden: at least 2 replicas are needed here; to go below, declare a pause, with its reason")
+;;   not-read-back : (≡ (session fleet (changing-to "4" (items-datum (:: (text "api:1.4.2") (:: (number 3) nil)))) (:: (change "api" (:: "eu" (:: "us" nil))) nil)) "1 stack: every pledge holds\n\nshop\n          eu       us\napi       aligned  aligned\ncheckout  aligned  aligned\nqueue     aligned  converging\n» what was written does not read back as what was wanted")
 
 ;;; Code:
 
@@ -157,7 +160,7 @@
 
 (defun scalpello-stacks-view-core-renewed (a_88 a_89 a_90)
   (let* ((s_91 a_88) (s_92 a_89) (s_93 a_90))
-    (scalpello-stacks-view-core--renewed/match8672
+    (scalpello-stacks-view-core--renewed/match8742
       s_91
       s_92
       s_93
@@ -208,7 +211,7 @@
 
 (defun scalpello-stacks-view-core-ask-to-read (a_135)
   (let* ((s_136 a_135))
-    (scalpello-stacks-view-core--ask-to-read/match8819
+    (scalpello-stacks-view-core--ask-to-read/match8889
       s_136
       (scalpello-stacks-view-core-Model.asking s_136))))
 
@@ -226,334 +229,548 @@
       (let* ((s_147 a_138) (s_148 a_139) (s_149 a_140) (s_150 a_141))
         (list 'step (list 'model s_147 (list 'at-rest) s_148 s_149) s_150)))))
 
-(defun scalpello-stacks-view-core-update (a_151 a_152)
+(defun scalpello-stacks-view-core-one-to (a_151)
   (cond
-    ((and (consp a_152) (eq (car a_152) 'arrived))
-      (let* ((s_153 a_151) (s_154 (nth 1 a_152)))
+    ((eql a_151 0) nil)
+    ((> a_151 0)
+      (let* ((s_152 (1- a_151)))
+        (scalpello-stacks-view-core--++
+          (scalpello-stacks-view-core-one-to s_152)
+          (cons (scalpello-stacks-view-core--show (1+ s_152)) nil))))
+    (t (error "bottega: one-to has no case for these arguments"))))
+
+(defun scalpello-stacks-view-core-number-named (a_153 a_154)
+  (cond
+    ((eql a_154 0) nil)
+    ((> a_154 0)
+      (let* ((s_156 a_153) (s_157 (1- a_154)))
+        (if (scalpello-stacks-view-core--same? s_156 (scalpello-stacks-view-core--show (1+ s_157)))
+          (list (1+ s_157))
+          (scalpello-stacks-view-core-number-named s_156 s_157))))
+    (t (error "bottega: number-named has no case for these arguments"))))
+
+(defun scalpello-stacks-view-core-image-of (a_158)
+  (cond
+    ((and (consp a_158) (eq (car a_158) 'cell) (consp (nth 1 a_158)) (eq (car (nth 1 a_158)) 'text))
+      (let* ((s_159 (nth 1 (nth 1 a_158)))) s_159))
+    (t "")))
+
+(defun scalpello-stacks-view-core-presence-of (a_162)
+  (cond
+    ((and (consp a_162) (eq (car a_162) 'cell) (consp (nth 2 a_162)) (eq (car (nth 2 a_162)) 'cell) (consp (nth 2 (nth 2 a_162))) (eq (car (nth 2 (nth 2 a_162))) 'none))
+      (let* ((s_164 (nth 1 (nth 2 a_162)))) s_164))
+    (t (list 'none))))
+
+(defun scalpello-stacks-view-core-state (a_166 a_167)
+  (let* ((s_168 a_166) (s_169 a_167))
+    (list 'cell (list 'text s_168) (list 'cell s_169 (list 'none)))))
+
+(defun scalpello-stacks-view-core-old-of (a_170)
+  (cond
+    ((and (consp a_170) (eq (car a_170) 'cell) (consp (nth 2 a_170)) (eq (car (nth 2 a_170)) 'cell) (consp (nth 2 (nth 2 a_170))) (eq (car (nth 2 (nth 2 a_170))) 'cell) (consp (nth 2 (nth 2 (nth 2 a_170)))) (eq (car (nth 2 (nth 2 (nth 2 a_170)))) 'none))
+      (let* ((s_173 (nth 1 (nth 2 (nth 2 a_170))))) s_173))
+    (t (list 'none))))
+
+(defun scalpello-stacks-view-core-the-new (a_175 a_176 a_177)
+  (let* ((s_178 a_175) (s_179 a_176) (s_180 a_177))
+    (if (scalpello-stacks-view-core--same? s_178 "image")
+      (scalpello-stacks-view-core--as
+        (lambda (i_181)
+          (scalpello-stacks-view-core-state
+            i_181
+            (scalpello-stacks-view-core-presence-of s_179)))
+        (scalpello-stacks-view-core--worded
+          (list 'ask (list 'enter (scalpello-stacks-view-core--concat "New image of " s_180)))))
+      (if (scalpello-stacks-view-core--same? s_178 "pause")
+        (scalpello-stacks-view-core--as
+          (lambda (why_182)
+            (scalpello-stacks-view-core-state
+              (scalpello-stacks-view-core-image-of s_179)
+              (list 'text why_182)))
+          (scalpello-stacks-view-core--worded
+            (list 'ask (list 'enter (scalpello-stacks-view-core--concat "Why pause " s_180)))))
+        (list
+          'bind
+          (scalpello-stacks-view-core--worded
+            (list
+              'ask
+              (list
+                'choose
+                (scalpello-stacks-view-core--concat "Replicas of " s_180)
+                (scalpello-stacks-view-core-one-to 9))))
+          (lambda (s_183)
+            (scalpello-stacks-view-core--the-new/match9114
+              s_178
+              s_179
+              s_180
+              s_183
+              (scalpello-stacks-view-core-number-named s_183 9))))))))
+
+(defun scalpello-stacks-view-core-change-message (a_184 a_185 a_186)
+  (let* ((s_187 a_184) (s_188 a_185) (s_189 a_186))
+    (scalpello-stacks-view-core--concat
+      s_187
+      (scalpello-stacks-view-core--concat
+        "/"
+        (scalpello-stacks-view-core--concat
+          s_188
+          (scalpello-stacks-view-core--concat
+            ": "
+            (scalpello-stacks-view-core--declared-in-words s_189)))))))
+
+(defun scalpello-stacks-view-core-confirmed-change (a_190 a_191 a_192 a_193 a_194)
+  (let* ((s_195 a_190) (s_196 a_191) (s_197 a_192) (s_198 a_193) (s_199 a_194))
+    (list
+      'bind
+      (scalpello-stacks-view-core--worded
+        (list
+          'ask
+          (list
+            'choose
+            (scalpello-stacks-view-core--concat
+              "Declare "
+              (scalpello-stacks-view-core--concat
+                (scalpello-stacks-view-core-change-message s_196 s_197 s_199)
+                "?"))
+            (cons "yes" (cons "no" nil)))))
+      (lambda (yes_200)
+        (if (scalpello-stacks-view-core--same? yes_200 "yes")
+          (scalpello-stacks-view-core--judged
+            s_195
+            s_196
+            s_197
+            s_199
+            (scalpello-stacks-view-core-change-message s_196 s_197 s_199)
+            s_198)
+          (list 'fail "nothing was changed"))))))
+
+(defun scalpello-stacks-view-core-change-here (a_201 a_202 a_203)
+  (let* ((s_204 a_201) (s_205 a_202) (s_206 a_203))
+    (list
+      'bind
+      (scalpello-stacks-view-core--worded
+        (list
+          'ask
+          (list
+            'choose
+            (scalpello-stacks-view-core--concat
+              "Change "
+              (scalpello-stacks-view-core--concat s_205 " on"))
+            s_206)))
+      (lambda (cluster_207)
+        (list
+          'bind
+          (scalpello-stacks-view-core--worded
+            (list
+              'ask
+              (list
+                'choose
+                (scalpello-stacks-view-core--concat
+                  "What of "
+                  (scalpello-stacks-view-core--concat
+                    s_205
+                    (scalpello-stacks-view-core--concat " on " cluster_207)))
+                (cons "replicas" (cons "image" (cons "pause" nil))))))
+          (lambda (aspect_208)
+            (list
+              'bind
+              (list
+                'ask
+                (list
+                  'call
+                  "stacks/declared-now"
+                  (scalpello-stacks-view-core--where-it-is cluster_207 s_205)))
+              (lambda (now_209)
+                (list
+                  'bind
+                  (scalpello-stacks-view-core-the-new
+                    aspect_208
+                    (scalpello-stacks-view-core-old-of now_209)
+                    (scalpello-stacks-view-core--concat
+                      s_205
+                      (scalpello-stacks-view-core--concat
+                        " on "
+                        (scalpello-stacks-view-core--concat
+                          cluster_207
+                          (scalpello-stacks-view-core--concat
+                            ", now "
+                            (scalpello-stacks-view-core--declared-in-words
+                              (scalpello-stacks-view-core-old-of now_209)))))))
+                  (lambda (a_210)
+                    (scalpello-stacks-view-core-confirmed-change
+                      s_204
+                      cluster_207
+                      s_205
+                      now_209
+                      a_210)))))))))))
+
+(defun scalpello-stacks-view-core-update (a_211 a_212 a_213)
+  (cond
+    ((and (consp a_213) (eq (car a_213) 'arrived))
+      (let* ((s_215 a_212) (s_216 (nth 1 a_213)))
         (scalpello-stacks-view-core-answered
-          (scalpello-stacks-view-core-Model.asking s_153)
+          (scalpello-stacks-view-core-Model.asking s_215)
           (scalpello-stacks-view-core--now
-            s_154
-            (scalpello-stacks-view-core-Model.stacks s_153))
+            s_216
+            (scalpello-stacks-view-core-Model.stacks s_215))
           t
-          (scalpello-stacks-view-core-Model.opened s_153)
+          (scalpello-stacks-view-core-Model.opened s_215)
           nil)))
-    ((and (consp a_152) (eq (car a_152) 'failed-to-read))
-      (let* ((s_155 a_151) (s_156 (nth 1 a_152)))
+    ((and (consp a_213) (eq (car a_213) 'failed-to-read))
+      (let* ((s_218 a_212) (s_219 (nth 1 a_213)))
         (scalpello-stacks-view-core-answered
-          (scalpello-stacks-view-core-Model.asking s_155)
+          (scalpello-stacks-view-core-Model.asking s_218)
           (scalpello-stacks-view-core--lost
-            s_156
-            (scalpello-stacks-view-core-Model.stacks s_155))
-          (scalpello-stacks-view-core-Model.watching s_155)
-          (scalpello-stacks-view-core-Model.opened s_155)
+            s_219
+            (scalpello-stacks-view-core-Model.stacks s_218))
+          (scalpello-stacks-view-core-Model.watching s_218)
+          (scalpello-stacks-view-core-Model.opened s_218)
           (cons
-            (list 'say (scalpello-stacks-view-core--concat "the stacks cannot be read: " s_156))
+            (list 'say (scalpello-stacks-view-core--concat "the stacks cannot be read: " s_219))
             nil))))
-    ((and (consp a_152) (eq (car a_152) 'changed))
-      (let* ((s_157 a_151) (s_158 (nth 1 a_152)) (s_159 (nth 2 a_152)) (s_160 (nth 3 a_152)) (s_161 (nth 4 a_152)))
+    ((and (consp a_213) (eq (car a_213) 'changed))
+      (let* ((s_221 a_212) (s_222 (nth 1 a_213)) (s_223 (nth 2 a_213)) (s_224 (nth 3 a_213)) (s_225 (nth 4 a_213)))
         (list
           'step
           (list
             'model
             (scalpello-stacks-view-core--amend
-              (lambda (a_162)
-                (scalpello-stacks-view-core-renew-all s_158 s_159 s_160 s_161 a_162))
-              (scalpello-stacks-view-core-Model.stacks s_157))
-            (scalpello-stacks-view-core-Model.asking s_157)
-            (scalpello-stacks-view-core-Model.watching s_157)
-            (scalpello-stacks-view-core-Model.opened s_157))
+              (lambda (a_226)
+                (scalpello-stacks-view-core-renew-all s_222 s_223 s_224 s_225 a_226))
+              (scalpello-stacks-view-core-Model.stacks s_221))
+            (scalpello-stacks-view-core-Model.asking s_221)
+            (scalpello-stacks-view-core-Model.watching s_221)
+            (scalpello-stacks-view-core-Model.opened s_221))
           nil)))
-    ((and (consp a_152) (eq (car a_152) 'watch-ended))
-      (let* ((s_163 a_151) (s_164 (nth 1 a_152)))
+    ((and (consp a_213) (eq (car a_213) 'watch-ended))
+      (let* ((s_228 a_212) (s_229 (nth 1 a_213)))
         (list
           'step
           (list
             'model
             (scalpello-stacks-view-core--lost
-              s_164
-              (scalpello-stacks-view-core-Model.stacks s_163))
-            (scalpello-stacks-view-core-Model.asking s_163)
+              s_229
+              (scalpello-stacks-view-core-Model.stacks s_228))
+            (scalpello-stacks-view-core-Model.asking s_228)
             nil
-            (scalpello-stacks-view-core-Model.opened s_163))
+            (scalpello-stacks-view-core-Model.opened s_228))
           (cons
-            (list 'say (scalpello-stacks-view-core--concat "no longer listening: " s_164))
+            (list 'say (scalpello-stacks-view-core--concat "no longer listening: " s_229))
             nil))))
-    ((and (consp a_152) (eq (car a_152) 'open))
-      (let* ((s_165 a_151) (s_166 (nth 1 a_152)))
+    ((and (consp a_213) (eq (car a_213) 'open))
+      (let* ((s_231 a_212) (s_232 (nth 1 a_213)))
         (list
           'step
           (list
             'model
-            (scalpello-stacks-view-core-Model.stacks s_165)
-            (scalpello-stacks-view-core-Model.asking s_165)
-            (scalpello-stacks-view-core-Model.watching s_165)
+            (scalpello-stacks-view-core-Model.stacks s_231)
+            (scalpello-stacks-view-core-Model.asking s_231)
+            (scalpello-stacks-view-core-Model.watching s_231)
             (scalpello-stacks-view-core--toggle
-              s_166
-              (scalpello-stacks-view-core-Model.opened s_165)))
+              s_232
+              (scalpello-stacks-view-core-Model.opened s_231)))
           nil)))
-    ((and (consp a_152) (eq (car a_152) 'declared-changed))
-      (let* ((s_167 a_151)) (scalpello-stacks-view-core-ask-to-read s_167)))
-    ((and (consp a_152) (eq (car a_152) 'reload))
-      (let* ((s_168 a_151)) (scalpello-stacks-view-core-ask-to-read s_168)))
+    ((and (consp a_213) (eq (car a_213) 'change))
+      (let* ((s_233 a_211) (s_234 a_212) (s_235 (nth 1 a_213)) (s_236 (nth 2 a_213)))
+        (list
+          'step
+          s_234
+          (cons
+            (scalpello-stacks-view-core--asking
+              (scalpello-stacks-view-core-change-here s_233 s_235 s_236)
+              (lambda (a_237) (list 'declared-in-git a_237))
+              (lambda (a_238) (list 'not-changed a_238)))
+            nil))))
+    ((and (consp a_213) (eq (car a_213) 'declared-in-git))
+      (let* ((s_240 a_212) (s_241 (nth 1 a_213)))
+        (list
+          'step
+          s_240
+          (cons (list 'say (scalpello-stacks-view-core--concat "declared in git: " s_241)) nil))))
+    ((and (consp a_213) (eq (car a_213) 'not-changed))
+      (let* ((s_243 a_212) (s_244 (nth 1 a_213)))
+        (list 'step s_243 (cons (list 'say s_244) nil))))
+    ((and (consp a_213) (eq (car a_213) 'declared-changed))
+      (let* ((s_246 a_212)) (scalpello-stacks-view-core-ask-to-read s_246)))
+    ((and (consp a_213) (eq (car a_213) 'reload))
+      (let* ((s_248 a_212)) (scalpello-stacks-view-core-ask-to-read s_248)))
     (t (error "bottega: update has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core-kind-word (a_169)
+(defun scalpello-stacks-view-core-kind-word (a_249)
   (cond
-    ((and (consp a_169) (eq (car a_169) 'service)) "service")
-    ((and (consp a_169) (eq (car a_169) 'worker)) "worker")
-    ((and (consp a_169) (eq (car a_169) 'job)) "job")
+    ((and (consp a_249) (eq (car a_249) 'service)) "service")
+    ((and (consp a_249) (eq (car a_249) 'worker)) "worker")
+    ((and (consp a_249) (eq (car a_249) 'job)) "job")
     (t (error "bottega: kind-word has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core-environment-word (a_170)
+(defun scalpello-stacks-view-core-environment-word (a_250)
   (cond
-    ((and (consp a_170) (eq (car a_170) 'production)) "production")
-    ((and (consp a_170) (eq (car a_170) 'staging)) "staging")
+    ((and (consp a_250) (eq (car a_250) 'production)) "production")
+    ((and (consp a_250) (eq (car a_250) 'staging)) "staging")
     (t (error "bottega: environment-word has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core-presence-words (a_171)
+(defun scalpello-stacks-view-core-presence-words (a_251)
   (cond
-    ((and (consp a_171) (eq (car a_171) 'active))
-      (let* ((s_172 (nth 1 a_171)))
+    ((and (consp a_251) (eq (car a_251) 'active))
+      (let* ((s_252 (nth 1 a_251)))
         (scalpello-stacks-view-core--concat
-          (scalpello-stacks-view-core--show s_172)
+          (scalpello-stacks-view-core--show s_252)
           " replicas")))
-    ((and (consp a_171) (eq (car a_171) 'paused))
-      (let* ((s_173 (nth 1 a_171))) (scalpello-stacks-view-core--concat "paused: " s_173)))
+    ((and (consp a_251) (eq (car a_251) 'paused))
+      (let* ((s_253 (nth 1 a_251))) (scalpello-stacks-view-core--concat "paused: " s_253)))
     (t (error "bottega: presence-words has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core-steady-words (a_174)
-  (let* ((s_175 a_174))
+(defun scalpello-stacks-view-core-steady-words (a_254)
+  (let* ((s_255 a_254))
     (scalpello-stacks-view-core--concat
-      (scalpello-stacks-view-core--image-text (scalpello-stacks-view-core--Steady.image s_175))
+      (scalpello-stacks-view-core--image-text (scalpello-stacks-view-core--Steady.image s_255))
       (scalpello-stacks-view-core--concat
         ", "
         (scalpello-stacks-view-core-presence-words
-          (scalpello-stacks-view-core--Steady.presence s_175))))))
+          (scalpello-stacks-view-core--Steady.presence s_255))))))
 
-(defun scalpello-stacks-view-core-pause-words (a_176)
+(defun scalpello-stacks-view-core-pause-words (a_256)
   (cond
-    ((null a_176) "")
-    ((consp a_176)
-      (let* ((s_177 (car a_176))) (scalpello-stacks-view-core--concat ", paused: " s_177)))
+    ((null a_256) "")
+    ((consp a_256)
+      (let* ((s_257 (car a_256))) (scalpello-stacks-view-core--concat ", paused: " s_257)))
     (t (error "bottega: pause-words has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core-one-shot-words (a_178)
-  (let* ((s_179 a_178))
+(defun scalpello-stacks-view-core-one-shot-words (a_258)
+  (let* ((s_259 a_258))
     (scalpello-stacks-view-core--concat
-      (scalpello-stacks-view-core--image-text (scalpello-stacks-view-core--OneShot.image s_179))
-      (scalpello-stacks-view-core-pause-words (scalpello-stacks-view-core--OneShot.pause s_179)))))
+      (scalpello-stacks-view-core--image-text (scalpello-stacks-view-core--OneShot.image s_259))
+      (scalpello-stacks-view-core-pause-words (scalpello-stacks-view-core--OneShot.pause s_259)))))
 
-(defun scalpello-stacks-view-core-declared-words (a_180 a_181)
+(defun scalpello-stacks-view-core-declared-words (a_260 a_261)
   (cond
-    ((and (consp a_180) (eq (car a_180) 'service))
-      (let* ((s_182 a_181)) (scalpello-stacks-view-core-steady-words s_182)))
-    ((and (consp a_180) (eq (car a_180) 'worker))
-      (let* ((s_183 a_181)) (scalpello-stacks-view-core-steady-words s_183)))
-    ((and (consp a_180) (eq (car a_180) 'job))
-      (let* ((s_184 a_181)) (scalpello-stacks-view-core-one-shot-words s_184)))
+    ((and (consp a_260) (eq (car a_260) 'service))
+      (let* ((s_262 a_261)) (scalpello-stacks-view-core-steady-words s_262)))
+    ((and (consp a_260) (eq (car a_260) 'worker))
+      (let* ((s_263 a_261)) (scalpello-stacks-view-core-steady-words s_263)))
+    ((and (consp a_260) (eq (car a_260) 'job))
+      (let* ((s_264 a_261)) (scalpello-stacks-view-core-one-shot-words s_264)))
     (t (error "bottega: declared-words has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core-live-words (a_185)
-  (let* ((s_186 a_185))
+(defun scalpello-stacks-view-core-live-words (a_265)
+  (let* ((s_266 a_265))
     (scalpello-stacks-view-core--concat
-      (scalpello-stacks-view-core--Live.image s_186)
+      (scalpello-stacks-view-core--Live.image s_266)
       (scalpello-stacks-view-core--concat
         ", "
         (scalpello-stacks-view-core--concat
-          (scalpello-stacks-view-core--show (scalpello-stacks-view-core--Live.ready s_186))
+          (scalpello-stacks-view-core--show (scalpello-stacks-view-core--Live.ready s_266))
           " ready")))))
 
-(defun scalpello-stacks-view-core-outcome-word (a_187)
+(defun scalpello-stacks-view-core-outcome-word (a_267)
   (cond
-    ((and (consp a_187) (eq (car a_187) 'never-ran)) "never ran")
-    ((and (consp a_187) (eq (car a_187) 'in-progress)) "in progress")
-    ((and (consp a_187) (eq (car a_187) 'succeeded)) "succeeded")
-    ((and (consp a_187) (eq (car a_187) 'failed)) "failed")
+    ((and (consp a_267) (eq (car a_267) 'never-ran)) "never ran")
+    ((and (consp a_267) (eq (car a_267) 'in-progress)) "in progress")
+    ((and (consp a_267) (eq (car a_267) 'succeeded)) "succeeded")
+    ((and (consp a_267) (eq (car a_267) 'failed)) "failed")
     (t (error "bottega: outcome-word has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core-last-run-words (a_188)
-  (let* ((s_189 a_188))
+(defun scalpello-stacks-view-core-last-run-words (a_268)
+  (let* ((s_269 a_268))
     (scalpello-stacks-view-core--concat
-      (scalpello-stacks-view-core--LastRun.image s_189)
+      (scalpello-stacks-view-core--LastRun.image s_269)
       (scalpello-stacks-view-core--concat
         ", "
         (scalpello-stacks-view-core-outcome-word
-          (scalpello-stacks-view-core--LastRun.outcome s_189))))))
+          (scalpello-stacks-view-core--LastRun.outcome s_269))))))
 
-(defun scalpello-stacks-view-core-observed-words (a_190 a_191)
+(defun scalpello-stacks-view-core-observed-words (a_270 a_271)
   (cond
-    ((and (consp a_190) (eq (car a_190) 'service))
-      (let* ((s_192 a_191)) (scalpello-stacks-view-core-live-words s_192)))
-    ((and (consp a_190) (eq (car a_190) 'worker))
-      (let* ((s_193 a_191)) (scalpello-stacks-view-core-live-words s_193)))
-    ((and (consp a_190) (eq (car a_190) 'job))
-      (let* ((s_194 a_191)) (scalpello-stacks-view-core-last-run-words s_194)))
+    ((and (consp a_270) (eq (car a_270) 'service))
+      (let* ((s_272 a_271)) (scalpello-stacks-view-core-live-words s_272)))
+    ((and (consp a_270) (eq (car a_270) 'worker))
+      (let* ((s_273 a_271)) (scalpello-stacks-view-core-live-words s_273)))
+    ((and (consp a_270) (eq (car a_270) 'job))
+      (let* ((s_274 a_271)) (scalpello-stacks-view-core-last-run-words s_274)))
     (t (error "bottega: observed-words has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core-health-tone (a_195)
+(defun scalpello-stacks-view-core-health-tone (a_275)
   (cond
-    ((and (consp a_195) (eq (car a_195) 'aligned)) (list 'good))
-    ((and (consp a_195) (eq (car a_195) 'resting)) (list 'muted))
-    ((and (consp a_195) (eq (car a_195) 'unsynced)) (list 'caution))
-    ((and (consp a_195) (eq (car a_195) 'converging)) (list 'caution))
-    ((and (consp a_195) (eq (car a_195) 'broken)) (list 'bad))
+    ((and (consp a_275) (eq (car a_275) 'aligned)) (list 'good))
+    ((and (consp a_275) (eq (car a_275) 'resting)) (list 'muted))
+    ((and (consp a_275) (eq (car a_275) 'unsynced)) (list 'caution))
+    ((and (consp a_275) (eq (car a_275) 'converging)) (list 'caution))
+    ((and (consp a_275) (eq (car a_275) 'broken)) (list 'bad))
     (t (error "bottega: health-tone has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core-health-cell (a_196)
-  (let* ((s_197 a_196))
+(defun scalpello-stacks-view-core-health-cell (a_276)
+  (let* ((s_277 a_276))
     (scalpello-stacks-view-core--toned
-      (scalpello-stacks-view-core-health-tone (scalpello-stacks-view-core--health s_197))
-      (scalpello-stacks-view-core--health-in-words s_197))))
+      (scalpello-stacks-view-core-health-tone (scalpello-stacks-view-core--health s_277))
+      (scalpello-stacks-view-core--health-in-words s_277))))
 
-(defun scalpello-stacks-view-core-member? (a_198 a_199)
+(defun scalpello-stacks-view-core-member? (a_278 a_279)
   (cond
-    ((null a_199) nil)
-    ((consp a_199)
-      (let* ((s_201 a_198) (s_202 (car a_199)) (s_203 (cdr a_199)))
+    ((null a_279) nil)
+    ((consp a_279)
+      (let* ((s_281 a_278) (s_282 (car a_279)) (s_283 (cdr a_279)))
         (scalpello-stacks-view-core--or
-          (scalpello-stacks-view-core--same? s_201 s_202)
-          (scalpello-stacks-view-core-member? s_201 s_203))))
+          (scalpello-stacks-view-core--same? s_281 s_282)
+          (scalpello-stacks-view-core-member? s_281 s_283))))
     (t (error "bottega: member? has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core-add-new (a_204 a_205)
-  (let* ((s_206 a_204) (s_207 a_205))
-    (if (scalpello-stacks-view-core-member? s_206 s_207)
-      s_207
-      (scalpello-stacks-view-core--++ s_207 (cons s_206 nil)))))
+(defun scalpello-stacks-view-core-add-new (a_284 a_285)
+  (let* ((s_286 a_284) (s_287 a_285))
+    (if (scalpello-stacks-view-core-member? s_286 s_287)
+      s_287
+      (scalpello-stacks-view-core--++ s_287 (cons s_286 nil)))))
 
-(defun scalpello-stacks-view-core-names-in (a_208 a_209)
+(defun scalpello-stacks-view-core-names-in (a_288 a_289)
   (cond
-    ((null a_208) (let* ((s_210 a_209)) s_210))
-    ((consp a_208)
-      (let* ((s_211 (car a_208)) (s_212 (cdr a_208)) (s_213 a_209))
+    ((null a_288) (let* ((s_290 a_289)) s_290))
+    ((consp a_288)
+      (let* ((s_291 (car a_288)) (s_292 (cdr a_288)) (s_293 a_289))
         (scalpello-stacks-view-core-names-in
-          s_212
+          s_292
           (scalpello-stacks-view-core-add-new
-            (scalpello-stacks-view-core--Component.name s_211)
-            s_213))))
+            (scalpello-stacks-view-core--Component.name s_291)
+            s_293))))
     (t (error "bottega: names-in has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core-names-across (a_214 a_215)
+(defun scalpello-stacks-view-core-names-across (a_294 a_295)
   (cond
-    ((null a_214) (let* ((s_216 a_215)) s_216))
-    ((consp a_214)
-      (let* ((s_217 (car a_214)) (s_218 (cdr a_214)) (s_219 a_215))
+    ((null a_294) (let* ((s_296 a_295)) s_296))
+    ((consp a_294)
+      (let* ((s_297 (car a_294)) (s_298 (cdr a_294)) (s_299 a_295))
         (scalpello-stacks-view-core-names-across
-          s_218
+          s_298
           (scalpello-stacks-view-core-names-in
-            (scalpello-stacks-view-core--Placement.components s_217)
-            s_219))))
+            (scalpello-stacks-view-core--Placement.components s_297)
+            s_299))))
     (t (error "bottega: names-across has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core-find-component (a_220 a_221)
+(defun scalpello-stacks-view-core-find-component (a_300 a_301)
   (cond
-    ((null a_221) nil)
-    ((consp a_221)
-      (let* ((s_223 a_220) (s_224 (car a_221)) (s_225 (cdr a_221)))
-        (if (scalpello-stacks-view-core--same? s_223 (scalpello-stacks-view-core--Component.name s_224))
-          (list s_224)
-          (scalpello-stacks-view-core-find-component s_223 s_225))))
+    ((null a_301) nil)
+    ((consp a_301)
+      (let* ((s_303 a_300) (s_304 (car a_301)) (s_305 (cdr a_301)))
+        (if (scalpello-stacks-view-core--same? s_303 (scalpello-stacks-view-core--Component.name s_304))
+          (list s_304)
+          (scalpello-stacks-view-core-find-component s_303 s_305))))
     (t (error "bottega: find-component has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core-cell-of (a_226)
+(defun scalpello-stacks-view-core-cell-of (a_306)
   (cond
-    ((null a_226) (scalpello-stacks-view-core--toned (list 'muted) "-"))
-    ((consp a_226) (let* ((s_227 (car a_226))) (scalpello-stacks-view-core-health-cell s_227)))
+    ((null a_306) (scalpello-stacks-view-core--toned (list 'muted) "-"))
+    ((consp a_306) (let* ((s_307 (car a_306))) (scalpello-stacks-view-core-health-cell s_307)))
     (t (error "bottega: cell-of has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core-cells-across (a_228 a_229)
+(defun scalpello-stacks-view-core-cells-across (a_308 a_309)
   (cond
-    ((null a_229) nil)
-    ((consp a_229)
-      (let* ((s_231 a_228) (s_232 (car a_229)) (s_233 (cdr a_229)))
+    ((null a_309) nil)
+    ((consp a_309)
+      (let* ((s_311 a_308) (s_312 (car a_309)) (s_313 (cdr a_309)))
         (cons
           (scalpello-stacks-view-core-cell-of
             (scalpello-stacks-view-core-find-component
-              s_231
-              (scalpello-stacks-view-core--Placement.components s_232)))
-          (scalpello-stacks-view-core-cells-across s_231 s_233))))
+              s_311
+              (scalpello-stacks-view-core--Placement.components s_312)))
+          (scalpello-stacks-view-core-cells-across s_311 s_313))))
     (t (error "bottega: cells-across has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core-cluster-names (a_234)
+(defun scalpello-stacks-view-core-cluster-names (a_314)
   (cond
-    ((null a_234) nil)
-    ((consp a_234)
-      (let* ((s_235 (car a_234)) (s_236 (cdr a_234)))
+    ((null a_314) nil)
+    ((consp a_314)
+      (let* ((s_315 (car a_314)) (s_316 (cdr a_314)))
         (cons
           (scalpello-stacks-view-core--toned
             (list 'muted)
-            (scalpello-stacks-view-core--Placement.cluster s_235))
-          (scalpello-stacks-view-core-cluster-names s_236))))
+            (scalpello-stacks-view-core--Placement.cluster s_315))
+          (scalpello-stacks-view-core-cluster-names s_316))))
     (t (error "bottega: cluster-names has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core-state-item (a_237 a_238 a_239)
+(defun scalpello-stacks-view-core-state-item (a_317 a_318 a_319)
   (cond
-    ((null a_239) nil)
-    ((consp a_239)
-      (let* ((s_242 a_237) (s_243 a_238) (s_244 (car a_239)))
+    ((null a_319) nil)
+    ((consp a_319)
+      (let* ((s_322 a_317) (s_323 a_318) (s_324 (car a_319)))
         (cons
           (list
             'item
             (scalpello-stacks-view-core--concat
-              s_242
+              s_322
               (scalpello-stacks-view-core--concat
                 "@"
-                (scalpello-stacks-view-core--Placement.cluster s_243)))
+                (scalpello-stacks-view-core--Placement.cluster s_323)))
             (cons
               (scalpello-stacks-view-core--plain
-                (scalpello-stacks-view-core--Placement.cluster s_243))
+                (scalpello-stacks-view-core--Placement.cluster s_323))
               (cons
                 (scalpello-stacks-view-core--toned
                   (list 'muted)
                   (scalpello-stacks-view-core-environment-word
-                    (scalpello-stacks-view-core--Placement.environment s_243)))
+                    (scalpello-stacks-view-core--Placement.environment s_323)))
                 (cons
                   (scalpello-stacks-view-core--plain
                     (scalpello-stacks-view-core--concat
                       "declared "
                       (scalpello-stacks-view-core-declared-words
-                        (scalpello-stacks-view-core--Component.kind s_244)
-                        (scalpello-stacks-view-core--Component.declared s_244))))
+                        (scalpello-stacks-view-core--Component.kind s_324)
+                        (scalpello-stacks-view-core--Component.declared s_324))))
                   (cons
                     (scalpello-stacks-view-core--plain
                       (scalpello-stacks-view-core--concat
                         "observed "
                         (scalpello-stacks-view-core-observed-words
-                          (scalpello-stacks-view-core--Component.kind s_244)
-                          (scalpello-stacks-view-core--Component.observed s_244))))
-                    (cons (scalpello-stacks-view-core-health-cell s_244) nil)))))
+                          (scalpello-stacks-view-core--Component.kind s_324)
+                          (scalpello-stacks-view-core--Component.observed s_324))))
+                    (cons (scalpello-stacks-view-core-health-cell s_324) nil)))))
             nil)
           nil)))
     (t (error "bottega: state-item has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core-state-items (a_245 a_246 a_247)
+(defun scalpello-stacks-view-core-state-items (a_325 a_326 a_327)
   (cond
-    ((null a_247) nil)
-    ((consp a_247)
-      (let* ((s_250 a_245) (s_251 a_246) (s_252 (car a_247)) (s_253 (cdr a_247)))
+    ((null a_327) nil)
+    ((consp a_327)
+      (let* ((s_330 a_325) (s_331 a_326) (s_332 (car a_327)) (s_333 (cdr a_327)))
         (scalpello-stacks-view-core--++
           (scalpello-stacks-view-core-state-item
-            s_250
-            s_252
+            s_330
+            s_332
             (scalpello-stacks-view-core-find-component
-              s_251
-              (scalpello-stacks-view-core--Placement.components s_252)))
-          (scalpello-stacks-view-core-state-items s_250 s_251 s_253))))
+              s_331
+              (scalpello-stacks-view-core--Placement.components s_332)))
+          (scalpello-stacks-view-core-state-items s_330 s_331 s_333))))
     (t (error "bottega: state-items has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core-component-entry (a_254 a_255 a_256)
-  (let* ((s_257 a_254) (s_258 a_255) (s_259 a_256))
+(defun scalpello-stacks-view-core-if-placed (a_334 a_335 a_336)
+  (cond
+    ((null a_334) (let* ((s_338 a_336)) s_338))
+    ((consp a_334) (let* ((s_340 a_335) (s_341 a_336)) (cons s_340 s_341)))
+    (t (error "bottega: if-placed has no case for these arguments"))))
+
+(defun scalpello-stacks-view-core-placed-on (a_342 a_343)
+  (cond
+    ((null a_343) nil)
+    ((consp a_343)
+      (let* ((s_345 a_342) (s_346 (car a_343)) (s_347 (cdr a_343)))
+        (scalpello-stacks-view-core-if-placed
+          (scalpello-stacks-view-core-find-component
+            s_345
+            (scalpello-stacks-view-core--Placement.components s_346))
+          (scalpello-stacks-view-core--Placement.cluster s_346)
+          (scalpello-stacks-view-core-placed-on s_345 s_347))))
+    (t (error "bottega: placed-on has no case for these arguments"))))
+
+(defun scalpello-stacks-view-core-component-entry (a_348 a_349 a_350)
+  (let* ((s_351 a_348) (s_352 a_349) (s_353 a_350))
     (list
       'entry
       (list
         'item
         (scalpello-stacks-view-core--concat
-          s_257
-          (scalpello-stacks-view-core--concat "/" s_259))
+          s_351
+          (scalpello-stacks-view-core--concat "/" s_353))
         (cons
-          (scalpello-stacks-view-core--plain s_259)
-          (scalpello-stacks-view-core-cells-across s_259 s_258))
+          (scalpello-stacks-view-core--plain s_353)
+          (scalpello-stacks-view-core-cells-across s_353 s_352))
         (cons
           (list
             'action
@@ -562,269 +779,279 @@
             (list
               'open
               (scalpello-stacks-view-core--concat
-                s_257
-                (scalpello-stacks-view-core--concat "/" s_259))))
-          nil))
+                s_351
+                (scalpello-stacks-view-core--concat "/" s_353))))
+          (cons
+            (list
+              'action
+              "c"
+              "change"
+              (list 'change s_353 (scalpello-stacks-view-core-placed-on s_353 s_352)))
+            nil)))
       (scalpello-stacks-view-core-state-items
         (scalpello-stacks-view-core--concat
-          s_257
-          (scalpello-stacks-view-core--concat "/" s_259))
-        s_259
-        s_258))))
+          s_351
+          (scalpello-stacks-view-core--concat "/" s_353))
+        s_353
+        s_352))))
 
-(defun scalpello-stacks-view-core-warning-notes (a_260)
+(defun scalpello-stacks-view-core-warning-notes (a_354)
   (cond
-    ((null a_260) nil)
-    ((consp a_260)
-      (let* ((s_261 (car a_260)) (s_262 (cdr a_260)))
+    ((null a_354) nil)
+    ((consp a_354)
+      (let* ((s_355 (car a_354)) (s_356 (cdr a_354)))
         (cons
           (list
             'note
             (scalpello-stacks-view-core--toned
               (list 'bad)
-              (scalpello-stacks-view-core--concat "  " s_261)))
-          (scalpello-stacks-view-core-warning-notes s_262))))
+              (scalpello-stacks-view-core--concat "  " s_355)))
+          (scalpello-stacks-view-core-warning-notes s_356))))
     (t (error "bottega: warning-notes has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core-stack-tone (a_263)
+(defun scalpello-stacks-view-core-stack-tone (a_357)
   (cond
-    ((null a_263) (list 'neutral))
-    ((consp a_263) (list 'bad))
+    ((null a_357) (list 'neutral))
+    ((consp a_357) (list 'bad))
     (t (error "bottega: stack-tone has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core-stack-blocks (a_266 a_267)
-  (let* ((s_268 a_266) (s_269 a_267))
+(defun scalpello-stacks-view-core-stack-blocks (a_360 a_361)
+  (let* ((s_362 a_360) (s_363 a_361))
     (cons
       (list 'note (scalpello-stacks-view-core--plain ""))
       (cons
         (list
           'heading
           (scalpello-stacks-view-core--toned
-            (scalpello-stacks-view-core-stack-tone (scalpello-stacks-view-core--warnings s_269))
-            (scalpello-stacks-view-core--Stack.name s_269)))
+            (scalpello-stacks-view-core-stack-tone (scalpello-stacks-view-core--warnings s_363))
+            (scalpello-stacks-view-core--Stack.name s_363)))
         (scalpello-stacks-view-core--++
           (scalpello-stacks-view-core-warning-notes
-            (scalpello-stacks-view-core--warnings s_269))
+            (scalpello-stacks-view-core--warnings s_363))
           (cons
             (list
               'table
               (cons
                 (scalpello-stacks-view-core--plain "")
                 (scalpello-stacks-view-core-cluster-names
-                  (scalpello-stacks-view-core--Stack.placements s_269)))
+                  (scalpello-stacks-view-core--Stack.placements s_363)))
               (scalpello-stacks-view-core--map
-                (let ((p_270 (scalpello-stacks-view-core--Stack.name s_269)) (p_271 (scalpello-stacks-view-core--Stack.placements s_269)))
-                  (lambda (a_272)
-                    (scalpello-stacks-view-core-component-entry p_270 p_271 a_272)))
+                (let ((p_364 (scalpello-stacks-view-core--Stack.name s_363)) (p_365 (scalpello-stacks-view-core--Stack.placements s_363)))
+                  (lambda (a_366)
+                    (scalpello-stacks-view-core-component-entry p_364 p_365 a_366)))
                 (scalpello-stacks-view-core-names-across
-                  (scalpello-stacks-view-core--Stack.placements s_269)
+                  (scalpello-stacks-view-core--Stack.placements s_363)
                   nil))
-              s_268)
+              s_362)
             nil))))))
 
-(defun scalpello-stacks-view-core-all-blocks (a_273 a_274)
+(defun scalpello-stacks-view-core-all-blocks (a_367 a_368)
   (cond
-    ((null a_274) nil)
-    ((consp a_274)
-      (let* ((s_276 a_273) (s_277 (car a_274)) (s_278 (cdr a_274)))
+    ((null a_368) nil)
+    ((consp a_368)
+      (let* ((s_370 a_367) (s_371 (car a_368)) (s_372 (cdr a_368)))
         (scalpello-stacks-view-core--++
-          (scalpello-stacks-view-core-stack-blocks s_276 s_277)
-          (scalpello-stacks-view-core-all-blocks s_276 s_278))))
+          (scalpello-stacks-view-core-stack-blocks s_370 s_371)
+          (scalpello-stacks-view-core-all-blocks s_370 s_372))))
     (t (error "bottega: all-blocks has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core-all-warnings (a_279)
+(defun scalpello-stacks-view-core-all-warnings (a_373)
   (cond
-    ((null a_279) nil)
-    ((consp a_279)
-      (let* ((s_280 (car a_279)) (s_281 (cdr a_279)))
+    ((null a_373) nil)
+    ((consp a_373)
+      (let* ((s_374 (car a_373)) (s_375 (cdr a_373)))
         (scalpello-stacks-view-core--++
-          (scalpello-stacks-view-core--warnings s_280)
-          (scalpello-stacks-view-core-all-warnings s_281))))
+          (scalpello-stacks-view-core--warnings s_374)
+          (scalpello-stacks-view-core-all-warnings s_375))))
     (t (error "bottega: all-warnings has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core-counted (a_282 a_283)
-  (let* ((s_284 a_282) (s_285 a_283))
+(defun scalpello-stacks-view-core-counted (a_376 a_377)
+  (let* ((s_378 a_376) (s_379 a_377))
     (scalpello-stacks-view-core--concat
-      (scalpello-stacks-view-core--show s_284)
+      (scalpello-stacks-view-core--show s_378)
       (scalpello-stacks-view-core--concat
         " "
-        (if (scalpello-stacks-view-core--nat=? s_284 1)
-          s_285
-          (scalpello-stacks-view-core--concat s_285 "s"))))))
+        (if (scalpello-stacks-view-core--nat=? s_378 1)
+          s_379
+          (scalpello-stacks-view-core--concat s_379 "s"))))))
 
-(defun scalpello-stacks-view-core-headline-of (a_286 a_287)
+(defun scalpello-stacks-view-core-headline-of (a_380 a_381)
   (cond
-    ((null a_287)
-      (let* ((s_288 a_286))
+    ((null a_381)
+      (let* ((s_382 a_380))
         (scalpello-stacks-view-core--toned
           (list 'good)
           (scalpello-stacks-view-core--concat
-            (scalpello-stacks-view-core-counted s_288 "stack")
+            (scalpello-stacks-view-core-counted s_382 "stack")
             ": every pledge holds"))))
-    ((consp a_287)
-      (let* ((s_289 a_286) (s_290 (car a_287)) (s_291 (cdr a_287)))
+    ((consp a_381)
+      (let* ((s_383 a_380) (s_384 (car a_381)) (s_385 (cdr a_381)))
         (scalpello-stacks-view-core--toned
           (list 'bad)
           (scalpello-stacks-view-core--concat
             (scalpello-stacks-view-core-counted
-              (scalpello-stacks-view-core--length (cons s_290 s_291))
+              (scalpello-stacks-view-core--length (cons s_384 s_385))
               "warning")
             (scalpello-stacks-view-core--concat
               ", on "
-              (scalpello-stacks-view-core-counted s_289 "stack"))))))
+              (scalpello-stacks-view-core-counted s_383 "stack"))))))
     (t (error "bottega: headline-of has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core-headline (a_292)
-  (let* ((s_293 a_292))
-    (scalpello-stacks-view-core--headline/match9627
-      s_293
-      (scalpello-stacks-view-core-Model.stacks s_293))))
+(defun scalpello-stacks-view-core-headline (a_386)
+  (let* ((s_387 a_386))
+    (scalpello-stacks-view-core--headline/match10043
+      s_387
+      (scalpello-stacks-view-core-Model.stacks s_387))))
 
-(defun scalpello-stacks-view-core-stacks-or-none (a_294)
+(defun scalpello-stacks-view-core-stacks-or-none (a_388)
   (cond
-    ((null a_294) nil)
-    ((consp a_294) (let* ((s_295 (car a_294))) s_295))
+    ((null a_388) nil)
+    ((consp a_388) (let* ((s_389 (car a_388))) s_389))
     (t (error "bottega: stacks-or-none has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core-view (a_296)
-  (let* ((s_297 a_296))
+(defun scalpello-stacks-view-core-view (a_390)
+  (let* ((s_391 a_390))
     (list
       'layout
       (cons
-        (list 'heading (scalpello-stacks-view-core-headline s_297))
+        (list 'heading (scalpello-stacks-view-core-headline s_391))
         (scalpello-stacks-view-core-all-blocks
-          (scalpello-stacks-view-core-Model.opened s_297)
+          (scalpello-stacks-view-core-Model.opened s_391)
           (scalpello-stacks-view-core-stacks-or-none
-            (scalpello-stacks-view-core--known (scalpello-stacks-view-core-Model.stacks s_297)))))
+            (scalpello-stacks-view-core--known (scalpello-stacks-view-core-Model.stacks s_391)))))
       nil)))
 
-(defun scalpello-stacks-view-core-render (a_298)
-  (let* ((s_299 a_298))
-    (scalpello-stacks-view-core--lay-out (scalpello-stacks-view-core-view s_299))))
+(defun scalpello-stacks-view-core-render (a_392)
+  (let* ((s_393 a_392))
+    (scalpello-stacks-view-core--lay-out (scalpello-stacks-view-core-view s_393))))
 
-(defun scalpello-stacks-view-core-clusters-in (a_300 a_301)
+(defun scalpello-stacks-view-core-clusters-in (a_394 a_395)
   (cond
-    ((null a_300) (let* ((s_302 a_301)) s_302))
-    ((consp a_300)
-      (let* ((s_303 (car a_300)) (s_304 (cdr a_300)) (s_305 a_301))
+    ((null a_394) (let* ((s_396 a_395)) s_396))
+    ((consp a_394)
+      (let* ((s_397 (car a_394)) (s_398 (cdr a_394)) (s_399 a_395))
         (scalpello-stacks-view-core-clusters-in
-          s_304
+          s_398
           (scalpello-stacks-view-core-add-new
-            (scalpello-stacks-view-core--Placement.cluster s_303)
-            s_305))))
+            (scalpello-stacks-view-core--Placement.cluster s_397)
+            s_399))))
     (t (error "bottega: clusters-in has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core-clusters-of (a_306 a_307)
+(defun scalpello-stacks-view-core-clusters-of (a_400 a_401)
   (cond
-    ((null a_306) (let* ((s_308 a_307)) s_308))
-    ((consp a_306)
-      (let* ((s_309 (car a_306)) (s_310 (cdr a_306)) (s_311 a_307))
+    ((null a_400) (let* ((s_402 a_401)) s_402))
+    ((consp a_400)
+      (let* ((s_403 (car a_400)) (s_404 (cdr a_400)) (s_405 a_401))
         (scalpello-stacks-view-core-clusters-of
-          s_310
+          s_404
           (scalpello-stacks-view-core-clusters-in
-            (scalpello-stacks-view-core--Stack.placements s_309)
-            s_311))))
+            (scalpello-stacks-view-core--Stack.placements s_403)
+            s_405))))
     (t (error "bottega: clusters-of has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core-watch-of (a_312)
-  (let* ((s_313 a_312)) (list 'listen "changes" "stacks/watch" (cons s_313 nil))))
+(defun scalpello-stacks-view-core-watch-of (a_406)
+  (let* ((s_407 a_406)) (list 'listen "changes" "stacks/watch" (cons s_407 nil))))
 
-(defun scalpello-stacks-view-core-watches (a_314 a_315)
+(defun scalpello-stacks-view-core-watches (a_408 a_409)
   (cond
-    (a_314
-      (let* ((s_316 a_315))
+    (a_408
+      (let* ((s_410 a_409))
         (scalpello-stacks-view-core--map
-          (lambda (a_317) (scalpello-stacks-view-core-watch-of a_317))
-          (scalpello-stacks-view-core-clusters-of s_316 nil))))
-    ((not a_314) nil)
+          (lambda (a_411) (scalpello-stacks-view-core-watch-of a_411))
+          (scalpello-stacks-view-core-clusters-of s_410 nil))))
+    ((not a_408) nil)
     (t (error "bottega: watches has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core-listening (a_319)
-  (let* ((s_320 a_319))
+(defun scalpello-stacks-view-core-listening (a_413)
+  (let* ((s_414 a_413))
     (cons
       (scalpello-stacks-view-core--on-revert "reload")
       (cons
         (list 'listen "declared" "stacks/declared" nil)
         (scalpello-stacks-view-core-watches
-          (scalpello-stacks-view-core-Model.watching s_320)
+          (scalpello-stacks-view-core-Model.watching s_414)
           (scalpello-stacks-view-core-stacks-or-none
-            (scalpello-stacks-view-core--known (scalpello-stacks-view-core-Model.stacks s_320))))))))
+            (scalpello-stacks-view-core--known (scalpello-stacks-view-core-Model.stacks s_414))))))))
+
+(defun scalpello-stacks-view-core-fleet-for (a_415)
+  (let* ((s_416 a_415))
+    (list
+      'app
+      (list
+        'step
+        (list 'model (list 'waiting) (list 'asked) nil nil)
+        (cons (scalpello-stacks-view-core-read-again) nil))
+      (lambda (a_417) (lambda (a_418) (scalpello-stacks-view-core-update s_416 a_417 a_418)))
+      (lambda (a_419) (scalpello-stacks-view-core-render a_419))
+      (lambda (a_420) (lambda (a_421) (scalpello-stacks-view-core-heard a_420 a_421)))
+      (lambda (a_422) (scalpello-stacks-view-core-listening a_422)))))
 
 (defun scalpello-stacks-view-core-fleet ()
-  (list
-    'app
-    (list
-      'step
-      (list 'model (list 'waiting) (list 'asked) nil nil)
-      (cons (scalpello-stacks-view-core-read-again) nil))
-    (lambda (a_321) (lambda (a_322) (scalpello-stacks-view-core-update a_321 a_322)))
-    (lambda (a_323) (scalpello-stacks-view-core-render a_323))
-    (lambda (a_324) (lambda (a_325) (scalpello-stacks-view-core-heard a_324 a_325)))
-    (lambda (a_326) (scalpello-stacks-view-core-listening a_326))))
+  (scalpello-stacks-view-core-fleet-for (scalpello-stacks-view-core--in-house)))
 
-(defun scalpello-stacks-view-core-items-datum (a_327)
+(defun scalpello-stacks-view-core-items-datum (a_423)
   (cond
-    ((null a_327) (list 'none))
-    ((consp a_327)
-      (let* ((s_328 (car a_327)) (s_329 (cdr a_327)))
-        (list 'cell s_328 (scalpello-stacks-view-core-items-datum s_329))))
+    ((null a_423) (list 'none))
+    ((consp a_423)
+      (let* ((s_424 (car a_423)) (s_425 (cdr a_423)))
+        (list 'cell s_424 (scalpello-stacks-view-core-items-datum s_425))))
     (t (error "bottega: items-datum has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core-texts-datum (a_330)
+(defun scalpello-stacks-view-core-texts-datum (a_426)
   (cond
-    ((null a_330) (list 'none))
-    ((consp a_330)
-      (let* ((s_331 (car a_330)) (s_332 (cdr a_330)))
-        (list 'cell (list 'text s_331) (scalpello-stacks-view-core-texts-datum s_332))))
+    ((null a_426) (list 'none))
+    ((consp a_426)
+      (let* ((s_427 (car a_426)) (s_428 (cdr a_426)))
+        (list 'cell (list 'text s_427) (scalpello-stacks-view-core-texts-datum s_428))))
     (t (error "bottega: texts-datum has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core-running (a_333 a_334 a_335 a_336 a_337)
-  (let* ((s_338 a_333) (s_339 a_334) (s_340 a_335) (s_341 a_336) (s_342 a_337))
+(defun scalpello-stacks-view-core-running (a_429 a_430 a_431 a_432 a_433)
+  (let* ((s_434 a_429) (s_435 a_430) (s_436 a_431) (s_437 a_432) (s_438 a_433))
     (scalpello-stacks-view-core-items-datum
       (cons
-        (list 'text s_338)
+        (list 'text s_434)
         (cons
-          (list 'text s_339)
+          (list 'text s_435)
           (cons
             (scalpello-stacks-view-core-items-datum
-              (cons (list 'text s_340) (cons (list 'number s_341) nil)))
+              (cons (list 'text s_436) (cons (list 'number s_437) nil)))
             (cons
               (scalpello-stacks-view-core-items-datum
-                (cons (list 'text s_340) (cons (list 'number s_341) nil)))
+                (cons (list 'text s_436) (cons (list 'number s_437) nil)))
               (cons
                 (scalpello-stacks-view-core-items-datum
-                  (cons (list 'number s_342) (cons (list 'text s_340) nil)))
+                  (cons (list 'number s_438) (cons (list 'text s_436) nil)))
                 nil))))))))
 
-(defun scalpello-stacks-view-core-pausing (a_343 a_344 a_345 a_346)
-  (let* ((s_347 a_343) (s_348 a_344) (s_349 a_345) (s_350 a_346))
+(defun scalpello-stacks-view-core-pausing (a_439 a_440 a_441 a_442)
+  (let* ((s_443 a_439) (s_444 a_440) (s_445 a_441) (s_446 a_442))
     (scalpello-stacks-view-core-items-datum
       (cons
-        (list 'text s_347)
+        (list 'text s_443)
         (cons
-          (list 'text s_348)
+          (list 'text s_444)
           (cons
             (scalpello-stacks-view-core-items-datum
-              (cons (list 'text s_349) (cons (list 'text s_350) nil)))
+              (cons (list 'text s_445) (cons (list 'text s_446) nil)))
             (cons
               (scalpello-stacks-view-core-items-datum
-                (cons (list 'text s_349) (cons (list 'text s_350) nil)))
+                (cons (list 'text s_445) (cons (list 'text s_446) nil)))
               (cons
                 (scalpello-stacks-view-core-items-datum
-                  (cons (list 'number 0) (cons (list 'text s_349) nil)))
+                  (cons (list 'number 0) (cons (list 'text s_445) nil)))
                 nil))))))))
 
-(defun scalpello-stacks-view-core-on (a_351 a_352)
-  (let* ((s_353 a_351) (s_354 a_352))
+(defun scalpello-stacks-view-core-on (a_447 a_448)
+  (let* ((s_449 a_447) (s_450 a_448))
     (scalpello-stacks-view-core-items-datum
       (cons
-        (list 'text s_353)
+        (list 'text s_449)
         (cons
           (list 'text "production")
-          (cons (scalpello-stacks-view-core-items-datum s_354) nil))))))
+          (cons (scalpello-stacks-view-core-items-datum s_450) nil))))))
 
-(defun scalpello-stacks-view-core-shop-on (a_355 a_356)
-  (let* ((s_357 a_355) (s_358 a_356))
+(defun scalpello-stacks-view-core-shop-on (a_451 a_452)
+  (let* ((s_453 a_451) (s_454 a_452))
     (scalpello-stacks-view-core-items-datum
       (cons
         (scalpello-stacks-view-core-items-datum
@@ -836,17 +1063,17 @@
                   (scalpello-stacks-view-core-texts-datum
                     (cons "sell" (cons "api" (cons "checkout" nil))))
                   nil))
-              (cons (scalpello-stacks-view-core-items-datum (cons s_357 (cons s_358 nil))) nil))))
+              (cons (scalpello-stacks-view-core-items-datum (cons s_453 (cons s_454 nil))) nil))))
         nil))))
 
-(defun scalpello-stacks-view-core-answering (a_359 a_360)
+(defun scalpello-stacks-view-core-answering (a_455 a_456)
   (cond
-    ((and (consp a_360) (eq (car a_360) 'call))
-      (let* ((s_361 a_359)) (list (list 'gives s_361))))
+    ((and (consp a_456) (eq (car a_456) 'call))
+      (let* ((s_457 a_455)) (list (list 'gives s_457))))
     (t nil)))
 
-(defun scalpello-stacks-view-core-a-good-day (a_366)
-  (let* ((s_367 a_366))
+(defun scalpello-stacks-view-core-a-good-day (a_462)
+  (let* ((s_463 a_462))
     (scalpello-stacks-view-core-answering
       (scalpello-stacks-view-core-shop-on
         (scalpello-stacks-view-core-on
@@ -863,10 +1090,10 @@
             (cons
               (scalpello-stacks-view-core-running "checkout" "service" "checkout:2.0" 2 2)
               (cons (scalpello-stacks-view-core-running "queue" "worker" "queue:0.9" 1 0) nil)))))
-      s_367)))
+      s_463)))
 
-(defun scalpello-stacks-view-core-maintenance (a_368)
-  (let* ((s_369 a_368))
+(defun scalpello-stacks-view-core-maintenance (a_464)
+  (let* ((s_465 a_464))
     (scalpello-stacks-view-core-answering
       (scalpello-stacks-view-core-shop-on
         (scalpello-stacks-view-core-on
@@ -891,1250 +1118,1624 @@
                 "checkout:2.0"
                 "maintenance")
               nil))))
-      s_369)))
+      s_465)))
 
-(defun scalpello-stacks-view-core-a-latest (a_370)
-  (let* ((s_371 a_370))
+(defun scalpello-stacks-view-core-changing-to (a_466 a_467 a_468)
+  (cond
+    ((and (consp a_468) (eq (car a_468) 'call))
+      (let* ((s_470 a_467) (s_471 (nth 1 a_468)) (s_472 (nth 2 a_468)))
+        (if (scalpello-stacks-view-core--same? s_471 "stacks/declared-now")
+          (list
+            (list
+              'gives
+              (scalpello-stacks-view-core-items-datum
+                (cons
+                  (list 'text "production")
+                  (cons
+                    (list 'text "service")
+                    (cons
+                      (scalpello-stacks-view-core-items-datum
+                        (cons (list 'text "api:1.4.2") (cons (list 'number 3) nil)))
+                      nil))))))
+          (if (scalpello-stacks-view-core--same? s_471 "stacks/read-back")
+            (list (list 'gives s_470))
+            (if (scalpello-stacks-view-core--same? s_471 "stacks/read")
+              (scalpello-stacks-view-core-a-good-day (list 'call s_471 s_472))
+              (list (list 'gives (list 'none))))))))
+    ((and (consp a_468) (eq (car a_468) 'choose))
+      (let* ((s_473 a_466) (s_474 a_467) (s_475 (nth 1 a_468)) (s_476 (nth 2 a_468)))
+        (if (scalpello-stacks-view-core--same? s_475 "Replicas of api on eu, now 3 replicas of api:1.4.2")
+          (list (list 'gives (list 'text s_473)))
+          (scalpello-stacks-view-core--changing-to/match10580
+            s_473
+            s_474
+            s_475
+            s_476
+            (list 'choose s_475 s_476)
+            s_476))))
+    ((and (consp a_468) (eq (car a_468) 'enter)) nil)
+    (t (error "bottega: changing-to has no case for these arguments"))))
+
+(defun scalpello-stacks-view-core-a-latest (a_480)
+  (let* ((s_481 a_480))
     (scalpello-stacks-view-core-answering
       (scalpello-stacks-view-core-shop-on
         (scalpello-stacks-view-core-on
           "eu"
           (cons (scalpello-stacks-view-core-running "api" "service" "api:latest" 3 3) nil))
         (scalpello-stacks-view-core-on "us" nil))
-      s_371)))
+      s_481)))
 
-(defun scalpello-stacks-view-core-Asking.name (a_372)
+(defun scalpello-stacks-view-core-Asking.name (a_482)
   (cond
-    ((and (consp a_372) (eq (car a_372) 'at-rest)) "at-rest")
-    ((and (consp a_372) (eq (car a_372) 'asked)) "asked")
-    ((and (consp a_372) (eq (car a_372) 'asked-again)) "asked-again")
+    ((and (consp a_482) (eq (car a_482) 'at-rest)) "at-rest")
+    ((and (consp a_482) (eq (car a_482) 'asked)) "asked")
+    ((and (consp a_482) (eq (car a_482) 'asked-again)) "asked-again")
     (t (error "bottega: Asking.name has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core-Model.asking (a_373)
+(defun scalpello-stacks-view-core-Model.asking (a_483)
   (cond
-    ((and (consp a_373) (eq (car a_373) 'model)) (let* ((s_375 (nth 2 a_373))) s_375))
+    ((and (consp a_483) (eq (car a_483) 'model)) (let* ((s_485 (nth 2 a_483))) s_485))
     (t (error "bottega: Model.asking has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core-Model.opened (a_378)
+(defun scalpello-stacks-view-core-Model.opened (a_488)
   (cond
-    ((and (consp a_378) (eq (car a_378) 'model)) (let* ((s_382 (nth 4 a_378))) s_382))
+    ((and (consp a_488) (eq (car a_488) 'model)) (let* ((s_492 (nth 4 a_488))) s_492))
     (t (error "bottega: Model.opened has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core-Model.stacks (a_383)
+(defun scalpello-stacks-view-core-Model.stacks (a_493)
   (cond
-    ((and (consp a_383) (eq (car a_383) 'model)) (let* ((s_384 (nth 1 a_383))) s_384))
+    ((and (consp a_493) (eq (car a_493) 'model)) (let* ((s_494 (nth 1 a_493))) s_494))
     (t (error "bottega: Model.stacks has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core-Model.watching (a_388)
+(defun scalpello-stacks-view-core-Model.watching (a_498)
   (cond
-    ((and (consp a_388) (eq (car a_388) 'model)) (let* ((s_391 (nth 3 a_388))) s_391))
+    ((and (consp a_498) (eq (car a_498) 'model)) (let* ((s_501 (nth 3 a_498))) s_501))
     (t (error "bottega: Model.watching has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--read-component (a_393 a_394 a_395 a_396 a_397)
-  (let* ((s_398 a_393) (s_399 a_394) (s_400 a_395) (s_401 a_396) (s_402 a_397))
+(defun scalpello-stacks-view-core--read-component (a_503 a_504 a_505 a_506 a_507)
+  (let* ((s_508 a_503) (s_509 a_504) (s_510 a_505) (s_511 a_506) (s_512 a_507))
     (scalpello-stacks-view-core--of-kind
-      s_398
-      (scalpello-stacks-view-core--kind-from s_399)
-      s_400
-      s_401
-      s_402)))
+      s_508
+      (scalpello-stacks-view-core--kind-from s_509)
+      s_510
+      s_511
+      s_512)))
 
-(defun scalpello-stacks-view-core--on-cluster (a_403 a_404 a_405)
-  (let* ((s_406 a_403) (s_407 a_404) (s_408 a_405))
-    (list 'placement s_406 (scalpello-stacks-view-core--environment-from s_407) s_408)))
+(defun scalpello-stacks-view-core--on-cluster (a_513 a_514 a_515)
+  (let* ((s_516 a_513) (s_517 a_514) (s_518 a_515))
+    (list 'placement s_516 (scalpello-stacks-view-core--environment-from s_517) s_518)))
 
 (defun scalpello-stacks-view-core--concat (a b) (concat a b))
 
-(defun scalpello-stacks-view-core--pledge-of (a_411 a_412)
-  (let* ((s_413 a_411) (s_414 a_412)) (list 'pledge s_413 s_414)))
+(defun scalpello-stacks-view-core--pledge-of (a_521 a_522)
+  (let* ((s_523 a_521) (s_524 a_522)) (list 'pledge s_523 s_524)))
 
-(defun scalpello-stacks-view-core--text-from (a_415)
+(defun scalpello-stacks-view-core--text-from (a_525)
   (cond
-    ((and (consp a_415) (eq (car a_415) 'text)) (let* ((s_416 (nth 1 a_415))) (list s_416)))
+    ((and (consp a_525) (eq (car a_525) 'text)) (let* ((s_526 (nth 1 a_525))) (list s_526)))
     (t nil)))
 
-(defun scalpello-stacks-view-core--all-of (a_418 a_419)
+(defun scalpello-stacks-view-core--all-of (a_528 a_529)
   (cond
-    ((and (consp a_419) (eq (car a_419) 'none)) (list nil))
-    ((and (consp a_419) (eq (car a_419) 'cell))
-      (let* ((s_423 a_418) (s_424 (nth 1 a_419)) (s_425 (nth 2 a_419)))
+    ((and (consp a_529) (eq (car a_529) 'none)) (list nil))
+    ((and (consp a_529) (eq (car a_529) 'cell))
+      (let* ((s_533 a_528) (s_534 (nth 1 a_529)) (s_535 (nth 2 a_529)))
         (scalpello-stacks-view-core--together
-          (funcall s_423 s_424)
-          (scalpello-stacks-view-core--all-of s_423 s_425))))
+          (funcall s_533 s_534)
+          (scalpello-stacks-view-core--all-of s_533 s_535))))
     (t nil)))
 
-(defun scalpello-stacks-view-core--stack-of (a_429 a_430 a_431)
-  (let* ((s_432 a_429) (s_433 a_430) (s_434 a_431)) (list 'stack s_432 s_433 s_434)))
+(defun scalpello-stacks-view-core--stack-of (a_539 a_540 a_541)
+  (let* ((s_542 a_539) (s_543 a_540) (s_544 a_541)) (list 'stack s_542 s_543 s_544)))
 
-(defun scalpello-stacks-view-core--same? (a_435 a_436)
-  (let* ((s_437 a_435) (s_438 a_436))
-    (scalpello-stacks-view-core--not (scalpello-stacks-view-core--distinct? s_437 s_438))))
+(defun scalpello-stacks-view-core--same? (a_545 a_546)
+  (let* ((s_547 a_545) (s_548 a_546))
+    (scalpello-stacks-view-core--not (scalpello-stacks-view-core--distinct? s_547 s_548))))
 
-(defun scalpello-stacks-view-core--asking (a_439 a_440 a_441)
-  (let* ((s_444 a_439) (s_445 a_440) (s_446 a_441))
+(defun scalpello-stacks-view-core--asking (a_549 a_550 a_551)
+  (let* ((s_554 a_549) (s_555 a_550) (s_556 a_551))
     (list
       'perform
       (list
         'recover
-        (scalpello-stacks-view-core--as s_445 s_444)
-        (lambda (why_447) (list 'ret (funcall s_446 why_447)))))))
+        (scalpello-stacks-view-core--as s_555 s_554)
+        (lambda (why_557) (list 'ret (funcall s_556 why_557)))))))
 
-(defun scalpello-stacks-view-core--Component.name (a_448)
+(defun scalpello-stacks-view-core--Component.name (a_558)
   (cond
-    ((and (consp a_448) (eq (car a_448) 'component)) (let* ((s_449 (nth 1 a_448))) s_449))
+    ((and (consp a_558) (eq (car a_558) 'component)) (let* ((s_559 (nth 1 a_558))) s_559))
     (t (error "bottega: Component.name has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--Component.kind (a_454)
+(defun scalpello-stacks-view-core--Component.kind (a_564)
   (cond
-    ((and (consp a_454) (eq (car a_454) 'component)) (let* ((s_456 (nth 2 a_454))) s_456))
+    ((and (consp a_564) (eq (car a_564) 'component)) (let* ((s_566 (nth 2 a_564))) s_566))
     (t (error "bottega: Component.kind has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--Component.declared (a_460)
+(defun scalpello-stacks-view-core--Component.declared (a_570)
   (cond
-    ((and (consp a_460) (eq (car a_460) 'component)) (let* ((s_463 (nth 3 a_460))) s_463))
+    ((and (consp a_570) (eq (car a_570) 'component)) (let* ((s_573 (nth 3 a_570))) s_573))
     (t (error "bottega: Component.declared has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--declared-from (a_466 a_467)
+(defun scalpello-stacks-view-core--declared-from (a_576 a_577)
   (cond
-    ((and (consp a_466) (eq (car a_466) 'service))
-      (let* ((s_468 a_467)) (scalpello-stacks-view-core--steady-from s_468)))
-    ((and (consp a_466) (eq (car a_466) 'worker))
-      (let* ((s_469 a_467)) (scalpello-stacks-view-core--steady-from s_469)))
-    ((and (consp a_466) (eq (car a_466) 'job))
-      (let* ((s_470 a_467)) (scalpello-stacks-view-core--one-shot-from s_470)))
+    ((and (consp a_576) (eq (car a_576) 'service))
+      (let* ((s_578 a_577)) (scalpello-stacks-view-core--steady-from s_578)))
+    ((and (consp a_576) (eq (car a_576) 'worker))
+      (let* ((s_579 a_577)) (scalpello-stacks-view-core--steady-from s_579)))
+    ((and (consp a_576) (eq (car a_576) 'job))
+      (let* ((s_580 a_577)) (scalpello-stacks-view-core--one-shot-from s_580)))
     (t (error "bottega: declared-from has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--observed-from (a_471 a_472)
+(defun scalpello-stacks-view-core--observed-from (a_581 a_582)
   (cond
-    ((and (consp a_471) (eq (car a_471) 'service))
-      (let* ((s_473 a_472)) (scalpello-stacks-view-core--live-from s_473)))
-    ((and (consp a_471) (eq (car a_471) 'worker))
-      (let* ((s_474 a_472)) (scalpello-stacks-view-core--live-from s_474)))
-    ((and (consp a_471) (eq (car a_471) 'job))
-      (let* ((s_475 a_472)) (scalpello-stacks-view-core--last-run-from s_475)))
+    ((and (consp a_581) (eq (car a_581) 'service))
+      (let* ((s_583 a_582)) (scalpello-stacks-view-core--live-from s_583)))
+    ((and (consp a_581) (eq (car a_581) 'worker))
+      (let* ((s_584 a_582)) (scalpello-stacks-view-core--live-from s_584)))
+    ((and (consp a_581) (eq (car a_581) 'job))
+      (let* ((s_585 a_582)) (scalpello-stacks-view-core--last-run-from s_585)))
     (t (error "bottega: observed-from has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--component-read (a_476 a_477 a_478 a_479 a_480)
+(defun scalpello-stacks-view-core--component-read (a_586 a_587 a_588 a_589 a_590)
   (cond
-    ((and (consp a_478) (eq (car a_478) 'read) (consp a_479) (eq (car a_479) 'read) (consp a_480) (eq (car a_480) 'read))
-      (let* ((s_481 a_476) (s_482 a_477) (s_483 (nth 1 a_478)) (s_484 (nth 1 a_479)) (s_485 (nth 1 a_480)))
+    ((and (consp a_588) (eq (car a_588) 'read) (consp a_589) (eq (car a_589) 'read) (consp a_590) (eq (car a_590) 'read))
+      (let* ((s_591 a_586) (s_592 a_587) (s_593 (nth 1 a_588)) (s_594 (nth 1 a_589)) (s_595 (nth 1 a_590)))
         (list
           'read
           (list
             'component
-            s_481
-            s_482
-            s_483
+            s_591
+            s_592
+            s_593
             (scalpello-stacks-view-core--empty?
-              (scalpello-stacks-view-core--touched s_482 s_483 s_484))
-            s_485))))
-    ((and (consp a_478) (eq (car a_478) 'unreadable))
-      (let* ((s_486 a_476) (s_488 (nth 1 a_478)))
+              (scalpello-stacks-view-core--touched s_592 s_593 s_594))
+            s_595))))
+    ((and (consp a_588) (eq (car a_588) 'unreadable))
+      (let* ((s_596 a_586) (s_598 (nth 1 a_588)))
         (list
           'unreadable
           (scalpello-stacks-view-core--concat
-            s_486
-            (scalpello-stacks-view-core--concat ", in git: " s_488)))))
-    ((and (consp a_479) (eq (car a_479) 'unreadable))
-      (let* ((s_491 a_476) (s_494 (nth 1 a_479)))
+            s_596
+            (scalpello-stacks-view-core--concat ", in git: " s_598)))))
+    ((and (consp a_589) (eq (car a_589) 'unreadable))
+      (let* ((s_601 a_586) (s_604 (nth 1 a_589)))
         (list
           'unreadable
           (scalpello-stacks-view-core--concat
-            s_491
-            (scalpello-stacks-view-core--concat ", on the cluster: " s_494)))))
-    ((and (consp a_480) (eq (car a_480) 'unreadable))
-      (let* ((s_496 a_476) (s_500 (nth 1 a_480)))
+            s_601
+            (scalpello-stacks-view-core--concat ", on the cluster: " s_604)))))
+    ((and (consp a_590) (eq (car a_590) 'unreadable))
+      (let* ((s_606 a_586) (s_610 (nth 1 a_590)))
         (list
           'unreadable
           (scalpello-stacks-view-core--concat
-            s_496
-            (scalpello-stacks-view-core--concat ", observed: " s_500)))))
+            s_606
+            (scalpello-stacks-view-core--concat ", observed: " s_610)))))
     (t (error "bottega: component-read has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--renewed/match8672 (_a_501 _a_502 a_503 a_504)
+(defun scalpello-stacks-view-core--renewed/match8742 (_a_611 _a_612 a_613 a_614)
   (cond
-    ((and (consp a_504) (eq (car a_504) 'read)) (let* ((s_508 (nth 1 a_504))) s_508))
-    ((and (consp a_504) (eq (car a_504) 'unreadable)) (let* ((s_511 a_503)) s_511))
-    (t (error "bottega: renewed/match8672 has no case for these arguments"))))
+    ((and (consp a_614) (eq (car a_614) 'read)) (let* ((s_618 (nth 1 a_614))) s_618))
+    ((and (consp a_614) (eq (car a_614) 'unreadable)) (let* ((s_621 a_613)) s_621))
+    (t (error "bottega: renewed/match8742 has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--Placement.cluster (a_513)
+(defun scalpello-stacks-view-core--Placement.cluster (a_623)
   (cond
-    ((and (consp a_513) (eq (car a_513) 'placement)) (let* ((s_514 (nth 1 a_513))) s_514))
+    ((and (consp a_623) (eq (car a_623) 'placement)) (let* ((s_624 (nth 1 a_623))) s_624))
     (t (error "bottega: Placement.cluster has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--Placement.environment (a_517)
+(defun scalpello-stacks-view-core--Placement.environment (a_627)
   (cond
-    ((and (consp a_517) (eq (car a_517) 'placement)) (let* ((s_519 (nth 2 a_517))) s_519))
+    ((and (consp a_627) (eq (car a_627) 'placement)) (let* ((s_629 (nth 2 a_627))) s_629))
     (t (error "bottega: Placement.environment has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--Placement.components (a_521)
+(defun scalpello-stacks-view-core--Placement.components (a_631)
   (cond
-    ((and (consp a_521) (eq (car a_521) 'placement)) (let* ((s_524 (nth 3 a_521))) s_524))
+    ((and (consp a_631) (eq (car a_631) 'placement)) (let* ((s_634 (nth 3 a_631))) s_634))
     (t (error "bottega: Placement.components has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--map (a_525 a_526)
+(defun scalpello-stacks-view-core--map (a_635 a_636)
   (cond
-    ((null a_526) nil)
-    ((consp a_526)
-      (let* ((s_532 a_525) (s_533 (car a_526)) (s_534 (cdr a_526)))
-        (cons (funcall s_532 s_533) (scalpello-stacks-view-core--map s_532 s_534))))
+    ((null a_636) nil)
+    ((consp a_636)
+      (let* ((s_642 a_635) (s_643 (car a_636)) (s_644 (cdr a_636)))
+        (cons (funcall s_642 s_643) (scalpello-stacks-view-core--map s_642 s_644))))
     (t (error "bottega: map has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--Stack.name (a_535)
+(defun scalpello-stacks-view-core--Stack.name (a_645)
   (cond
-    ((and (consp a_535) (eq (car a_535) 'stack)) (let* ((s_536 (nth 1 a_535))) s_536))
+    ((and (consp a_645) (eq (car a_645) 'stack)) (let* ((s_646 (nth 1 a_645))) s_646))
     (t (error "bottega: Stack.name has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--Stack.pledges (a_539)
+(defun scalpello-stacks-view-core--Stack.pledges (a_649)
   (cond
-    ((and (consp a_539) (eq (car a_539) 'stack)) (let* ((s_541 (nth 2 a_539))) s_541))
+    ((and (consp a_649) (eq (car a_649) 'stack)) (let* ((s_651 (nth 2 a_649))) s_651))
     (t (error "bottega: Stack.pledges has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--Stack.placements (a_543)
+(defun scalpello-stacks-view-core--Stack.placements (a_653)
   (cond
-    ((and (consp a_543) (eq (car a_543) 'stack)) (let* ((s_546 (nth 3 a_543))) s_546))
+    ((and (consp a_653) (eq (car a_653) 'stack)) (let* ((s_656 (nth 3 a_653))) s_656))
     (t (error "bottega: Stack.placements has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--ask-to-read/match8819 (a_547 a_548)
+(defun scalpello-stacks-view-core--ask-to-read/match8889 (a_657 a_658)
   (cond
-    ((and (consp a_548) (eq (car a_548) 'at-rest))
-      (let* ((s_549 a_547))
+    ((and (consp a_658) (eq (car a_658) 'at-rest))
+      (let* ((s_659 a_657))
         (list
           'step
           (list
             'model
-            (scalpello-stacks-view-core-Model.stacks s_549)
+            (scalpello-stacks-view-core-Model.stacks s_659)
             (list 'asked)
-            (scalpello-stacks-view-core-Model.watching s_549)
-            (scalpello-stacks-view-core-Model.opened s_549))
+            (scalpello-stacks-view-core-Model.watching s_659)
+            (scalpello-stacks-view-core-Model.opened s_659))
           (cons (scalpello-stacks-view-core-read-again) nil))))
     (t
-      (let* ((s_550 a_547))
+      (let* ((s_660 a_657))
         (list
           'step
           (list
             'model
-            (scalpello-stacks-view-core-Model.stacks s_550)
+            (scalpello-stacks-view-core-Model.stacks s_660)
             (list 'asked-again)
-            (scalpello-stacks-view-core-Model.watching s_550)
-            (scalpello-stacks-view-core-Model.opened s_550))
+            (scalpello-stacks-view-core-Model.watching s_660)
+            (scalpello-stacks-view-core-Model.opened s_660))
           nil)))))
 
-(defun scalpello-stacks-view-core--++ (a_552 a_553)
+(defun scalpello-stacks-view-core--++ (a_662 a_663)
   (cond
-    ((null a_552) (let* ((s_555 a_553)) s_555))
-    ((consp a_552)
-      (let* ((s_557 (car a_552)) (s_558 (cdr a_552)) (s_559 a_553))
-        (cons s_557 (scalpello-stacks-view-core--++ s_558 s_559))))
+    ((null a_662) (let* ((s_665 a_663)) s_665))
+    ((consp a_662)
+      (let* ((s_667 (car a_662)) (s_668 (cdr a_662)) (s_669 a_663))
+        (cons s_667 (scalpello-stacks-view-core--++ s_668 s_669))))
     (t (error "bottega: ++ has no case for these arguments"))))
-
-(defun scalpello-stacks-view-core--now (a_560 _a_561)
-  (let* ((s_563 a_560)) (list 'fresh s_563)))
-
-(defun scalpello-stacks-view-core--lost (a_565 a_566)
-  (cond
-    ((and (consp a_566) (eq (car a_566) 'fresh))
-      (let* ((s_568 a_565) (s_569 (nth 1 a_566))) (list 'stale s_569 s_568)))
-    ((and (consp a_566) (eq (car a_566) 'stale))
-      (let* ((s_571 a_565) (s_572 (nth 1 a_566))) (list 'stale s_572 s_571)))
-    (t (let* ((s_575 a_565)) (list 'unread s_575)))))
-
-(defun scalpello-stacks-view-core--amend (a_577 a_578)
-  (cond
-    ((and (consp a_578) (eq (car a_578) 'fresh))
-      (let* ((s_580 a_577) (s_581 (nth 1 a_578))) (list 'fresh (funcall s_580 s_581))))
-    ((and (consp a_578) (eq (car a_578) 'stale))
-      (let* ((s_583 a_577) (s_584 (nth 1 a_578)) (s_585 (nth 2 a_578)))
-        (list 'stale (funcall s_583 s_584) s_585)))
-    (t (let* ((s_588 a_578)) s_588))))
-
-(defun scalpello-stacks-view-core--toggle (a_589 a_590)
-  (cond
-    ((null a_590) (let* ((s_591 a_589)) (list s_591)))
-    ((consp a_590)
-      (let* ((s_592 a_589) (s_593 (car a_590)))
-        (if (scalpello-stacks-view-core--same? s_593 s_592) nil (list s_592))))
-    (t (error "bottega: toggle has no case for these arguments"))))
 
 (defun scalpello-stacks-view-core--show (n) (number-to-string n))
 
-(defun scalpello-stacks-view-core--Steady.image (a_595)
+(defun scalpello-stacks-view-core--worded (a_671)
+  (let* ((s_672 a_671))
+    (list
+      'bind
+      s_672
+      (lambda (d_673) (scalpello-stacks-view-core--worded/match1231 s_672 d_673 d_673)))))
+
+(defun scalpello-stacks-view-core--as (a_674 a_675)
+  (let* ((s_678 a_674) (s_679 a_675))
+    (list 'bind s_679 (lambda (a_680) (list 'ret (funcall s_678 a_680))))))
+
+(defun scalpello-stacks-view-core--the-new/match9114 (_a_681 a_682 _a_683 a_684 a_685)
   (cond
-    ((and (consp a_595) (eq (car a_595) 'steady)) (let* ((s_596 (nth 1 a_595))) s_596))
+    ((null a_685)
+      (let* ((s_689 a_684))
+        (list 'fail (scalpello-stacks-view-core--concat s_689 " is not a number of replicas"))))
+    ((consp a_685)
+      (let* ((s_691 a_682) (s_694 (car a_685)))
+        (list
+          'ret
+          (scalpello-stacks-view-core-state
+            (scalpello-stacks-view-core-image-of s_691)
+            (list 'number s_694)))))
+    (t (error "bottega: the-new/match9114 has no case for these arguments"))))
+
+(defun scalpello-stacks-view-core--declared-in-words (a_695)
+  (cond
+    ((and (consp a_695) (eq (car a_695) 'cell) (consp (nth 1 a_695)) (eq (car (nth 1 a_695)) 'text) (consp (nth 2 a_695)) (eq (car (nth 2 a_695)) 'cell) (consp (nth 1 (nth 2 a_695))) (eq (car (nth 1 (nth 2 a_695))) 'number) (consp (nth 2 (nth 2 a_695))) (eq (car (nth 2 (nth 2 a_695))) 'none))
+      (let* ((s_696 (nth 1 (nth 1 a_695))) (s_697 (nth 1 (nth 1 (nth 2 a_695)))))
+        (scalpello-stacks-view-core--concat
+          (scalpello-stacks-view-core--show s_697)
+          (scalpello-stacks-view-core--concat
+            (if (scalpello-stacks-view-core--nat=? s_697 1) " replica of " " replicas of ")
+            s_696))))
+    ((and (consp a_695) (eq (car a_695) 'cell) (consp (nth 1 a_695)) (eq (car (nth 1 a_695)) 'text) (consp (nth 2 a_695)) (eq (car (nth 2 a_695)) 'cell) (consp (nth 1 (nth 2 a_695))) (eq (car (nth 1 (nth 2 a_695))) 'text) (consp (nth 2 (nth 2 a_695))) (eq (car (nth 2 (nth 2 a_695))) 'none))
+      (let* ((s_699 (nth 1 (nth 1 (nth 2 a_695)))))
+        (scalpello-stacks-view-core--concat
+          "paused ("
+          (scalpello-stacks-view-core--concat s_699 ")"))))
+    (t "a state that cannot be said")))
+
+(defun scalpello-stacks-view-core--judged (a_701 a_702 a_703 a_704 a_705 a_706)
+  (cond
+    ((and (consp a_706) (eq (car a_706) 'cell) (consp (nth 1 a_706)) (eq (car (nth 1 a_706)) 'text) (consp (nth 2 a_706)) (eq (car (nth 2 a_706)) 'cell) (consp (nth 1 (nth 2 a_706))) (eq (car (nth 1 (nth 2 a_706))) 'text) (consp (nth 2 (nth 2 a_706))) (eq (car (nth 2 (nth 2 a_706))) 'cell) (consp (nth 2 (nth 2 (nth 2 a_706)))) (eq (car (nth 2 (nth 2 (nth 2 a_706)))) 'none))
+      (let* ((s_707 a_701) (s_708 a_702) (s_709 a_703) (s_710 a_704) (s_711 a_705) (s_712 (nth 1 (nth 1 a_706))) (s_713 (nth 1 (nth 1 (nth 2 a_706)))) (s_714 (nth 1 (nth 2 (nth 2 a_706)))))
+        (scalpello-stacks-view-core--by-the-verdict
+          s_708
+          s_709
+          s_710
+          s_711
+          s_714
+          (scalpello-stacks-view-core--judge-data s_707 s_712 s_713 s_714 s_710))))
+    (t (list 'fail "what is declared now cannot be understood"))))
+
+(defun scalpello-stacks-view-core--where-it-is (a_721 a_722)
+  (let* ((s_723 a_721) (s_724 a_722)) (cons (list 'text s_723) (cons (list 'text s_724) nil))))
+
+(defun scalpello-stacks-view-core--now (a_725 _a_726)
+  (let* ((s_728 a_725)) (list 'fresh s_728)))
+
+(defun scalpello-stacks-view-core--lost (a_730 a_731)
+  (cond
+    ((and (consp a_731) (eq (car a_731) 'fresh))
+      (let* ((s_733 a_730) (s_734 (nth 1 a_731))) (list 'stale s_734 s_733)))
+    ((and (consp a_731) (eq (car a_731) 'stale))
+      (let* ((s_736 a_730) (s_737 (nth 1 a_731))) (list 'stale s_737 s_736)))
+    (t (let* ((s_740 a_730)) (list 'unread s_740)))))
+
+(defun scalpello-stacks-view-core--amend (a_742 a_743)
+  (cond
+    ((and (consp a_743) (eq (car a_743) 'fresh))
+      (let* ((s_745 a_742) (s_746 (nth 1 a_743))) (list 'fresh (funcall s_745 s_746))))
+    ((and (consp a_743) (eq (car a_743) 'stale))
+      (let* ((s_748 a_742) (s_749 (nth 1 a_743)) (s_750 (nth 2 a_743)))
+        (list 'stale (funcall s_748 s_749) s_750)))
+    (t (let* ((s_753 a_743)) s_753))))
+
+(defun scalpello-stacks-view-core--toggle (a_754 a_755)
+  (cond
+    ((null a_755) (let* ((s_756 a_754)) (list s_756)))
+    ((consp a_755)
+      (let* ((s_757 a_754) (s_758 (car a_755)))
+        (if (scalpello-stacks-view-core--same? s_758 s_757) nil (list s_757))))
+    (t (error "bottega: toggle has no case for these arguments"))))
+
+(defun scalpello-stacks-view-core--Steady.image (a_759)
+  (cond
+    ((and (consp a_759) (eq (car a_759) 'steady)) (let* ((s_760 (nth 1 a_759))) s_760))
     (t (error "bottega: Steady.image has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--image-text (a_598)
-  (let* ((s_599 a_598))
+(defun scalpello-stacks-view-core--image-text (a_762)
+  (let* ((s_763 a_762))
     (scalpello-stacks-view-core--concat
-      (scalpello-stacks-view-core--Image.name s_599)
-      (scalpello-stacks-view-core--concat ":" (scalpello-stacks-view-core--Image.version s_599)))))
+      (scalpello-stacks-view-core--Image.name s_763)
+      (scalpello-stacks-view-core--concat ":" (scalpello-stacks-view-core--Image.version s_763)))))
 
-(defun scalpello-stacks-view-core--Steady.presence (a_600)
+(defun scalpello-stacks-view-core--Steady.presence (a_764)
   (cond
-    ((and (consp a_600) (eq (car a_600) 'steady)) (let* ((s_602 (nth 2 a_600))) s_602))
+    ((and (consp a_764) (eq (car a_764) 'steady)) (let* ((s_766 (nth 2 a_764))) s_766))
     (t (error "bottega: Steady.presence has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--OneShot.image (a_603)
+(defun scalpello-stacks-view-core--OneShot.image (a_767)
   (cond
-    ((and (consp a_603) (eq (car a_603) 'oneShot)) (let* ((s_604 (nth 1 a_603))) s_604))
+    ((and (consp a_767) (eq (car a_767) 'oneShot)) (let* ((s_768 (nth 1 a_767))) s_768))
     (t (error "bottega: OneShot.image has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--OneShot.pause (a_606)
+(defun scalpello-stacks-view-core--OneShot.pause (a_770)
   (cond
-    ((and (consp a_606) (eq (car a_606) 'oneShot)) (let* ((s_608 (nth 2 a_606))) s_608))
+    ((and (consp a_770) (eq (car a_770) 'oneShot)) (let* ((s_772 (nth 2 a_770))) s_772))
     (t (error "bottega: OneShot.pause has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--Live.image (a_609)
+(defun scalpello-stacks-view-core--Live.image (a_773)
   (cond
-    ((and (consp a_609) (eq (car a_609) 'live)) (let* ((s_611 (nth 2 a_609))) s_611))
+    ((and (consp a_773) (eq (car a_773) 'live)) (let* ((s_775 (nth 2 a_773))) s_775))
     (t (error "bottega: Live.image has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--Live.ready (a_612)
+(defun scalpello-stacks-view-core--Live.ready (a_776)
   (cond
-    ((and (consp a_612) (eq (car a_612) 'live)) (let* ((s_613 (nth 1 a_612))) s_613))
+    ((and (consp a_776) (eq (car a_776) 'live)) (let* ((s_777 (nth 1 a_776))) s_777))
     (t (error "bottega: Live.ready has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--LastRun.image (a_615)
+(defun scalpello-stacks-view-core--LastRun.image (a_779)
   (cond
-    ((and (consp a_615) (eq (car a_615) 'lastRun)) (let* ((s_617 (nth 2 a_615))) s_617))
+    ((and (consp a_779) (eq (car a_779) 'lastRun)) (let* ((s_781 (nth 2 a_779))) s_781))
     (t (error "bottega: LastRun.image has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--LastRun.outcome (a_618)
+(defun scalpello-stacks-view-core--LastRun.outcome (a_782)
   (cond
-    ((and (consp a_618) (eq (car a_618) 'lastRun)) (let* ((s_619 (nth 1 a_618))) s_619))
+    ((and (consp a_782) (eq (car a_782) 'lastRun)) (let* ((s_783 (nth 1 a_782))) s_783))
     (t (error "bottega: LastRun.outcome has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--health (a_621)
-  (let* ((s_622 a_621))
-    (if (scalpello-stacks-view-core--Component.synced s_622)
+(defun scalpello-stacks-view-core--health (a_785)
+  (let* ((s_786 a_785))
+    (if (scalpello-stacks-view-core--Component.synced s_786)
       (scalpello-stacks-view-core--health-by-kind
-        (scalpello-stacks-view-core--Component.kind s_622)
-        (scalpello-stacks-view-core--Component.declared s_622)
-        (scalpello-stacks-view-core--Component.observed s_622))
+        (scalpello-stacks-view-core--Component.kind s_786)
+        (scalpello-stacks-view-core--Component.declared s_786)
+        (scalpello-stacks-view-core--Component.observed s_786))
       (list 'unsynced))))
 
-(defun scalpello-stacks-view-core--health-in-words (a_623)
-  (let* ((s_624 a_623))
-    (scalpello-stacks-view-core--health-in-words/match6916
-      s_624
-      (scalpello-stacks-view-core--health s_624))))
+(defun scalpello-stacks-view-core--health-in-words (a_787)
+  (let* ((s_788 a_787))
+    (scalpello-stacks-view-core--health-in-words/match6948
+      s_788
+      (scalpello-stacks-view-core--health s_788))))
 
-(defun scalpello-stacks-view-core--toned (a_625 a_626)
-  (let* ((s_627 a_625) (s_628 a_626)) (list 'span s_627 s_628)))
+(defun scalpello-stacks-view-core--toned (a_789 a_790)
+  (let* ((s_791 a_789) (s_792 a_790)) (list 'span s_791 s_792)))
 
-(defun scalpello-stacks-view-core--or (a_629 a_630)
+(defun scalpello-stacks-view-core--or (a_793 a_794)
   (cond
-    (a_629 t)
-    ((not a_629) (let* ((s_632 a_630)) s_632))
+    (a_793 t)
+    ((not a_793) (let* ((s_796 a_794)) s_796))
     (t (error "bottega: or has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--plain (a_633)
-  (let* ((s_634 a_633)) (list 'span (list 'neutral) s_634)))
+(defun scalpello-stacks-view-core--plain (a_797)
+  (let* ((s_798 a_797)) (list 'span (list 'neutral) s_798)))
 
-(defun scalpello-stacks-view-core--Component.observed (a_635)
+(defun scalpello-stacks-view-core--Component.observed (a_799)
   (cond
-    ((and (consp a_635) (eq (car a_635) 'component)) (let* ((s_640 (nth 5 a_635))) s_640))
+    ((and (consp a_799) (eq (car a_799) 'component)) (let* ((s_804 (nth 5 a_799))) s_804))
     (t (error "bottega: Component.observed has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--warnings (a_641)
-  (let* ((s_642 a_641))
+(defun scalpello-stacks-view-core--warnings (a_805)
+  (let* ((s_806 a_805))
     (scalpello-stacks-view-core--warnings-of
-      (scalpello-stacks-view-core--Stack.pledges s_642)
-      (scalpello-stacks-view-core--Stack.placements s_642))))
+      (scalpello-stacks-view-core--Stack.pledges s_806)
+      (scalpello-stacks-view-core--Stack.placements s_806))))
 
-(defun scalpello-stacks-view-core--nat=? (a_643 a_644) (= a_643 a_644))
+(defun scalpello-stacks-view-core--nat=? (a_807 a_808) (= a_807 a_808))
 
-(defun scalpello-stacks-view-core--length (a_645)
+(defun scalpello-stacks-view-core--length (a_809)
   (cond
-    ((null a_645) 0)
-    ((consp a_645)
-      (let* ((s_649 (cdr a_645)))
-        (scalpello-stacks-view-core--+ 1 (scalpello-stacks-view-core--length s_649))))
+    ((null a_809) 0)
+    ((consp a_809)
+      (let* ((s_813 (cdr a_809)))
+        (scalpello-stacks-view-core--+ 1 (scalpello-stacks-view-core--length s_813))))
     (t (error "bottega: length has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--headline/match9627 (_a_650 a_651)
+(defun scalpello-stacks-view-core--headline/match10043 (_a_814 a_815)
   (cond
-    ((and (consp a_651) (eq (car a_651) 'waiting))
+    ((and (consp a_815) (eq (car a_815) 'waiting))
       (scalpello-stacks-view-core--toned (list 'muted) "Stacks: reading..."))
-    ((and (consp a_651) (eq (car a_651) 'unread))
-      (let* ((s_654 (nth 1 a_651)))
+    ((and (consp a_815) (eq (car a_815) 'unread))
+      (let* ((s_818 (nth 1 a_815)))
         (scalpello-stacks-view-core--toned
           (list 'bad)
-          (scalpello-stacks-view-core--concat "The stacks cannot be read: " s_654))))
-    ((and (consp a_651) (eq (car a_651) 'fresh))
-      (let* ((s_656 (nth 1 a_651)))
+          (scalpello-stacks-view-core--concat "The stacks cannot be read: " s_818))))
+    ((and (consp a_815) (eq (car a_815) 'fresh))
+      (let* ((s_820 (nth 1 a_815)))
         (scalpello-stacks-view-core-headline-of
-          (scalpello-stacks-view-core--length s_656)
-          (scalpello-stacks-view-core-all-warnings s_656))))
-    ((and (consp a_651) (eq (car a_651) 'stale))
-      (let* ((s_658 (nth 1 a_651)) (s_659 (nth 2 a_651)))
+          (scalpello-stacks-view-core--length s_820)
+          (scalpello-stacks-view-core-all-warnings s_820))))
+    ((and (consp a_815) (eq (car a_815) 'stale))
+      (let* ((s_822 (nth 1 a_815)) (s_823 (nth 2 a_815)))
         (scalpello-stacks-view-core--toned
           (list 'caution)
           (scalpello-stacks-view-core--concat
             (scalpello-stacks-view-core--Span.text
               (scalpello-stacks-view-core-headline-of
-                (scalpello-stacks-view-core--length s_658)
-                (scalpello-stacks-view-core-all-warnings s_658)))
+                (scalpello-stacks-view-core--length s_822)
+                (scalpello-stacks-view-core-all-warnings s_822)))
             (scalpello-stacks-view-core--concat
               " (stale: "
-              (scalpello-stacks-view-core--concat s_659 ")"))))))
-    (t (error "bottega: headline/match9627 has no case for these arguments"))))
+              (scalpello-stacks-view-core--concat s_823 ")"))))))
+    (t (error "bottega: headline/match10043 has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--known (a_660)
+(defun scalpello-stacks-view-core--known (a_824)
   (cond
-    ((and (consp a_660) (eq (car a_660) 'fresh)) (let* ((s_662 (nth 1 a_660))) (list s_662)))
-    ((and (consp a_660) (eq (car a_660) 'stale)) (let* ((s_664 (nth 1 a_660))) (list s_664)))
+    ((and (consp a_824) (eq (car a_824) 'fresh)) (let* ((s_826 (nth 1 a_824))) (list s_826)))
+    ((and (consp a_824) (eq (car a_824) 'stale)) (let* ((s_828 (nth 1 a_824))) (list s_828)))
     (t nil)))
 
-(defun scalpello-stacks-view-core--lay-out (a_668)
-  (let* ((s_670 a_668))
+(defun scalpello-stacks-view-core--lay-out (a_832)
+  (let* ((s_834 a_832))
     (list
       'page
-      (scalpello-stacks-view-core--lay-blocks (scalpello-stacks-view-core--Layout.blocks s_670))
-      (scalpello-stacks-view-core--Layout.anywhere s_670))))
+      (scalpello-stacks-view-core--lay-blocks (scalpello-stacks-view-core--Layout.blocks s_834))
+      (scalpello-stacks-view-core--Layout.anywhere s_834))))
 
-(defun scalpello-stacks-view-core--on-revert (a_671)
-  (let* ((s_672 a_671)) (list 'listen s_672 "emacs/revert" nil)))
+(defun scalpello-stacks-view-core--on-revert (a_835)
+  (let* ((s_836 a_835)) (list 'listen s_836 "emacs/revert" nil)))
 
-(defun scalpello-stacks-view-core--kind-from (a_673)
-  (let* ((s_674 a_673))
-    (if (scalpello-stacks-view-core--same? s_674 "service")
+(defun scalpello-stacks-view-core--in-house ()
+  (list
+    'capabilities
+    (cons (list 'the-image) (cons (list 'the-replicas) (cons (list 'the-pause) nil)))
+    (cons (list 'the-image) (cons (list 'the-replicas) (cons (list 'the-pause) nil)))
+    (cons (list 'the-image) (cons (list 'the-pause) nil))))
+
+(defun scalpello-stacks-view-core--changing-to/match10580 (_a_837 _a_838 _a_839 _a_840 _a_841 a_842)
+  (cond
+    ((null a_842) nil)
+    ((consp a_842) (let* ((s_853 (car a_842))) (list (list 'gives (list 'text s_853)))))
+    (t (error "bottega: changing-to/match10580 has no case for these arguments"))))
+
+(defun scalpello-stacks-view-core--kind-from (a_855)
+  (let* ((s_856 a_855))
+    (if (scalpello-stacks-view-core--same? s_856 "service")
       (list 'read (list 'service))
-      (if (scalpello-stacks-view-core--same? s_674 "worker")
+      (if (scalpello-stacks-view-core--same? s_856 "worker")
         (list 'read (list 'worker))
-        (if (scalpello-stacks-view-core--same? s_674 "job")
+        (if (scalpello-stacks-view-core--same? s_856 "job")
           (list 'read (list 'job))
           (list
             'unreadable
             (scalpello-stacks-view-core--concat
               "«"
               (scalpello-stacks-view-core--concat
-                s_674
+                s_856
                 "» is not a kind: service, worker or job"))))))))
 
-(defun scalpello-stacks-view-core--of-kind (a_675 a_676 a_677 a_678 a_679)
+(defun scalpello-stacks-view-core--of-kind (a_857 a_858 a_859 a_860 a_861)
   (cond
-    ((and (consp a_676) (eq (car a_676) 'unreadable))
-      (let* ((s_680 a_675) (s_681 (nth 1 a_676)))
+    ((and (consp a_858) (eq (car a_858) 'unreadable))
+      (let* ((s_862 a_857) (s_863 (nth 1 a_858)))
         (list
           'unreadable
           (scalpello-stacks-view-core--concat
-            s_680
-            (scalpello-stacks-view-core--concat ": " s_681)))))
-    ((and (consp a_676) (eq (car a_676) 'read))
-      (let* ((s_685 a_675) (s_686 (nth 1 a_676)) (s_687 a_677) (s_688 a_678) (s_689 a_679))
+            s_862
+            (scalpello-stacks-view-core--concat ": " s_863)))))
+    ((and (consp a_858) (eq (car a_858) 'read))
+      (let* ((s_867 a_857) (s_868 (nth 1 a_858)) (s_869 a_859) (s_870 a_860) (s_871 a_861))
         (scalpello-stacks-view-core--component-read
-          s_685
-          s_686
-          (scalpello-stacks-view-core--declared-from s_686 s_687)
-          (scalpello-stacks-view-core--declared-from s_686 s_688)
-          (scalpello-stacks-view-core--observed-from s_686 s_689))))
+          s_867
+          s_868
+          (scalpello-stacks-view-core--declared-from s_868 s_869)
+          (scalpello-stacks-view-core--declared-from s_868 s_870)
+          (scalpello-stacks-view-core--observed-from s_868 s_871))))
     (t (error "bottega: of-kind has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--environment-from (a_690)
-  (let* ((s_691 a_690))
-    (if (scalpello-stacks-view-core--same? s_691 "production")
+(defun scalpello-stacks-view-core--environment-from (a_872)
+  (let* ((s_873 a_872))
+    (if (scalpello-stacks-view-core--same? s_873 "production")
       (list 'production)
       (list 'staging))))
 
-(defun scalpello-stacks-view-core--together (a_692 a_693)
+(defun scalpello-stacks-view-core--together (a_874 a_875)
   (cond
-    ((and (consp a_692) (consp a_693))
-      (let* ((s_695 (car a_692)) (s_696 (car a_693))) (list (cons s_695 s_696))))
+    ((and (consp a_874) (consp a_875))
+      (let* ((s_877 (car a_874)) (s_878 (car a_875))) (list (cons s_877 s_878))))
     (t nil)))
 
 (defun scalpello-stacks-view-core--distinct? (a b) (not (string= a b)))
 
-(defun scalpello-stacks-view-core--not (a_702)
-  (cond (a_702 nil) ((not a_702) t) (t (error "bottega: not has no case for these arguments"))))
+(defun scalpello-stacks-view-core--not (a_884)
+  (cond (a_884 nil) ((not a_884) t) (t (error "bottega: not has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--as (a_703 a_704)
-  (let* ((s_707 a_703) (s_708 a_704))
-    (list 'bind s_708 (lambda (a_709) (list 'ret (funcall s_707 a_709))))))
-
-(defun scalpello-stacks-view-core--steady-from (a_710)
+(defun scalpello-stacks-view-core--steady-from (a_885)
   (cond
-    ((and (consp a_710) (eq (car a_710) 'cell) (consp (nth 1 a_710)) (eq (car (nth 1 a_710)) 'text) (consp (nth 2 a_710)) (eq (car (nth 2 a_710)) 'cell) (consp (nth 1 (nth 2 a_710))) (eq (car (nth 1 (nth 2 a_710))) 'number) (consp (nth 2 (nth 2 a_710))) (eq (car (nth 2 (nth 2 a_710))) 'none))
-      (let* ((s_711 (nth 1 (nth 1 a_710))) (s_712 (nth 1 (nth 1 (nth 2 a_710)))))
+    ((and (consp a_885) (eq (car a_885) 'cell) (consp (nth 1 a_885)) (eq (car (nth 1 a_885)) 'text) (consp (nth 2 a_885)) (eq (car (nth 2 a_885)) 'cell) (consp (nth 1 (nth 2 a_885))) (eq (car (nth 1 (nth 2 a_885))) 'number) (consp (nth 2 (nth 2 a_885))) (eq (car (nth 2 (nth 2 a_885))) 'none))
+      (let* ((s_886 (nth 1 (nth 1 a_885))) (s_887 (nth 1 (nth 1 (nth 2 a_885)))))
         (scalpello-stacks-view-core--with-presence
           (scalpello-stacks-view-core--image-read
-            s_711
-            (scalpello-stacks-view-core--image-from s_711))
-          (list 'active s_712))))
-    ((and (consp a_710) (eq (car a_710) 'cell) (consp (nth 1 a_710)) (eq (car (nth 1 a_710)) 'text) (consp (nth 2 a_710)) (eq (car (nth 2 a_710)) 'cell) (consp (nth 1 (nth 2 a_710))) (eq (car (nth 1 (nth 2 a_710))) 'text) (consp (nth 2 (nth 2 a_710))) (eq (car (nth 2 (nth 2 a_710))) 'none))
-      (let* ((s_713 (nth 1 (nth 1 a_710))) (s_714 (nth 1 (nth 1 (nth 2 a_710)))))
+            s_886
+            (scalpello-stacks-view-core--image-from s_886))
+          (list 'active s_887))))
+    ((and (consp a_885) (eq (car a_885) 'cell) (consp (nth 1 a_885)) (eq (car (nth 1 a_885)) 'text) (consp (nth 2 a_885)) (eq (car (nth 2 a_885)) 'cell) (consp (nth 1 (nth 2 a_885))) (eq (car (nth 1 (nth 2 a_885))) 'text) (consp (nth 2 (nth 2 a_885))) (eq (car (nth 2 (nth 2 a_885))) 'none))
+      (let* ((s_888 (nth 1 (nth 1 a_885))) (s_889 (nth 1 (nth 1 (nth 2 a_885)))))
         (scalpello-stacks-view-core--with-presence
           (scalpello-stacks-view-core--image-read
-            s_713
-            (scalpello-stacks-view-core--image-from s_713))
-          (list 'paused s_714))))
+            s_888
+            (scalpello-stacks-view-core--image-from s_888))
+          (list 'paused s_889))))
     (t
       (list
         'unreadable
         "does not have the shape of a declared state: it needs the image and the replicas, or the reason of the pause"))))
 
-(defun scalpello-stacks-view-core--one-shot-from (a_716)
+(defun scalpello-stacks-view-core--one-shot-from (a_891)
   (cond
-    ((and (consp a_716) (eq (car a_716) 'cell) (consp (nth 1 a_716)) (eq (car (nth 1 a_716)) 'text) (consp (nth 2 a_716)) (eq (car (nth 2 a_716)) 'none))
-      (let* ((s_717 (nth 1 (nth 1 a_716))))
+    ((and (consp a_891) (eq (car a_891) 'cell) (consp (nth 1 a_891)) (eq (car (nth 1 a_891)) 'text) (consp (nth 2 a_891)) (eq (car (nth 2 a_891)) 'none))
+      (let* ((s_892 (nth 1 (nth 1 a_891))))
         (scalpello-stacks-view-core--with-pause
           (scalpello-stacks-view-core--image-read
-            s_717
-            (scalpello-stacks-view-core--image-from s_717))
+            s_892
+            (scalpello-stacks-view-core--image-from s_892))
           nil)))
-    ((and (consp a_716) (eq (car a_716) 'cell) (consp (nth 1 a_716)) (eq (car (nth 1 a_716)) 'text) (consp (nth 2 a_716)) (eq (car (nth 2 a_716)) 'cell) (consp (nth 1 (nth 2 a_716))) (eq (car (nth 1 (nth 2 a_716))) 'text) (consp (nth 2 (nth 2 a_716))) (eq (car (nth 2 (nth 2 a_716))) 'none))
-      (let* ((s_718 (nth 1 (nth 1 a_716))) (s_719 (nth 1 (nth 1 (nth 2 a_716)))))
+    ((and (consp a_891) (eq (car a_891) 'cell) (consp (nth 1 a_891)) (eq (car (nth 1 a_891)) 'text) (consp (nth 2 a_891)) (eq (car (nth 2 a_891)) 'cell) (consp (nth 1 (nth 2 a_891))) (eq (car (nth 1 (nth 2 a_891))) 'text) (consp (nth 2 (nth 2 a_891))) (eq (car (nth 2 (nth 2 a_891))) 'none))
+      (let* ((s_893 (nth 1 (nth 1 a_891))) (s_894 (nth 1 (nth 1 (nth 2 a_891)))))
         (scalpello-stacks-view-core--with-pause
           (scalpello-stacks-view-core--image-read
-            s_718
-            (scalpello-stacks-view-core--image-from s_718))
-          (list s_719))))
+            s_893
+            (scalpello-stacks-view-core--image-from s_893))
+          (list s_894))))
     (t
       (list
         'unreadable
         "does not have the shape of a job's declared state: it needs the image, and the reason if it is paused"))))
 
-(defun scalpello-stacks-view-core--live-from (a_721)
+(defun scalpello-stacks-view-core--live-from (a_896)
   (cond
-    ((and (consp a_721) (eq (car a_721) 'cell) (consp (nth 1 a_721)) (eq (car (nth 1 a_721)) 'number) (consp (nth 2 a_721)) (eq (car (nth 2 a_721)) 'cell) (consp (nth 1 (nth 2 a_721))) (eq (car (nth 1 (nth 2 a_721))) 'text) (consp (nth 2 (nth 2 a_721))) (eq (car (nth 2 (nth 2 a_721))) 'none))
-      (let* ((s_722 (nth 1 (nth 1 a_721))) (s_723 (nth 1 (nth 1 (nth 2 a_721)))))
-        (list 'read (list 'live s_722 s_723))))
+    ((and (consp a_896) (eq (car a_896) 'cell) (consp (nth 1 a_896)) (eq (car (nth 1 a_896)) 'number) (consp (nth 2 a_896)) (eq (car (nth 2 a_896)) 'cell) (consp (nth 1 (nth 2 a_896))) (eq (car (nth 1 (nth 2 a_896))) 'text) (consp (nth 2 (nth 2 a_896))) (eq (car (nth 2 (nth 2 a_896))) 'none))
+      (let* ((s_897 (nth 1 (nth 1 a_896))) (s_898 (nth 1 (nth 1 (nth 2 a_896)))))
+        (list 'read (list 'live s_897 s_898))))
     (t
       (list
         'unreadable
         "does not have the shape of an observed state: it needs the ready replicas and the image"))))
 
-(defun scalpello-stacks-view-core--last-run-from (a_725)
+(defun scalpello-stacks-view-core--last-run-from (a_900)
   (cond
-    ((and (consp a_725) (eq (car a_725) 'cell) (consp (nth 1 a_725)) (eq (car (nth 1 a_725)) 'text) (consp (nth 2 a_725)) (eq (car (nth 2 a_725)) 'cell) (consp (nth 1 (nth 2 a_725))) (eq (car (nth 1 (nth 2 a_725))) 'text) (consp (nth 2 (nth 2 a_725))) (eq (car (nth 2 (nth 2 a_725))) 'none))
-      (let* ((s_726 (nth 1 (nth 1 a_725))) (s_727 (nth 1 (nth 1 (nth 2 a_725)))))
-        (list 'read (list 'lastRun (scalpello-stacks-view-core--outcome-from s_726) s_727))))
+    ((and (consp a_900) (eq (car a_900) 'cell) (consp (nth 1 a_900)) (eq (car (nth 1 a_900)) 'text) (consp (nth 2 a_900)) (eq (car (nth 2 a_900)) 'cell) (consp (nth 1 (nth 2 a_900))) (eq (car (nth 1 (nth 2 a_900))) 'text) (consp (nth 2 (nth 2 a_900))) (eq (car (nth 2 (nth 2 a_900))) 'none))
+      (let* ((s_901 (nth 1 (nth 1 a_900))) (s_902 (nth 1 (nth 1 (nth 2 a_900)))))
+        (list 'read (list 'lastRun (scalpello-stacks-view-core--outcome-from s_901) s_902))))
     (t
       (list
         'unreadable
         "does not have the shape of a job's observed state: it needs the outcome and the image"))))
 
-(defun scalpello-stacks-view-core--touched (a_729 a_730 a_731)
+(defun scalpello-stacks-view-core--touched (a_904 a_905 a_906)
   (cond
-    ((and (consp a_729) (eq (car a_729) 'service))
-      (let* ((s_732 a_730) (s_733 a_731))
-        (scalpello-stacks-view-core--touched-steady s_732 s_733)))
-    ((and (consp a_729) (eq (car a_729) 'worker))
-      (let* ((s_734 a_730) (s_735 a_731))
-        (scalpello-stacks-view-core--touched-steady s_734 s_735)))
-    ((and (consp a_729) (eq (car a_729) 'job))
-      (let* ((s_736 a_730) (s_737 a_731))
-        (scalpello-stacks-view-core--touched-one-shot s_736 s_737)))
+    ((and (consp a_904) (eq (car a_904) 'service))
+      (let* ((s_907 a_905) (s_908 a_906))
+        (scalpello-stacks-view-core--touched-steady s_907 s_908)))
+    ((and (consp a_904) (eq (car a_904) 'worker))
+      (let* ((s_909 a_905) (s_910 a_906))
+        (scalpello-stacks-view-core--touched-steady s_909 s_910)))
+    ((and (consp a_904) (eq (car a_904) 'job))
+      (let* ((s_911 a_905) (s_912 a_906))
+        (scalpello-stacks-view-core--touched-one-shot s_911 s_912)))
     (t (error "bottega: touched has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--empty? (a_738)
+(defun scalpello-stacks-view-core--empty? (a_913)
   (cond
-    ((null a_738) t)
-    ((consp a_738) nil)
+    ((null a_913) t)
+    ((consp a_913) nil)
     (t (error "bottega: empty? has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--Image.name (a_741)
+(defun scalpello-stacks-view-core--worded/match1231 (_a_916 _a_917 a_918)
   (cond
-    ((and (consp a_741) (eq (car a_741) 'image)) (let* ((s_742 (nth 1 a_741))) s_742))
+    ((and (consp a_918) (eq (car a_918) 'text))
+      (let* ((s_921 (nth 1 a_918))) (list 'ret s_921)))
+    (t (list 'fail "an answer in words was expected"))))
+
+(defun scalpello-stacks-view-core--judge-data (a_925 a_926 a_927 a_928 a_929)
+  (let* ((s_930 a_925) (s_931 a_926) (s_932 a_927) (s_933 a_928) (s_934 a_929))
+    (scalpello-stacks-view-core--verdict-of-kind
+      s_930
+      (scalpello-stacks-view-core--environment-from s_931)
+      (scalpello-stacks-view-core--kind-from s_932)
+      s_933
+      s_934)))
+
+(defun scalpello-stacks-view-core--by-the-verdict (a_935 a_936 a_937 a_938 a_939 a_940)
+  (cond
+    ((and (consp a_940) (eq (car a_940) 'permitted))
+      (let* ((s_941 a_935) (s_942 a_936) (s_943 a_937) (s_944 a_938) (s_945 a_939))
+        (if (scalpello-stacks-view-core--same-datum? s_945 s_943)
+          (list
+            'fail
+            (scalpello-stacks-view-core--concat
+              s_942
+              (scalpello-stacks-view-core--concat
+                " on "
+                (scalpello-stacks-view-core--concat s_941 " is already so"))))
+          (scalpello-stacks-view-core--write-checked
+            (scalpello-stacks-view-core--where-it-is s_941 s_942)
+            s_943
+            s_944))))
+    ((and (consp a_940) (eq (car a_940) 'forbidden))
+      (let* ((s_951 (nth 1 a_940)))
+        (list 'fail (scalpello-stacks-view-core--concat "forbidden: " s_951))))
+    ((and (consp a_940) (eq (car a_940) 'inexpressible))
+      (let* ((s_957 (nth 1 a_940)))
+        (list 'fail (scalpello-stacks-view-core--concat "cannot be written: " s_957))))
+    (t (error "bottega: by-the-verdict has no case for these arguments"))))
+
+(defun scalpello-stacks-view-core--Image.name (a_958)
+  (cond
+    ((and (consp a_958) (eq (car a_958) 'image)) (let* ((s_959 (nth 1 a_958))) s_959))
     (t (error "bottega: Image.name has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--Image.version (a_745)
+(defun scalpello-stacks-view-core--Image.version (a_962)
   (cond
-    ((and (consp a_745) (eq (car a_745) 'image)) (let* ((s_747 (nth 2 a_745))) s_747))
+    ((and (consp a_962) (eq (car a_962) 'image)) (let* ((s_964 (nth 2 a_962))) s_964))
     (t (error "bottega: Image.version has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--Component.synced (a_749)
+(defun scalpello-stacks-view-core--Component.synced (a_966)
   (cond
-    ((and (consp a_749) (eq (car a_749) 'component)) (let* ((s_753 (nth 4 a_749))) s_753))
+    ((and (consp a_966) (eq (car a_966) 'component)) (let* ((s_970 (nth 4 a_966))) s_970))
     (t (error "bottega: Component.synced has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--health-by-kind (a_755 a_756 a_757)
+(defun scalpello-stacks-view-core--health-by-kind (a_972 a_973 a_974)
   (cond
-    ((and (consp a_755) (eq (car a_755) 'service))
-      (let* ((s_758 a_756) (s_759 a_757))
-        (scalpello-stacks-view-core--health-steady s_758 s_759)))
-    ((and (consp a_755) (eq (car a_755) 'worker))
-      (let* ((s_760 a_756) (s_761 a_757))
-        (scalpello-stacks-view-core--health-steady s_760 s_761)))
-    ((and (consp a_755) (eq (car a_755) 'job))
-      (let* ((s_762 a_756) (s_763 a_757))
-        (scalpello-stacks-view-core--health-one-shot s_762 s_763)))
+    ((and (consp a_972) (eq (car a_972) 'service))
+      (let* ((s_975 a_973) (s_976 a_974))
+        (scalpello-stacks-view-core--health-steady s_975 s_976)))
+    ((and (consp a_972) (eq (car a_972) 'worker))
+      (let* ((s_977 a_973) (s_978 a_974))
+        (scalpello-stacks-view-core--health-steady s_977 s_978)))
+    ((and (consp a_972) (eq (car a_972) 'job))
+      (let* ((s_979 a_973) (s_980 a_974))
+        (scalpello-stacks-view-core--health-one-shot s_979 s_980)))
     (t (error "bottega: health-by-kind has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--health-in-words/match6916 (_a_764 a_765)
+(defun scalpello-stacks-view-core--health-in-words/match6948 (_a_981 a_982)
   (cond
-    ((and (consp a_765) (eq (car a_765) 'aligned)) "aligned")
-    ((and (consp a_765) (eq (car a_765) 'resting)) "resting")
-    ((and (consp a_765) (eq (car a_765) 'unsynced)) "unsynced")
-    ((and (consp a_765) (eq (car a_765) 'converging)) "converging")
-    ((and (consp a_765) (eq (car a_765) 'broken)) "broken")
-    (t (error "bottega: health-in-words/match6916 has no case for these arguments"))))
+    ((and (consp a_982) (eq (car a_982) 'aligned)) "aligned")
+    ((and (consp a_982) (eq (car a_982) 'resting)) "resting")
+    ((and (consp a_982) (eq (car a_982) 'unsynced)) "unsynced")
+    ((and (consp a_982) (eq (car a_982) 'converging)) "converging")
+    ((and (consp a_982) (eq (car a_982) 'broken)) "broken")
+    (t (error "bottega: health-in-words/match6948 has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--warnings-of (a_771 a_772)
+(defun scalpello-stacks-view-core--warnings-of (a_988 a_989)
   (cond
-    ((null a_771) nil)
-    ((consp a_771)
-      (let* ((s_774 (car a_771)) (s_775 (cdr a_771)) (s_776 a_772))
+    ((null a_988) nil)
+    ((consp a_988)
+      (let* ((s_991 (car a_988)) (s_992 (cdr a_988)) (s_993 a_989))
         (scalpello-stacks-view-core--++
           (scalpello-stacks-view-core--warning-from
-            (scalpello-stacks-view-core--Pledge.name s_774)
+            (scalpello-stacks-view-core--Pledge.name s_991)
             (scalpello-stacks-view-core--missing
-              (lambda (a_777) (scalpello-stacks-view-core--pledged? a_777))
-              (scalpello-stacks-view-core--Pledge.requires s_774)
-              s_776)
+              (lambda (a_994) (scalpello-stacks-view-core--pledged? a_994))
+              (scalpello-stacks-view-core--Pledge.requires s_991)
+              s_993)
             (scalpello-stacks-view-core--missing
-              (lambda (a_778) (scalpello-stacks-view-core--kept? a_778))
-              (scalpello-stacks-view-core--Pledge.requires s_774)
-              s_776))
-          (scalpello-stacks-view-core--warnings-of s_775 s_776))))
+              (lambda (a_995) (scalpello-stacks-view-core--kept? a_995))
+              (scalpello-stacks-view-core--Pledge.requires s_991)
+              s_993))
+          (scalpello-stacks-view-core--warnings-of s_992 s_993))))
     (t (error "bottega: warnings-of has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--+ (a_779 a_780) (+ a_779 a_780))
+(defun scalpello-stacks-view-core--+ (a_996 a_997) (+ a_996 a_997))
 
-(defun scalpello-stacks-view-core--Span.text (a_781)
+(defun scalpello-stacks-view-core--Span.text (a_998)
   (cond
-    ((and (consp a_781) (eq (car a_781) 'span)) (let* ((s_783 (nth 2 a_781))) s_783))
+    ((and (consp a_998) (eq (car a_998) 'span)) (let* ((s_1000 (nth 2 a_998))) s_1000))
     (t (error "bottega: Span.text has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--Layout.blocks (a_784)
+(defun scalpello-stacks-view-core--Layout.blocks (a_1001)
   (cond
-    ((and (consp a_784) (eq (car a_784) 'layout)) (let* ((s_786 (nth 1 a_784))) s_786))
+    ((and (consp a_1001) (eq (car a_1001) 'layout)) (let* ((s_1003 (nth 1 a_1001))) s_1003))
     (t (error "bottega: Layout.blocks has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--lay-blocks (a_788)
+(defun scalpello-stacks-view-core--lay-blocks (a_1005)
   (cond
-    ((null a_788) nil)
-    ((consp a_788)
-      (let* ((s_791 (car a_788)) (s_792 (cdr a_788)))
+    ((null a_1005) nil)
+    ((consp a_1005)
+      (let* ((s_1008 (car a_1005)) (s_1009 (cdr a_1005)))
         (scalpello-stacks-view-core--++
-          (scalpello-stacks-view-core--lay-block s_791)
-          (scalpello-stacks-view-core--lay-blocks s_792))))
+          (scalpello-stacks-view-core--lay-block s_1008)
+          (scalpello-stacks-view-core--lay-blocks s_1009))))
     (t (error "bottega: lay-blocks has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--Layout.anywhere (a_793)
+(defun scalpello-stacks-view-core--Layout.anywhere (a_1010)
   (cond
-    ((and (consp a_793) (eq (car a_793) 'layout)) (let* ((s_796 (nth 2 a_793))) s_796))
+    ((and (consp a_1010) (eq (car a_1010) 'layout)) (let* ((s_1013 (nth 2 a_1010))) s_1013))
     (t (error "bottega: Layout.anywhere has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--image-from (a_797)
-  (let* ((s_798 a_797))
-    (scalpello-stacks-view-core--image-from-parts (scalpello-stacks-view-core--split s_798 ":"))))
+(defun scalpello-stacks-view-core--image-from (a_1014)
+  (let* ((s_1015 a_1014))
+    (scalpello-stacks-view-core--image-from-parts
+      (scalpello-stacks-view-core--split s_1015 ":"))))
 
-(defun scalpello-stacks-view-core--image-read (a_799 a_800)
+(defun scalpello-stacks-view-core--image-read (a_1016 a_1017)
   (cond
-    ((consp a_800) (let* ((s_802 (car a_800))) (list 'read s_802)))
-    ((null a_800)
-      (let* ((s_803 a_799))
+    ((consp a_1017) (let* ((s_1019 (car a_1017))) (list 'read s_1019)))
+    ((null a_1017)
+      (let* ((s_1020 a_1016))
         (list
           'unreadable
           (scalpello-stacks-view-core--concat
             "«"
             (scalpello-stacks-view-core--concat
-              s_803
+              s_1020
               "» cannot be declared: an image needs a real version, not «latest»")))))
     (t (error "bottega: image-read has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--with-presence (a_804 a_805)
+(defun scalpello-stacks-view-core--with-presence (a_1021 a_1022)
   (cond
-    ((and (consp a_804) (eq (car a_804) 'read))
-      (let* ((s_806 (nth 1 a_804)) (s_807 a_805)) (list 'read (list 'steady s_806 s_807))))
-    ((and (consp a_804) (eq (car a_804) 'unreadable))
-      (let* ((s_808 (nth 1 a_804))) (list 'unreadable s_808)))
+    ((and (consp a_1021) (eq (car a_1021) 'read))
+      (let* ((s_1023 (nth 1 a_1021)) (s_1024 a_1022)) (list 'read (list 'steady s_1023 s_1024))))
+    ((and (consp a_1021) (eq (car a_1021) 'unreadable))
+      (let* ((s_1025 (nth 1 a_1021))) (list 'unreadable s_1025)))
     (t (error "bottega: with-presence has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--with-pause (a_810 a_811)
+(defun scalpello-stacks-view-core--with-pause (a_1027 a_1028)
   (cond
-    ((and (consp a_810) (eq (car a_810) 'read))
-      (let* ((s_812 (nth 1 a_810)) (s_813 a_811)) (list 'read (list 'oneShot s_812 s_813))))
-    ((and (consp a_810) (eq (car a_810) 'unreadable))
-      (let* ((s_814 (nth 1 a_810))) (list 'unreadable s_814)))
+    ((and (consp a_1027) (eq (car a_1027) 'read))
+      (let* ((s_1029 (nth 1 a_1027)) (s_1030 a_1028))
+        (list 'read (list 'oneShot s_1029 s_1030))))
+    ((and (consp a_1027) (eq (car a_1027) 'unreadable))
+      (let* ((s_1031 (nth 1 a_1027))) (list 'unreadable s_1031)))
     (t (error "bottega: with-pause has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--outcome-from (a_816)
-  (let* ((s_817 a_816))
-    (if (scalpello-stacks-view-core--same? s_817 "succeeded")
+(defun scalpello-stacks-view-core--outcome-from (a_1033)
+  (let* ((s_1034 a_1033))
+    (if (scalpello-stacks-view-core--same? s_1034 "succeeded")
       (list 'succeeded)
-      (if (scalpello-stacks-view-core--same? s_817 "failed")
+      (if (scalpello-stacks-view-core--same? s_1034 "failed")
         (list 'failed)
-        (if (scalpello-stacks-view-core--same? s_817 "in progress")
+        (if (scalpello-stacks-view-core--same? s_1034 "in progress")
           (list 'in-progress)
           (list 'never-ran))))))
 
-(defun scalpello-stacks-view-core--touched-steady (a_818 a_819)
-  (let* ((s_820 a_818) (s_821 a_819))
+(defun scalpello-stacks-view-core--touched-steady (a_1035 a_1036)
+  (let* ((s_1037 a_1035) (s_1038 a_1036))
     (scalpello-stacks-view-core--add-if
       (scalpello-stacks-view-core--not
         (scalpello-stacks-view-core--same-image?
-          (scalpello-stacks-view-core--Steady.image s_820)
-          (scalpello-stacks-view-core--Steady.image s_821)))
+          (scalpello-stacks-view-core--Steady.image s_1037)
+          (scalpello-stacks-view-core--Steady.image s_1038)))
       (list 'the-image)
       (scalpello-stacks-view-core--presence-touched
-        (scalpello-stacks-view-core--Steady.presence s_820)
-        (scalpello-stacks-view-core--Steady.presence s_821)))))
+        (scalpello-stacks-view-core--Steady.presence s_1037)
+        (scalpello-stacks-view-core--Steady.presence s_1038)))))
 
-(defun scalpello-stacks-view-core--touched-one-shot (a_822 a_823)
-  (let* ((s_824 a_822) (s_825 a_823))
+(defun scalpello-stacks-view-core--touched-one-shot (a_1039 a_1040)
+  (let* ((s_1041 a_1039) (s_1042 a_1040))
     (scalpello-stacks-view-core--add-if
       (scalpello-stacks-view-core--not
         (scalpello-stacks-view-core--same-image?
-          (scalpello-stacks-view-core--OneShot.image s_824)
-          (scalpello-stacks-view-core--OneShot.image s_825)))
+          (scalpello-stacks-view-core--OneShot.image s_1041)
+          (scalpello-stacks-view-core--OneShot.image s_1042)))
       (list 'the-image)
       (scalpello-stacks-view-core--add-if
         (scalpello-stacks-view-core--not
           (scalpello-stacks-view-core--same-pause?
-            (scalpello-stacks-view-core--OneShot.pause s_824)
-            (scalpello-stacks-view-core--OneShot.pause s_825)))
+            (scalpello-stacks-view-core--OneShot.pause s_1041)
+            (scalpello-stacks-view-core--OneShot.pause s_1042)))
         (list 'the-pause)
         nil))))
 
-(defun scalpello-stacks-view-core--health-steady (a_826 a_827)
-  (let* ((s_828 a_826) (s_829 a_827))
-    (scalpello-stacks-view-core--health-steady/match5359
-      s_828
-      s_829
-      (scalpello-stacks-view-core--Steady.presence s_828))))
-
-(defun scalpello-stacks-view-core--health-one-shot (a_830 a_831)
-  (let* ((s_832 a_830) (s_833 a_831))
-    (scalpello-stacks-view-core--health-one-shot/match5390
-      s_832
-      s_833
-      (scalpello-stacks-view-core--LastRun.outcome s_833))))
-
-(defun scalpello-stacks-view-core--Pledge.name (a_834)
+(defun scalpello-stacks-view-core--verdict-of-kind (a_1043 a_1044 a_1045 a_1046 a_1047)
   (cond
-    ((and (consp a_834) (eq (car a_834) 'pledge)) (let* ((s_835 (nth 1 a_834))) s_835))
+    ((and (consp a_1045) (eq (car a_1045) 'unreadable))
+      (let* ((s_1050 (nth 1 a_1045))) (list 'forbidden s_1050)))
+    ((and (consp a_1045) (eq (car a_1045) 'read))
+      (let* ((s_1053 a_1043) (s_1054 a_1044) (s_1055 (nth 1 a_1045)) (s_1056 a_1046) (s_1057 a_1047))
+        (scalpello-stacks-view-core--verdict-read
+          s_1053
+          s_1054
+          s_1055
+          (scalpello-stacks-view-core--declared-from s_1055 s_1056)
+          (scalpello-stacks-view-core--declared-from s_1055 s_1057))))
+    (t (error "bottega: verdict-of-kind has no case for these arguments"))))
+
+(defun scalpello-stacks-view-core--same-datum? (a_1058 a_1059)
+  (cond
+    ((and (consp a_1058) (eq (car a_1058) 'none) (consp a_1059) (eq (car a_1059) 'none)) t)
+    ((and (consp a_1058) (eq (car a_1058) 'text) (consp a_1059) (eq (car a_1059) 'text))
+      (let* ((s_1060 (nth 1 a_1058)) (s_1061 (nth 1 a_1059)))
+        (scalpello-stacks-view-core--same? s_1060 s_1061)))
+    ((and (consp a_1058) (eq (car a_1058) 'number) (consp a_1059) (eq (car a_1059) 'number))
+      (let* ((s_1062 (nth 1 a_1058)) (s_1063 (nth 1 a_1059)))
+        (scalpello-stacks-view-core--nat=? s_1062 s_1063)))
+    ((and (consp a_1058) (eq (car a_1058) 'cell) (consp a_1059) (eq (car a_1059) 'cell))
+      (let* ((s_1064 (nth 1 a_1058)) (s_1065 (nth 2 a_1058)) (s_1066 (nth 1 a_1059)) (s_1067 (nth 2 a_1059)))
+        (if (scalpello-stacks-view-core--same-datum? s_1064 s_1066)
+          (scalpello-stacks-view-core--same-datum? s_1065 s_1067)
+          nil)))
+    (t nil)))
+
+(defun scalpello-stacks-view-core--write-checked (a_1070 a_1071 a_1072)
+  (let* ((s_1073 a_1070) (s_1074 a_1071) (s_1075 a_1072))
+    (scalpello-stacks-view-core--write-checked-by
+      (lambda (a_1076) (scalpello-stacks-view-core--same-datum? s_1074 a_1076))
+      s_1073
+      s_1074
+      s_1075)))
+
+(defun scalpello-stacks-view-core--health-steady (a_1077 a_1078)
+  (let* ((s_1079 a_1077) (s_1080 a_1078))
+    (scalpello-stacks-view-core--health-steady/match5391
+      s_1079
+      s_1080
+      (scalpello-stacks-view-core--Steady.presence s_1079))))
+
+(defun scalpello-stacks-view-core--health-one-shot (a_1081 a_1082)
+  (let* ((s_1083 a_1081) (s_1084 a_1082))
+    (scalpello-stacks-view-core--health-one-shot/match5422
+      s_1083
+      s_1084
+      (scalpello-stacks-view-core--LastRun.outcome s_1084))))
+
+(defun scalpello-stacks-view-core--Pledge.name (a_1085)
+  (cond
+    ((and (consp a_1085) (eq (car a_1085) 'pledge)) (let* ((s_1086 (nth 1 a_1085))) s_1086))
     (t (error "bottega: Pledge.name has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--pledged? (a_837)
-  (let* ((s_838 a_837))
+(defun scalpello-stacks-view-core--pledged? (a_1088)
+  (let* ((s_1089 a_1088))
     (scalpello-stacks-view-core--declared-active?
-      (scalpello-stacks-view-core--Component.kind s_838)
-      (scalpello-stacks-view-core--Component.declared s_838))))
+      (scalpello-stacks-view-core--Component.kind s_1089)
+      (scalpello-stacks-view-core--Component.declared s_1089))))
 
-(defun scalpello-stacks-view-core--Pledge.requires (a_839)
+(defun scalpello-stacks-view-core--Pledge.requires (a_1090)
   (cond
-    ((and (consp a_839) (eq (car a_839) 'pledge)) (let* ((s_841 (nth 2 a_839))) s_841))
+    ((and (consp a_1090) (eq (car a_1090) 'pledge)) (let* ((s_1092 (nth 2 a_1090))) s_1092))
     (t (error "bottega: Pledge.requires has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--missing (a_842 a_843 a_844)
+(defun scalpello-stacks-view-core--missing (a_1093 a_1094 a_1095)
   (cond
-    ((null a_843) nil)
-    ((consp a_843)
-      (let* ((s_847 a_842) (s_848 (car a_843)) (s_849 (cdr a_843)) (s_850 a_844))
+    ((null a_1094) nil)
+    ((consp a_1094)
+      (let* ((s_1098 a_1093) (s_1099 (car a_1094)) (s_1100 (cdr a_1094)) (s_1101 a_1095))
         (scalpello-stacks-view-core--keeping
           (scalpello-stacks-view-core--not
-            (scalpello-stacks-view-core--somewhere? s_847 s_848 s_850))
-          s_848
-          (scalpello-stacks-view-core--missing s_847 s_849 s_850))))
+            (scalpello-stacks-view-core--somewhere? s_1098 s_1099 s_1101))
+          s_1099
+          (scalpello-stacks-view-core--missing s_1098 s_1100 s_1101))))
     (t (error "bottega: missing has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--kept? (a_851)
-  (let* ((s_852 a_851))
+(defun scalpello-stacks-view-core--kept? (a_1102)
+  (let* ((s_1103 a_1102))
     (scalpello-stacks-view-core--observed-alive?
-      (scalpello-stacks-view-core--Component.kind s_852)
-      (scalpello-stacks-view-core--Component.observed s_852))))
+      (scalpello-stacks-view-core--Component.kind s_1103)
+      (scalpello-stacks-view-core--Component.observed s_1103))))
 
-(defun scalpello-stacks-view-core--warning-from (a_853 a_854 a_855)
+(defun scalpello-stacks-view-core--warning-from (a_1104 a_1105 a_1106)
   (cond
-    ((and (null a_854) (null a_855)) nil)
-    ((consp a_854)
-      (let* ((s_857 a_853) (s_858 (car a_854)) (s_859 (cdr a_854)))
+    ((and (null a_1105) (null a_1106)) nil)
+    ((consp a_1105)
+      (let* ((s_1108 a_1104) (s_1109 (car a_1105)) (s_1110 (cdr a_1105)))
         (cons
           (scalpello-stacks-view-core--concat
             "does not undertake «"
             (scalpello-stacks-view-core--concat
-              s_857
+              s_1108
               (scalpello-stacks-view-core--concat
                 "»: paused "
-                (scalpello-stacks-view-core--enumerate (cons s_858 s_859)))))
+                (scalpello-stacks-view-core--enumerate (cons s_1109 s_1110)))))
           nil)))
-    ((and (null a_854) (consp a_855))
-      (let* ((s_861 a_853) (s_862 (car a_855)) (s_863 (cdr a_855)))
+    ((and (null a_1105) (consp a_1106))
+      (let* ((s_1112 a_1104) (s_1113 (car a_1106)) (s_1114 (cdr a_1106)))
         (cons
           (scalpello-stacks-view-core--concat
             "does not deliver «"
             (scalpello-stacks-view-core--concat
-              s_861
+              s_1112
               (scalpello-stacks-view-core--concat
                 "»: not answering "
-                (scalpello-stacks-view-core--enumerate (cons s_862 s_863)))))
+                (scalpello-stacks-view-core--enumerate (cons s_1113 s_1114)))))
           nil)))
     (t (error "bottega: warning-from has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--lay-block (a_864)
+(defun scalpello-stacks-view-core--lay-block (a_1115)
   (cond
-    ((and (consp a_864) (eq (car a_864) 'heading))
-      (let* ((s_866 (nth 1 a_864)))
-        (cons (list 'laid (list 'heading-line) nil (cons s_866 nil) nil) nil)))
-    ((and (consp a_864) (eq (car a_864) 'note))
-      (let* ((s_868 (nth 1 a_864)))
-        (cons (list 'laid (list 'note-line) nil (cons s_868 nil) nil) nil)))
-    ((and (consp a_864) (eq (car a_864) 'table))
-      (let* ((s_870 (nth 1 a_864)) (s_871 (nth 2 a_864)) (s_872 (nth 3 a_864)))
+    ((and (consp a_1115) (eq (car a_1115) 'heading))
+      (let* ((s_1117 (nth 1 a_1115)))
+        (cons (list 'laid (list 'heading-line) nil (cons s_1117 nil) nil) nil)))
+    ((and (consp a_1115) (eq (car a_1115) 'note))
+      (let* ((s_1119 (nth 1 a_1115)))
+        (cons (list 'laid (list 'note-line) nil (cons s_1119 nil) nil) nil)))
+    ((and (consp a_1115) (eq (car a_1115) 'table))
+      (let* ((s_1121 (nth 1 a_1115)) (s_1122 (nth 2 a_1115)) (s_1123 (nth 3 a_1115)))
         (scalpello-stacks-view-core--++
           (scalpello-stacks-view-core--header-if
-            (scalpello-stacks-view-core--none-left? s_870)
+            (scalpello-stacks-view-core--none-left? s_1121)
             (scalpello-stacks-view-core--fill
               (scalpello-stacks-view-core--widen
                 (scalpello-stacks-view-core--widths
-                  (scalpello-stacks-view-core--items-of s_871))
-                (scalpello-stacks-view-core--lengths s_870))
-              s_870))
+                  (scalpello-stacks-view-core--items-of s_1122))
+                (scalpello-stacks-view-core--lengths s_1121))
+              s_1121))
           (scalpello-stacks-view-core--lay-entries
             (scalpello-stacks-view-core--widen
-              (scalpello-stacks-view-core--widths (scalpello-stacks-view-core--items-of s_871))
-              (scalpello-stacks-view-core--lengths s_870))
-            s_872
-            s_871))))
+              (scalpello-stacks-view-core--widths (scalpello-stacks-view-core--items-of s_1122))
+              (scalpello-stacks-view-core--lengths s_1121))
+            s_1123
+            s_1122))))
     (t (error "bottega: lay-block has no case for these arguments"))))
 
 (defun scalpello-stacks-view-core--split (s sep) (split-string s (regexp-quote sep)))
 
-(defun scalpello-stacks-view-core--image-from-parts (a_875)
+(defun scalpello-stacks-view-core--image-from-parts (a_1126)
   (cond
-    ((and (consp a_875) (consp (cdr a_875)) (null (cdr (cdr a_875))))
-      (let* ((s_876 (car a_875)) (s_877 (car (cdr a_875))))
-        (scalpello-stacks-view-core--with-version s_876 s_877)))
+    ((and (consp a_1126) (consp (cdr a_1126)) (null (cdr (cdr a_1126))))
+      (let* ((s_1127 (car a_1126)) (s_1128 (car (cdr a_1126))))
+        (scalpello-stacks-view-core--with-version s_1127 s_1128)))
     (t nil)))
 
-(defun scalpello-stacks-view-core--same-image? (a_879 a_880)
-  (let* ((s_881 a_879) (s_882 a_880))
+(defun scalpello-stacks-view-core--same-image? (a_1130 a_1131)
+  (let* ((s_1132 a_1130) (s_1133 a_1131))
     (scalpello-stacks-view-core--same?
-      (scalpello-stacks-view-core--image-text s_881)
-      (scalpello-stacks-view-core--image-text s_882))))
+      (scalpello-stacks-view-core--image-text s_1132)
+      (scalpello-stacks-view-core--image-text s_1133))))
 
-(defun scalpello-stacks-view-core--presence-touched (a_883 a_884)
+(defun scalpello-stacks-view-core--presence-touched (a_1134 a_1135)
   (cond
-    ((and (consp a_883) (eq (car a_883) 'active) (consp a_884) (eq (car a_884) 'active))
-      (let* ((s_885 (nth 1 a_883)) (s_886 (nth 1 a_884)))
+    ((and (consp a_1134) (eq (car a_1134) 'active) (consp a_1135) (eq (car a_1135) 'active))
+      (let* ((s_1136 (nth 1 a_1134)) (s_1137 (nth 1 a_1135)))
         (scalpello-stacks-view-core--add-if
-          (scalpello-stacks-view-core--not (scalpello-stacks-view-core--nat=? s_885 s_886))
+          (scalpello-stacks-view-core--not (scalpello-stacks-view-core--nat=? s_1136 s_1137))
           (list 'the-replicas)
           nil)))
-    ((and (consp a_883) (eq (car a_883) 'paused) (consp a_884) (eq (car a_884) 'paused))
-      (let* ((s_887 (nth 1 a_883)) (s_888 (nth 1 a_884)))
+    ((and (consp a_1134) (eq (car a_1134) 'paused) (consp a_1135) (eq (car a_1135) 'paused))
+      (let* ((s_1138 (nth 1 a_1134)) (s_1139 (nth 1 a_1135)))
         (scalpello-stacks-view-core--add-if
-          (scalpello-stacks-view-core--not (scalpello-stacks-view-core--same? s_887 s_888))
+          (scalpello-stacks-view-core--not (scalpello-stacks-view-core--same? s_1138 s_1139))
           (list 'the-pause)
           nil)))
-    ((and (consp a_883) (eq (car a_883) 'active) (consp a_884) (eq (car a_884) 'paused))
+    ((and (consp a_1134) (eq (car a_1134) 'active) (consp a_1135) (eq (car a_1135) 'paused))
       (cons (list 'the-pause) nil))
-    ((and (consp a_883) (eq (car a_883) 'paused) (consp a_884) (eq (car a_884) 'active))
+    ((and (consp a_1134) (eq (car a_1134) 'paused) (consp a_1135) (eq (car a_1135) 'active))
       (cons (list 'the-pause) (cons (list 'the-replicas) nil)))
     (t (error "bottega: presence-touched has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--add-if (a_893 a_894 a_895)
+(defun scalpello-stacks-view-core--add-if (a_1144 a_1145 a_1146)
   (cond
-    (a_893 (let* ((s_896 a_894) (s_897 a_895)) (cons s_896 s_897)))
-    ((not a_893) (let* ((s_899 a_895)) s_899))
+    (a_1144 (let* ((s_1147 a_1145) (s_1148 a_1146)) (cons s_1147 s_1148)))
+    ((not a_1144) (let* ((s_1150 a_1146)) s_1150))
     (t (error "bottega: add-if has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--same-pause? (a_900 a_901)
+(defun scalpello-stacks-view-core--same-pause? (a_1151 a_1152)
   (cond
-    ((and (null a_900) (null a_901)) t)
-    ((and (consp a_900) (consp a_901))
-      (let* ((s_902 (car a_900)) (s_903 (car a_901)))
-        (scalpello-stacks-view-core--same? s_902 s_903)))
+    ((and (null a_1151) (null a_1152)) t)
+    ((and (consp a_1151) (consp a_1152))
+      (let* ((s_1153 (car a_1151)) (s_1154 (car a_1152)))
+        (scalpello-stacks-view-core--same? s_1153 s_1154)))
     (t nil)))
 
-(defun scalpello-stacks-view-core--health-steady/match5359 (a_906 a_907 a_908)
+(defun scalpello-stacks-view-core--verdict-read (a_1157 a_1158 a_1159 a_1160 a_1161)
   (cond
-    ((and (consp a_908) (eq (car a_908) 'paused))
-      (let* ((s_910 a_907))
-        (if (scalpello-stacks-view-core--nat=? (scalpello-stacks-view-core--Live.ready s_910) 0)
+    ((and (consp a_1160) (eq (car a_1160) 'read) (consp a_1161) (eq (car a_1161) 'read))
+      (let* ((s_1162 a_1157) (s_1163 a_1158) (s_1164 a_1159) (s_1165 (nth 1 a_1160)) (s_1166 (nth 1 a_1161)))
+        (scalpello-stacks-view-core--judge s_1162 s_1163 s_1164 s_1165 s_1166)))
+    ((and (consp a_1161) (eq (car a_1161) 'unreadable))
+      (let* ((s_1171 (nth 1 a_1161))) (list 'forbidden s_1171)))
+    ((and (consp a_1160) (eq (car a_1160) 'unreadable))
+      (let* ((s_1175 (nth 1 a_1160)))
+        (list
+          'forbidden
+          (scalpello-stacks-view-core--concat "what is there now cannot be read: " s_1175))))
+    (t (error "bottega: verdict-read has no case for these arguments"))))
+
+(defun scalpello-stacks-view-core--write-checked-by (a_1177 a_1178 a_1179 a_1180)
+  (let* ((s_1181 a_1177) (s_1182 a_1178) (s_1183 a_1179) (s_1184 a_1180))
+    (list
+      'recover
+      (scalpello-stacks-view-core--then
+        (list 'ask (list 'call "stacks/write" (cons s_1183 s_1182)))
+        (scalpello-stacks-view-core--guard
+          (list 'ask (list 'call "stacks/read-back" s_1182))
+          s_1181
+          "what was written does not read back as what was wanted"
+          (lambda (_x_1185)
+            (scalpello-stacks-view-core--as
+              (lambda (_x_1186) s_1184)
+              (list 'ask (list 'call "stacks/commit" (cons (list 'text s_1184) s_1182)))))))
+      (lambda (why_1187)
+        (scalpello-stacks-view-core--then
+          (list 'ask (list 'call "stacks/undo" s_1182))
+          (list 'fail why_1187))))))
+
+(defun scalpello-stacks-view-core--health-steady/match5391 (a_1188 a_1189 a_1190)
+  (cond
+    ((and (consp a_1190) (eq (car a_1190) 'paused))
+      (let* ((s_1192 a_1189))
+        (if (scalpello-stacks-view-core--nat=? (scalpello-stacks-view-core--Live.ready s_1192) 0)
           (list 'resting)
           (list 'converging))))
-    ((and (consp a_908) (eq (car a_908) 'active))
-      (let* ((s_912 a_906) (s_913 a_907) (s_914 (nth 1 a_908)))
-        (if (scalpello-stacks-view-core--and (scalpello-stacks-view-core--nat=? s_914 (scalpello-stacks-view-core--Live.ready s_913)) (scalpello-stacks-view-core--same? (scalpello-stacks-view-core--image-text (scalpello-stacks-view-core--Steady.image s_912)) (scalpello-stacks-view-core--Live.image s_913)))
+    ((and (consp a_1190) (eq (car a_1190) 'active))
+      (let* ((s_1194 a_1188) (s_1195 a_1189) (s_1196 (nth 1 a_1190)))
+        (if (scalpello-stacks-view-core--and (scalpello-stacks-view-core--nat=? s_1196 (scalpello-stacks-view-core--Live.ready s_1195)) (scalpello-stacks-view-core--same? (scalpello-stacks-view-core--image-text (scalpello-stacks-view-core--Steady.image s_1194)) (scalpello-stacks-view-core--Live.image s_1195)))
           (list 'aligned)
           (list 'converging))))
-    (t (error "bottega: health-steady/match5359 has no case for these arguments"))))
+    (t (error "bottega: health-steady/match5391 has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--health-one-shot/match5390 (a_915 a_916 a_917)
+(defun scalpello-stacks-view-core--health-one-shot/match5422 (a_1197 a_1198 a_1199)
   (cond
-    ((and (consp a_917) (eq (car a_917) 'failed)) (list 'broken))
-    ((and (consp a_917) (eq (car a_917) 'in-progress)) (list 'converging))
-    ((and (consp a_917) (eq (car a_917) 'succeeded))
-      (let* ((s_922 a_915) (s_923 a_916))
-        (if (scalpello-stacks-view-core--same? (scalpello-stacks-view-core--image-text (scalpello-stacks-view-core--OneShot.image s_922)) (scalpello-stacks-view-core--LastRun.image s_923))
+    ((and (consp a_1199) (eq (car a_1199) 'failed)) (list 'broken))
+    ((and (consp a_1199) (eq (car a_1199) 'in-progress)) (list 'converging))
+    ((and (consp a_1199) (eq (car a_1199) 'succeeded))
+      (let* ((s_1204 a_1197) (s_1205 a_1198))
+        (if (scalpello-stacks-view-core--same? (scalpello-stacks-view-core--image-text (scalpello-stacks-view-core--OneShot.image s_1204)) (scalpello-stacks-view-core--LastRun.image s_1205))
           (list 'aligned)
           (list 'converging))))
-    ((and (consp a_917) (eq (car a_917) 'never-ran))
-      (let* ((s_924 a_915) (s_925 a_916))
-        (scalpello-stacks-view-core--health-one-shot/match5390/match5401
-          s_924
-          s_925
-          (scalpello-stacks-view-core--OneShot.pause s_924))))
-    (t (error "bottega: health-one-shot/match5390 has no case for these arguments"))))
+    ((and (consp a_1199) (eq (car a_1199) 'never-ran))
+      (let* ((s_1206 a_1197) (s_1207 a_1198))
+        (scalpello-stacks-view-core--health-one-shot/match5422/match5433
+          s_1206
+          s_1207
+          (scalpello-stacks-view-core--OneShot.pause s_1206))))
+    (t (error "bottega: health-one-shot/match5422 has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--declared-active? (a_926 a_927)
+(defun scalpello-stacks-view-core--declared-active? (a_1208 a_1209)
   (cond
-    ((and (consp a_926) (eq (car a_926) 'service))
-      (let* ((s_928 a_927))
-        (scalpello-stacks-view-core--declared-active?/match5676
-          s_928
+    ((and (consp a_1208) (eq (car a_1208) 'service))
+      (let* ((s_1210 a_1209))
+        (scalpello-stacks-view-core--declared-active?/match5708
+          s_1210
           (list 'service)
-          (scalpello-stacks-view-core--Steady.presence s_928))))
-    ((and (consp a_926) (eq (car a_926) 'worker))
-      (let* ((s_929 a_927))
-        (scalpello-stacks-view-core--declared-active?/match5689
-          s_929
+          (scalpello-stacks-view-core--Steady.presence s_1210))))
+    ((and (consp a_1208) (eq (car a_1208) 'worker))
+      (let* ((s_1211 a_1209))
+        (scalpello-stacks-view-core--declared-active?/match5721
+          s_1211
           (list 'worker)
-          (scalpello-stacks-view-core--Steady.presence s_929))))
-    ((and (consp a_926) (eq (car a_926) 'job))
-      (let* ((s_930 a_927))
-        (scalpello-stacks-view-core--declared-active?/match5702
-          s_930
+          (scalpello-stacks-view-core--Steady.presence s_1211))))
+    ((and (consp a_1208) (eq (car a_1208) 'job))
+      (let* ((s_1212 a_1209))
+        (scalpello-stacks-view-core--declared-active?/match5734
+          s_1212
           (list 'job)
-          (scalpello-stacks-view-core--OneShot.pause s_930))))
+          (scalpello-stacks-view-core--OneShot.pause s_1212))))
     (t (error "bottega: declared-active? has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--somewhere? (a_931 a_932 a_933)
+(defun scalpello-stacks-view-core--somewhere? (a_1213 a_1214 a_1215)
   (cond
-    ((null a_933) nil)
-    ((consp a_933)
-      (let* ((s_936 a_931) (s_937 a_932) (s_938 (car a_933)) (s_939 (cdr a_933)))
+    ((null a_1215) nil)
+    ((consp a_1215)
+      (let* ((s_1218 a_1213) (s_1219 a_1214) (s_1220 (car a_1215)) (s_1221 (cdr a_1215)))
         (scalpello-stacks-view-core--or
           (scalpello-stacks-view-core--and
             (scalpello-stacks-view-core--production?
-              (scalpello-stacks-view-core--Placement.environment s_938))
+              (scalpello-stacks-view-core--Placement.environment s_1220))
             (scalpello-stacks-view-core--among-these?
-              s_936
-              s_937
-              (scalpello-stacks-view-core--Placement.components s_938)))
-          (scalpello-stacks-view-core--somewhere? s_936 s_937 s_939))))
+              s_1218
+              s_1219
+              (scalpello-stacks-view-core--Placement.components s_1220)))
+          (scalpello-stacks-view-core--somewhere? s_1218 s_1219 s_1221))))
     (t (error "bottega: somewhere? has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--keeping (a_940 a_941 a_942)
+(defun scalpello-stacks-view-core--keeping (a_1222 a_1223 a_1224)
   (cond
-    (a_940 (let* ((s_943 a_941) (s_944 a_942)) (cons s_943 s_944)))
-    ((not a_940) (let* ((s_946 a_942)) s_946))
+    (a_1222 (let* ((s_1225 a_1223) (s_1226 a_1224)) (cons s_1225 s_1226)))
+    ((not a_1222) (let* ((s_1228 a_1224)) s_1228))
     (t (error "bottega: keeping has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--observed-alive? (a_947 a_948)
+(defun scalpello-stacks-view-core--observed-alive? (a_1229 a_1230)
   (cond
-    ((and (consp a_947) (eq (car a_947) 'service))
-      (let* ((s_949 a_948))
-        (scalpello-stacks-view-core--≤? 1 (scalpello-stacks-view-core--Live.ready s_949))))
-    ((and (consp a_947) (eq (car a_947) 'worker))
-      (let* ((s_950 a_948))
-        (scalpello-stacks-view-core--≤? 1 (scalpello-stacks-view-core--Live.ready s_950))))
-    ((and (consp a_947) (eq (car a_947) 'job))
-      (let* ((s_951 a_948))
-        (scalpello-stacks-view-core--observed-alive?/match5727
-          s_951
+    ((and (consp a_1229) (eq (car a_1229) 'service))
+      (let* ((s_1231 a_1230))
+        (scalpello-stacks-view-core--≤? 1 (scalpello-stacks-view-core--Live.ready s_1231))))
+    ((and (consp a_1229) (eq (car a_1229) 'worker))
+      (let* ((s_1232 a_1230))
+        (scalpello-stacks-view-core--≤? 1 (scalpello-stacks-view-core--Live.ready s_1232))))
+    ((and (consp a_1229) (eq (car a_1229) 'job))
+      (let* ((s_1233 a_1230))
+        (scalpello-stacks-view-core--observed-alive?/match5759
+          s_1233
           (list 'job)
-          (scalpello-stacks-view-core--LastRun.outcome s_951))))
+          (scalpello-stacks-view-core--LastRun.outcome s_1233))))
     (t (error "bottega: observed-alive? has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--enumerate (a_952)
+(defun scalpello-stacks-view-core--enumerate (a_1234)
   (cond
-    ((null a_952) "")
-    ((and (consp a_952) (null (cdr a_952))) (let* ((s_953 (car a_952))) s_953))
-    ((consp a_952)
-      (let* ((s_954 (car a_952)) (s_955 (cdr a_952)))
+    ((null a_1234) "")
+    ((and (consp a_1234) (null (cdr a_1234))) (let* ((s_1235 (car a_1234))) s_1235))
+    ((consp a_1234)
+      (let* ((s_1236 (car a_1234)) (s_1237 (cdr a_1234)))
         (scalpello-stacks-view-core--concat
-          s_954
+          s_1236
           (scalpello-stacks-view-core--concat
             ", "
-            (scalpello-stacks-view-core--enumerate s_955)))))
+            (scalpello-stacks-view-core--enumerate s_1237)))))
     (t (error "bottega: enumerate has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--none-left? (a_956)
+(defun scalpello-stacks-view-core--none-left? (a_1238)
   (cond
-    ((null a_956) t)
-    ((consp a_956) nil)
+    ((null a_1238) t)
+    ((consp a_1238) nil)
     (t (error "bottega: none-left? has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--items-of (a_959)
+(defun scalpello-stacks-view-core--items-of (a_1241)
   (cond
-    ((null a_959) nil)
-    ((consp a_959)
-      (let* ((s_962 (car a_959)) (s_963 (cdr a_959)))
+    ((null a_1241) nil)
+    ((consp a_1241)
+      (let* ((s_1244 (car a_1241)) (s_1245 (cdr a_1241)))
         (cons
-          (scalpello-stacks-view-core--Entry.item s_962)
-          (scalpello-stacks-view-core--items-of s_963))))
+          (scalpello-stacks-view-core--Entry.item s_1244)
+          (scalpello-stacks-view-core--items-of s_1245))))
     (t (error "bottega: items-of has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--widths (a_964)
+(defun scalpello-stacks-view-core--widths (a_1246)
   (cond
-    ((null a_964) nil)
-    ((consp a_964)
-      (let* ((s_967 (car a_964)) (s_968 (cdr a_964)))
+    ((null a_1246) nil)
+    ((consp a_1246)
+      (let* ((s_1249 (car a_1246)) (s_1250 (cdr a_1246)))
         (scalpello-stacks-view-core--widen
-          (scalpello-stacks-view-core--widths s_968)
-          (scalpello-stacks-view-core--lengths (scalpello-stacks-view-core--Item.cells s_967)))))
+          (scalpello-stacks-view-core--widths s_1250)
+          (scalpello-stacks-view-core--lengths (scalpello-stacks-view-core--Item.cells s_1249)))))
     (t (error "bottega: widths has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--lengths (a_969)
+(defun scalpello-stacks-view-core--lengths (a_1251)
   (cond
-    ((null a_969) nil)
-    ((consp a_969)
-      (let* ((s_970 (car a_969)) (s_971 (cdr a_969)))
+    ((null a_1251) nil)
+    ((consp a_1251)
+      (let* ((s_1252 (car a_1251)) (s_1253 (cdr a_1251)))
         (cons
           (scalpello-stacks-view-core--string-length
-            (scalpello-stacks-view-core--Span.text s_970))
-          (scalpello-stacks-view-core--lengths s_971))))
+            (scalpello-stacks-view-core--Span.text s_1252))
+          (scalpello-stacks-view-core--lengths s_1253))))
     (t (error "bottega: lengths has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--widen (a_972 a_973)
+(defun scalpello-stacks-view-core--widen (a_1254 a_1255)
   (cond
-    ((null a_972) (let* ((s_974 a_973)) s_974))
-    ((and (consp a_972) (null a_973))
-      (let* ((s_975 (car a_972)) (s_976 (cdr a_972))) (cons s_975 s_976)))
-    ((and (consp a_972) (consp a_973))
-      (let* ((s_977 (car a_972)) (s_978 (cdr a_972)) (s_979 (car a_973)) (s_980 (cdr a_973)))
+    ((null a_1254) (let* ((s_1256 a_1255)) s_1256))
+    ((and (consp a_1254) (null a_1255))
+      (let* ((s_1257 (car a_1254)) (s_1258 (cdr a_1254))) (cons s_1257 s_1258)))
+    ((and (consp a_1254) (consp a_1255))
+      (let* ((s_1259 (car a_1254)) (s_1260 (cdr a_1254)) (s_1261 (car a_1255)) (s_1262 (cdr a_1255)))
         (cons
-          (scalpello-stacks-view-core--larger s_977 s_979)
-          (scalpello-stacks-view-core--widen s_978 s_980))))
+          (scalpello-stacks-view-core--larger s_1259 s_1261)
+          (scalpello-stacks-view-core--widen s_1260 s_1262))))
     (t (error "bottega: widen has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--fill (a_981 a_982)
+(defun scalpello-stacks-view-core--fill (a_1263 a_1264)
   (cond
-    ((null a_982) nil)
-    ((consp a_982)
-      (let* ((s_984 a_981) (s_985 (car a_982)) (s_986 (cdr a_982)))
+    ((null a_1264) nil)
+    ((consp a_1264)
+      (let* ((s_1266 a_1263) (s_1267 (car a_1264)) (s_1268 (cdr a_1264)))
         (cons
           (scalpello-stacks-view-core--filled
-            (scalpello-stacks-view-core--none-left? s_986)
-            (scalpello-stacks-view-core--first-width s_984)
-            s_985)
+            (scalpello-stacks-view-core--none-left? s_1268)
+            (scalpello-stacks-view-core--first-width s_1266)
+            s_1267)
           (scalpello-stacks-view-core--fill
-            (scalpello-stacks-view-core--other-widths s_984)
-            s_986))))
+            (scalpello-stacks-view-core--other-widths s_1266)
+            s_1268))))
     (t (error "bottega: fill has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--header-if (a_987 a_988)
+(defun scalpello-stacks-view-core--header-if (a_1269 a_1270)
   (cond
-    (a_987 nil)
-    ((not a_987)
-      (let* ((s_992 a_988)) (cons (list 'laid (list 'header-line) nil s_992 nil) nil)))
+    (a_1269 nil)
+    ((not a_1269)
+      (let* ((s_1274 a_1270)) (cons (list 'laid (list 'header-line) nil s_1274 nil) nil)))
     (t (error "bottega: header-if has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--lay-entries (a_993 a_994 a_995)
+(defun scalpello-stacks-view-core--lay-entries (a_1275 a_1276 a_1277)
   (cond
-    ((null a_995) nil)
-    ((consp a_995)
-      (let* ((s_1000 a_993) (s_1001 a_994) (s_1002 (car a_995)) (s_1003 (cdr a_995)))
+    ((null a_1277) nil)
+    ((consp a_1277)
+      (let* ((s_1282 a_1275) (s_1283 a_1276) (s_1284 (car a_1277)) (s_1285 (cdr a_1277)))
         (cons
           (list
             'laid
             (list 'row-line)
             (list
               (scalpello-stacks-view-core--Item.id
-                (scalpello-stacks-view-core--Entry.item s_1002)))
+                (scalpello-stacks-view-core--Entry.item s_1284)))
             (scalpello-stacks-view-core--fill
-              s_1000
+              s_1282
               (scalpello-stacks-view-core--Item.cells
-                (scalpello-stacks-view-core--Entry.item s_1002)))
+                (scalpello-stacks-view-core--Entry.item s_1284)))
             (scalpello-stacks-view-core--Item.actions
-              (scalpello-stacks-view-core--Entry.item s_1002)))
+              (scalpello-stacks-view-core--Entry.item s_1284)))
           (scalpello-stacks-view-core--++
             (scalpello-stacks-view-core--details-if
               (scalpello-stacks-view-core--open?
                 (scalpello-stacks-view-core--Item.id
-                  (scalpello-stacks-view-core--Entry.item s_1002))
-                s_1001)
-              (scalpello-stacks-view-core--Entry.details s_1002))
-            (scalpello-stacks-view-core--lay-entries s_1000 s_1001 s_1003)))))
+                  (scalpello-stacks-view-core--Entry.item s_1284))
+                s_1283)
+              (scalpello-stacks-view-core--Entry.details s_1284))
+            (scalpello-stacks-view-core--lay-entries s_1282 s_1283 s_1285)))))
     (t (error "bottega: lay-entries has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--with-version (a_1004 a_1005)
-  (let* ((s_1006 a_1004) (s_1007 a_1005))
+(defun scalpello-stacks-view-core--with-version (a_1286 a_1287)
+  (let* ((s_1288 a_1286) (s_1289 a_1287))
     (scalpello-stacks-view-core--decide
-      (scalpello-stacks-view-core--real-version? s_1007)
-      (lambda (yes_1008) (list (list 'image s_1006 s_1007 yes_1008)))
-      (lambda (_x_1009) nil))))
+      (scalpello-stacks-view-core--real-version? s_1289)
+      (lambda (yes_1290) (list (list 'image s_1288 s_1289 yes_1290)))
+      (lambda (_x_1291) nil))))
 
-(defun scalpello-stacks-view-core--and (a_1010 a_1011)
+(defun scalpello-stacks-view-core--judge (a_1292 a_1293 a_1294 a_1295 a_1296)
+  (let* ((s_1297 a_1292) (s_1298 a_1293) (s_1299 a_1294) (s_1300 a_1295) (s_1301 a_1296))
+    (scalpello-stacks-view-core--verdict-on
+      (scalpello-stacks-view-core--allowed? s_1298 s_1299 s_1301)
+      (scalpello-stacks-view-core--rule s_1298 s_1299)
+      (scalpello-stacks-view-core--beyond-capabilities s_1297 s_1299 s_1300 s_1301))))
+
+(defun scalpello-stacks-view-core--guard (a_1302 a_1303 a_1304 a_1305)
+  (let* ((s_1308 a_1302) (s_1309 a_1303) (s_1310 a_1304) (s_1311 a_1305))
+    (list
+      'bind
+      s_1308
+      (lambda (a_1312) (if (funcall s_1309 a_1312) (funcall s_1311 a_1312) (list 'fail s_1310))))))
+
+(defun scalpello-stacks-view-core--then (a_1313 a_1314)
+  (let* ((s_1317 a_1313) (s_1318 a_1314)) (list 'bind s_1317 (lambda (_x_1319) s_1318))))
+
+(defun scalpello-stacks-view-core--and (a_1320 a_1321)
   (cond
-    (a_1010 (let* ((s_1012 a_1011)) s_1012))
-    ((not a_1010) nil)
+    (a_1320 (let* ((s_1322 a_1321)) s_1322))
+    ((not a_1320) nil)
     (t (error "bottega: and has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--health-one-shot/match5390/match5401 (_a_1014 _a_1015 a_1016)
+(defun scalpello-stacks-view-core--health-one-shot/match5422/match5433 (_a_1324 _a_1325 a_1326)
   (cond
-    ((null a_1016) (list 'converging))
-    ((consp a_1016) (list 'resting))
-    (t (error "bottega: health-one-shot/match5390/match5401 has no case for these arguments"))))
+    ((null a_1326) (list 'converging))
+    ((consp a_1326) (list 'resting))
+    (t (error "bottega: health-one-shot/match5422/match5433 has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--declared-active?/match5676 (_a_1022 _a_1023 a_1024)
+(defun scalpello-stacks-view-core--declared-active?/match5708 (_a_1332 _a_1333 a_1334)
   (cond
-    ((and (consp a_1024) (eq (car a_1024) 'active))
-      (let* ((s_1027 (nth 1 a_1024))) (scalpello-stacks-view-core--≤? 1 s_1027)))
-    ((and (consp a_1024) (eq (car a_1024) 'paused)) nil)
-    (t (error "bottega: declared-active?/match5676 has no case for these arguments"))))
+    ((and (consp a_1334) (eq (car a_1334) 'active))
+      (let* ((s_1337 (nth 1 a_1334))) (scalpello-stacks-view-core--≤? 1 s_1337)))
+    ((and (consp a_1334) (eq (car a_1334) 'paused)) nil)
+    (t (error "bottega: declared-active?/match5708 has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--declared-active?/match5689 (_a_1031 _a_1032 a_1033)
+(defun scalpello-stacks-view-core--declared-active?/match5721 (_a_1341 _a_1342 a_1343)
   (cond
-    ((and (consp a_1033) (eq (car a_1033) 'active))
-      (let* ((s_1036 (nth 1 a_1033))) (scalpello-stacks-view-core--≤? 1 s_1036)))
-    ((and (consp a_1033) (eq (car a_1033) 'paused)) nil)
-    (t (error "bottega: declared-active?/match5689 has no case for these arguments"))))
+    ((and (consp a_1343) (eq (car a_1343) 'active))
+      (let* ((s_1346 (nth 1 a_1343))) (scalpello-stacks-view-core--≤? 1 s_1346)))
+    ((and (consp a_1343) (eq (car a_1343) 'paused)) nil)
+    (t (error "bottega: declared-active?/match5721 has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--declared-active?/match5702 (_a_1040 _a_1041 a_1042)
+(defun scalpello-stacks-view-core--declared-active?/match5734 (_a_1350 _a_1351 a_1352)
   (cond
-    ((null a_1042) t)
-    ((consp a_1042) nil)
-    (t (error "bottega: declared-active?/match5702 has no case for these arguments"))))
+    ((null a_1352) t)
+    ((consp a_1352) nil)
+    (t (error "bottega: declared-active?/match5734 has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--production? (a_1048)
+(defun scalpello-stacks-view-core--production? (a_1358)
   (cond
-    ((and (consp a_1048) (eq (car a_1048) 'production)) t)
-    ((and (consp a_1048) (eq (car a_1048) 'staging)) nil)
+    ((and (consp a_1358) (eq (car a_1358) 'production)) t)
+    ((and (consp a_1358) (eq (car a_1358) 'staging)) nil)
     (t (error "bottega: production? has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--among-these? (a_1049 a_1050 a_1051)
+(defun scalpello-stacks-view-core--among-these? (a_1359 a_1360 a_1361)
   (cond
-    ((null a_1051) nil)
-    ((consp a_1051)
-      (let* ((s_1054 a_1049) (s_1055 a_1050) (s_1056 (car a_1051)) (s_1057 (cdr a_1051)))
+    ((null a_1361) nil)
+    ((consp a_1361)
+      (let* ((s_1364 a_1359) (s_1365 a_1360) (s_1366 (car a_1361)) (s_1367 (cdr a_1361)))
         (scalpello-stacks-view-core--or
           (scalpello-stacks-view-core--and
             (scalpello-stacks-view-core--same?
-              s_1055
-              (scalpello-stacks-view-core--Component.name s_1056))
-            (funcall s_1054 s_1056))
-          (scalpello-stacks-view-core--among-these? s_1054 s_1055 s_1057))))
+              s_1365
+              (scalpello-stacks-view-core--Component.name s_1366))
+            (funcall s_1364 s_1366))
+          (scalpello-stacks-view-core--among-these? s_1364 s_1365 s_1367))))
     (t (error "bottega: among-these? has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--≤? (a_1058 a_1059) (<= a_1058 a_1059))
+(defun scalpello-stacks-view-core--≤? (a_1368 a_1369) (<= a_1368 a_1369))
 
-(defun scalpello-stacks-view-core--observed-alive?/match5727 (_a_1060 _a_1061 a_1062)
-  (cond ((and (consp a_1062) (eq (car a_1062) 'failed)) nil) (t t)))
+(defun scalpello-stacks-view-core--observed-alive?/match5759 (_a_1370 _a_1371 a_1372)
+  (cond ((and (consp a_1372) (eq (car a_1372) 'failed)) nil) (t t)))
 
-(defun scalpello-stacks-view-core--Entry.item (a_1068)
+(defun scalpello-stacks-view-core--Entry.item (a_1378)
   (cond
-    ((and (consp a_1068) (eq (car a_1068) 'entry)) (let* ((s_1070 (nth 1 a_1068))) s_1070))
+    ((and (consp a_1378) (eq (car a_1378) 'entry)) (let* ((s_1380 (nth 1 a_1378))) s_1380))
     (t (error "bottega: Entry.item has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--Item.cells (a_1072)
+(defun scalpello-stacks-view-core--Item.cells (a_1382)
   (cond
-    ((and (consp a_1072) (eq (car a_1072) 'item)) (let* ((s_1075 (nth 2 a_1072))) s_1075))
+    ((and (consp a_1382) (eq (car a_1382) 'item)) (let* ((s_1385 (nth 2 a_1382))) s_1385))
     (t (error "bottega: Item.cells has no case for these arguments"))))
 
 (defun scalpello-stacks-view-core--string-length (s) (length s))
 
-(defun scalpello-stacks-view-core--larger (a_1078 a_1079)
-  (let* ((s_1080 a_1078) (s_1081 a_1079))
-    (if (scalpello-stacks-view-core--≤? s_1080 s_1081) s_1081 s_1080)))
+(defun scalpello-stacks-view-core--larger (a_1388 a_1389)
+  (let* ((s_1390 a_1388) (s_1391 a_1389))
+    (if (scalpello-stacks-view-core--≤? s_1390 s_1391) s_1391 s_1390)))
 
-(defun scalpello-stacks-view-core--first-width (a_1082)
+(defun scalpello-stacks-view-core--first-width (a_1392)
   (cond
-    ((null a_1082) 0)
-    ((consp a_1082) (let* ((s_1083 (car a_1082))) s_1083))
+    ((null a_1392) 0)
+    ((consp a_1392) (let* ((s_1393 (car a_1392))) s_1393))
     (t (error "bottega: first-width has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--filled (a_1085 a_1086 a_1087)
+(defun scalpello-stacks-view-core--filled (a_1395 a_1396 a_1397)
   (cond
-    (a_1085 (let* ((s_1089 a_1087)) s_1089))
-    ((not a_1085)
-      (let* ((s_1090 a_1086) (s_1091 a_1087))
+    (a_1395 (let* ((s_1399 a_1397)) s_1399))
+    ((not a_1395)
+      (let* ((s_1400 a_1396) (s_1401 a_1397))
         (list
           'span
-          (scalpello-stacks-view-core--Span.tone s_1091)
+          (scalpello-stacks-view-core--Span.tone s_1401)
           (scalpello-stacks-view-core--concat
-            (scalpello-stacks-view-core--Span.text s_1091)
+            (scalpello-stacks-view-core--Span.text s_1401)
             (scalpello-stacks-view-core--spaces
               (scalpello-stacks-view-core--+
                 (scalpello-stacks-view-core--gap)
                 (scalpello-stacks-view-core--∸
-                  s_1090
+                  s_1400
                   (scalpello-stacks-view-core--string-length
-                    (scalpello-stacks-view-core--Span.text s_1091)))))))))
+                    (scalpello-stacks-view-core--Span.text s_1401)))))))))
     (t (error "bottega: filled has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--other-widths (a_1092)
+(defun scalpello-stacks-view-core--other-widths (a_1402)
   (cond
-    ((null a_1092) nil)
-    ((consp a_1092) (let* ((s_1094 (cdr a_1092))) s_1094))
+    ((null a_1402) nil)
+    ((consp a_1402) (let* ((s_1404 (cdr a_1402))) s_1404))
     (t (error "bottega: other-widths has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--Item.id (a_1095)
+(defun scalpello-stacks-view-core--Item.id (a_1405)
   (cond
-    ((and (consp a_1095) (eq (car a_1095) 'item)) (let* ((s_1097 (nth 1 a_1095))) s_1097))
+    ((and (consp a_1405) (eq (car a_1405) 'item)) (let* ((s_1407 (nth 1 a_1405))) s_1407))
     (t (error "bottega: Item.id has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--Item.actions (a_1100)
+(defun scalpello-stacks-view-core--Item.actions (a_1410)
   (cond
-    ((and (consp a_1100) (eq (car a_1100) 'item)) (let* ((s_1104 (nth 3 a_1100))) s_1104))
+    ((and (consp a_1410) (eq (car a_1410) 'item)) (let* ((s_1414 (nth 3 a_1410))) s_1414))
     (t (error "bottega: Item.actions has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--open? (a_1105 a_1106)
+(defun scalpello-stacks-view-core--open? (a_1415 a_1416)
   (cond
-    ((null a_1106) nil)
-    ((consp a_1106)
-      (let* ((s_1108 a_1105) (s_1109 (car a_1106)))
-        (scalpello-stacks-view-core--same? s_1109 s_1108)))
+    ((null a_1416) nil)
+    ((consp a_1416)
+      (let* ((s_1418 a_1415) (s_1419 (car a_1416)))
+        (scalpello-stacks-view-core--same? s_1419 s_1418)))
     (t (error "bottega: open? has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--Entry.details (a_1110)
+(defun scalpello-stacks-view-core--Entry.details (a_1420)
   (cond
-    ((and (consp a_1110) (eq (car a_1110) 'entry)) (let* ((s_1113 (nth 2 a_1110))) s_1113))
+    ((and (consp a_1420) (eq (car a_1420) 'entry)) (let* ((s_1423 (nth 2 a_1420))) s_1423))
     (t (error "bottega: Entry.details has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--details-if (a_1114 a_1115)
+(defun scalpello-stacks-view-core--details-if (a_1424 a_1425)
   (cond
-    (a_1114
-      (let* ((s_1117 a_1115))
+    (a_1424
+      (let* ((s_1427 a_1425))
         (scalpello-stacks-view-core--lay-details
-          (scalpello-stacks-view-core--widths s_1117)
-          s_1117)))
-    ((not a_1114) nil)
+          (scalpello-stacks-view-core--widths s_1427)
+          s_1427)))
+    ((not a_1424) nil)
     (t (error "bottega: details-if has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--real-version? (a_1120)
-  (let* ((s_1121 a_1120))
+(defun scalpello-stacks-view-core--real-version? (a_1430)
+  (let* ((s_1431 a_1430))
     (scalpello-stacks-view-core--and
-      (scalpello-stacks-view-core--not (scalpello-stacks-view-core--same? s_1121 ""))
-      (scalpello-stacks-view-core--not (scalpello-stacks-view-core--same? s_1121 "latest")))))
+      (scalpello-stacks-view-core--not (scalpello-stacks-view-core--same? s_1431 ""))
+      (scalpello-stacks-view-core--not (scalpello-stacks-view-core--same? s_1431 "latest")))))
 
-(defun scalpello-stacks-view-core--decide (a_1122 a_1123 a_1124)
+(defun scalpello-stacks-view-core--decide (a_1432 a_1433 a_1434)
   (cond
-    (a_1122 (let* ((s_1126 a_1123)) (funcall s_1126 (list 'tt))))
-    ((not a_1122) (let* ((s_1130 a_1124)) (funcall s_1130 (list 'tt))))
+    (a_1432 (let* ((s_1436 a_1433)) (funcall s_1436 (list 'tt))))
+    ((not a_1432) (let* ((s_1440 a_1434)) (funcall s_1440 (list 'tt))))
     (t (error "bottega: decide has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--Span.tone (a_1131)
+(defun scalpello-stacks-view-core--allowed? (a_1441 a_1442 a_1443)
   (cond
-    ((and (consp a_1131) (eq (car a_1131) 'span)) (let* ((s_1132 (nth 1 a_1131))) s_1132))
+    ((and (consp a_1442) (eq (car a_1442) 'service))
+      (let* ((s_1444 a_1441) (s_1445 a_1443))
+        (scalpello-stacks-view-core--presence-allowed?
+          (scalpello-stacks-view-core--minimum s_1444 (list 'service))
+          (scalpello-stacks-view-core--Steady.presence s_1445))))
+    ((and (consp a_1442) (eq (car a_1442) 'worker))
+      (let* ((s_1446 a_1441) (s_1447 a_1443))
+        (scalpello-stacks-view-core--presence-allowed?
+          (scalpello-stacks-view-core--minimum s_1446 (list 'worker))
+          (scalpello-stacks-view-core--Steady.presence s_1447))))
+    ((and (consp a_1442) (eq (car a_1442) 'job)) t)
+    (t (error "bottega: allowed? has no case for these arguments"))))
+
+(defun scalpello-stacks-view-core--rule (a_1450 a_1451)
+  (let* ((s_1452 a_1450) (s_1453 a_1451))
+    (scalpello-stacks-view-core--concat
+      "at least "
+      (scalpello-stacks-view-core--concat
+        (scalpello-stacks-view-core--show (scalpello-stacks-view-core--minimum s_1452 s_1453))
+        " replicas are needed here; to go below, declare a pause, with its reason"))))
+
+(defun scalpello-stacks-view-core--beyond-capabilities (a_1454 a_1455 a_1456 a_1457)
+  (let* ((s_1458 a_1454) (s_1459 a_1455) (s_1460 a_1456) (s_1461 a_1457))
+    (scalpello-stacks-view-core--filter
+      (lambda (x_1462)
+        (scalpello-stacks-view-core--not
+          (scalpello-stacks-view-core--among-aspects?
+            x_1462
+            (scalpello-stacks-view-core--writable s_1458 s_1459))))
+      (scalpello-stacks-view-core--touched s_1459 s_1460 s_1461))))
+
+(defun scalpello-stacks-view-core--verdict-on (a_1463 a_1464 a_1465)
+  (cond
+    ((not a_1463) (let* ((s_1466 a_1464)) (list 'forbidden s_1466)))
+    ((and a_1463 (null a_1465)) (list 'permitted))
+    ((and a_1463 (consp a_1465))
+      (let* ((s_1470 (car a_1465)) (s_1471 (cdr a_1465)))
+        (list
+          'inexpressible
+          (scalpello-stacks-view-core--concat
+            "this repository cannot declare: "
+            (scalpello-stacks-view-core--aspect-names (cons s_1470 s_1471))))))
+    (t (error "bottega: verdict-on has no case for these arguments"))))
+
+(defun scalpello-stacks-view-core--Span.tone (a_1472)
+  (cond
+    ((and (consp a_1472) (eq (car a_1472) 'span)) (let* ((s_1473 (nth 1 a_1472))) s_1473))
     (t (error "bottega: Span.tone has no case for these arguments"))))
 
 (defun scalpello-stacks-view-core--gap () 2)
 
-(defun scalpello-stacks-view-core--∸ (a_1134 a_1135) (max 0 (- a_1134 a_1135)))
+(defun scalpello-stacks-view-core--∸ (a_1475 a_1476) (max 0 (- a_1475 a_1476)))
 
-(defun scalpello-stacks-view-core--spaces (a_1136)
+(defun scalpello-stacks-view-core--spaces (a_1477)
   (cond
-    ((eql a_1136 0) "")
-    ((> a_1136 0)
-      (let* ((s_1137 (1- a_1136)))
-        (scalpello-stacks-view-core--concat " " (scalpello-stacks-view-core--spaces s_1137))))
+    ((eql a_1477 0) "")
+    ((> a_1477 0)
+      (let* ((s_1478 (1- a_1477)))
+        (scalpello-stacks-view-core--concat " " (scalpello-stacks-view-core--spaces s_1478))))
     (t (error "bottega: spaces has no case for these arguments"))))
 
-(defun scalpello-stacks-view-core--lay-details (a_1138 a_1139)
+(defun scalpello-stacks-view-core--lay-details (a_1479 a_1480)
   (cond
-    ((null a_1139) nil)
-    ((consp a_1139)
-      (let* ((s_1143 a_1138) (s_1144 (car a_1139)) (s_1145 (cdr a_1139)))
+    ((null a_1480) nil)
+    ((consp a_1480)
+      (let* ((s_1484 a_1479) (s_1485 (car a_1480)) (s_1486 (cdr a_1480)))
         (cons
           (list
             'laid
             (list 'detail-line)
-            (list (scalpello-stacks-view-core--Item.id s_1144))
+            (list (scalpello-stacks-view-core--Item.id s_1485))
             (cons
               (scalpello-stacks-view-core--indent)
               (scalpello-stacks-view-core--fill
-                s_1143
-                (scalpello-stacks-view-core--Item.cells s_1144)))
-            (scalpello-stacks-view-core--Item.actions s_1144))
-          (scalpello-stacks-view-core--lay-details s_1143 s_1145))))
+                s_1484
+                (scalpello-stacks-view-core--Item.cells s_1485)))
+            (scalpello-stacks-view-core--Item.actions s_1485))
+          (scalpello-stacks-view-core--lay-details s_1484 s_1486))))
     (t (error "bottega: lay-details has no case for these arguments"))))
 
+(defun scalpello-stacks-view-core--minimum (a_1487 a_1488)
+  (cond
+    ((and (consp a_1487) (eq (car a_1487) 'production) (consp a_1488) (eq (car a_1488) 'service))
+      2)
+    ((and (consp a_1487) (eq (car a_1487) 'production) (consp a_1488) (eq (car a_1488) 'worker))
+      1)
+    (t 0)))
+
+(defun scalpello-stacks-view-core--presence-allowed? (a_1491 a_1492)
+  (cond
+    ((and (consp a_1492) (eq (car a_1492) 'active))
+      (let* ((s_1493 a_1491) (s_1494 (nth 1 a_1492)))
+        (scalpello-stacks-view-core--≤? s_1493 s_1494)))
+    ((and (consp a_1492) (eq (car a_1492) 'paused))
+      (let* ((s_1496 (nth 1 a_1492)))
+        (scalpello-stacks-view-core--not (scalpello-stacks-view-core--same? s_1496 ""))))
+    (t (error "bottega: presence-allowed? has no case for these arguments"))))
+
+(defun scalpello-stacks-view-core--writable (a_1497 a_1498)
+  (cond
+    ((and (consp a_1498) (eq (car a_1498) 'service))
+      (let* ((s_1499 a_1497)) (scalpello-stacks-view-core--Capabilities.of-service s_1499)))
+    ((and (consp a_1498) (eq (car a_1498) 'worker))
+      (let* ((s_1500 a_1497)) (scalpello-stacks-view-core--Capabilities.of-worker s_1500)))
+    ((and (consp a_1498) (eq (car a_1498) 'job))
+      (let* ((s_1501 a_1497)) (scalpello-stacks-view-core--Capabilities.of-job s_1501)))
+    (t (error "bottega: writable has no case for these arguments"))))
+
+(defun scalpello-stacks-view-core--among-aspects? (a_1502 a_1503)
+  (cond
+    ((null a_1503) nil)
+    ((consp a_1503)
+      (let* ((s_1505 a_1502) (s_1506 (car a_1503)) (s_1507 (cdr a_1503)))
+        (scalpello-stacks-view-core--or
+          (scalpello-stacks-view-core--same-aspect? s_1505 s_1506)
+          (scalpello-stacks-view-core--among-aspects? s_1505 s_1507))))
+    (t (error "bottega: among-aspects? has no case for these arguments"))))
+
+(defun scalpello-stacks-view-core--filter (a_1508 a_1509)
+  (cond
+    ((null a_1509) nil)
+    ((consp a_1509)
+      (let* ((s_1513 a_1508) (s_1514 (car a_1509)) (s_1515 (cdr a_1509)))
+        (if (funcall s_1513 s_1514)
+          (cons s_1514 (scalpello-stacks-view-core--filter s_1513 s_1515))
+          (scalpello-stacks-view-core--filter s_1513 s_1515))))
+    (t (error "bottega: filter has no case for these arguments"))))
+
+(defun scalpello-stacks-view-core--aspect-names (a_1516)
+  (cond
+    ((null a_1516) "")
+    ((and (consp a_1516) (null (cdr a_1516)))
+      (let* ((s_1517 (car a_1516))) (scalpello-stacks-view-core--aspect-name s_1517)))
+    ((consp a_1516)
+      (let* ((s_1518 (car a_1516)) (s_1519 (cdr a_1516)))
+        (scalpello-stacks-view-core--concat
+          (scalpello-stacks-view-core--aspect-name s_1518)
+          (scalpello-stacks-view-core--concat
+            ", "
+            (scalpello-stacks-view-core--aspect-names s_1519)))))
+    (t (error "bottega: aspect-names has no case for these arguments"))))
+
 (defun scalpello-stacks-view-core--indent () (list 'span (list 'neutral) "    "))
+
+(defun scalpello-stacks-view-core--Capabilities.of-service (a_1520)
+  (cond
+    ((and (consp a_1520) (eq (car a_1520) 'capabilities))
+      (let* ((s_1521 (nth 1 a_1520))) s_1521))
+    (t (error "bottega: Capabilities.of-service has no case for these arguments"))))
+
+(defun scalpello-stacks-view-core--Capabilities.of-worker (a_1524)
+  (cond
+    ((and (consp a_1524) (eq (car a_1524) 'capabilities))
+      (let* ((s_1526 (nth 2 a_1524))) s_1526))
+    (t (error "bottega: Capabilities.of-worker has no case for these arguments"))))
+
+(defun scalpello-stacks-view-core--Capabilities.of-job (a_1528)
+  (cond
+    ((and (consp a_1528) (eq (car a_1528) 'capabilities))
+      (let* ((s_1531 (nth 3 a_1528))) s_1531))
+    (t (error "bottega: Capabilities.of-job has no case for these arguments"))))
+
+(defun scalpello-stacks-view-core--same-aspect? (a_1532 a_1533)
+  (cond
+    ((and (consp a_1532) (eq (car a_1532) 'the-image) (consp a_1533) (eq (car a_1533) 'the-image))
+      t)
+    ((and (consp a_1532) (eq (car a_1532) 'the-replicas) (consp a_1533) (eq (car a_1533) 'the-replicas))
+      t)
+    ((and (consp a_1532) (eq (car a_1532) 'the-pause) (consp a_1533) (eq (car a_1533) 'the-pause))
+      t)
+    (t nil)))
+
+(defun scalpello-stacks-view-core--aspect-name (a_1536)
+  (cond
+    ((and (consp a_1536) (eq (car a_1536) 'the-image)) "the image")
+    ((and (consp a_1536) (eq (car a_1536) 'the-replicas)) "the replicas")
+    ((and (consp a_1536) (eq (car a_1536) 'the-pause)) "the pause")
+    (t (error "bottega: aspect-name has no case for these arguments"))))
 
 (provide 'scalpello-stacks-view-core)
 ;;; scalpello-stacks-view-core.el ends here

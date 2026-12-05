@@ -8,7 +8,8 @@
 ; Emacs signalled instead (a process that exits badly, a URL that does not answer, C-g).
 (data Request
   (call String (List Datum))           ; the service, and its arguments
-  (choose String (List String)))       ; what is asked, and the choices
+  (choose String (List String))       ; what is asked, and the choices
+  (enter String))                      ; what is asked: any text, typed in the minibuffer
 
 (data Reply
   (gives Datum)                        ; the answer

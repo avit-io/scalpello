@@ -60,6 +60,7 @@ mostra da sé che cosa contiene.
 | `lisp/` | i moduli: configurazione (`base`, `look`, `search`, `code`, `keys`) e librerie di casa (`ocra`, `harpoon`, `tmux`, `bench`), i gusci dell'SDK (`sdk`, `commands`, `app`, `jira`, `stacks`) |
 | `test/` | i test delle librerie di casa, con ERT |
 | `cmd/scalpello-sessionizer/` | il sessionizer, in Go |
+| `cmd/scalpello-mcp/` | il ponte fra un agente e un Emacs, in Go |
 | `tmux/` | il frammento di configurazione per tmux |
 | `doc/` | il sito, in [Scribble](https://docs.racket-lang.org/scribble/) |
 | `sdk/` | ciò che Emacs offre, detto con i tipi di bottega: dati, posizioni, comandi, tasti |
@@ -137,6 +138,11 @@ Si chiede al mondo con un piano (`mestica/plan.rkt`): che cosa chiedere, in che 
 di ogni risposta e di ogni rifiuto, con il seguito scritto come funzione di bottega. Il guscio lo segue
 chiedendo a Emacs soltanto ciò che chiede. Del cambio di un'opera è dimostrato, per ogni risposta, che
 il commit si chiede solo dopo una rilettura uguale a ciò che si voleva (D21).
+
+Un agente, come Claude, entra dalla stessa gabbia con il Model Context Protocol: `M-x scalpello-mcp-start`
+in un Emacs, e nel client MCP il comando `scalpello-mcp [NOME-DEL-DAEMON]`. Vede la pagina, preme i tasti
+che valgono, risponde alle domande; niente `eval`, niente file. Sulla pagina delle opere `c` su un
+componente cambia ciò che è dichiarato in git, con la conferma e lo stesso piano dimostrato (D22).
 
 Nessuna applicazione aspetta: un piano finisce dopo, con un messaggio, e ciò che si vuole sapere
 del mondo si ascolta invece di richiederlo. Si ascolta solo ciò che Emacs offre (il `revert-buffer` del

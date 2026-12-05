@@ -152,7 +152,7 @@
 
 (defun scalpello-limes-core-from-readings (a_96)
   (let* ((s_97 a_96))
-    (scalpello-limes-core--from-readings/match5869
+    (scalpello-limes-core--from-readings/match5901
       s_97
       (scalpello-limes-core--all-of
         (lambda (a_98) (scalpello-limes-core-reading-from a_98))
@@ -390,7 +390,7 @@
   (let* ((s_177 a_174) (s_178 a_175) (s_179 a_176))
     (cons
       (scalpello-limes-core--plain (scalpello-limes-core-signal-name s_177))
-      (scalpello-limes-core--signal-cells/match6192 s_177 s_178 s_179 s_179 s_178))))
+      (scalpello-limes-core--signal-cells/match6224 s_177 s_178 s_179 s_179 s_178))))
 
 (defun scalpello-limes-core-signal-items (a_180 a_181)
   (let* ((s_182 a_180) (s_183 a_181))
@@ -689,7 +689,7 @@
 
 (defun scalpello-limes-core-headline (a_335)
   (let* ((s_336 a_335))
-    (scalpello-limes-core--headline/match6907
+    (scalpello-limes-core--headline/match6939
       s_336
       (scalpello-limes-core-Model.readings s_336)
       (scalpello-limes-core-Model.trouble s_336))))
@@ -977,11 +977,11 @@
           (scalpello-limes-core--all-of s_511 s_513))))
     (t nil)))
 
-(defun scalpello-limes-core--from-readings/match5869 (_a_517 a_518)
+(defun scalpello-limes-core--from-readings/match5901 (_a_517 a_518)
   (cond
     ((null a_518) (list 'not-understood))
     ((consp a_518) (let* ((s_521 (car a_518))) (list 'arrived s_521)))
-    (t (error "bottega: from-readings/match5869 has no case for these arguments"))))
+    (t (error "bottega: from-readings/match5901 has no case for these arguments"))))
 
 (defun scalpello-limes-core--on-revert (a_522)
   (let* ((s_523 a_522)) (list 'listen s_523 "emacs/revert" nil)))
@@ -1028,7 +1028,7 @@
 (defun scalpello-limes-core--plain (a_556)
   (let* ((s_557 a_556)) (list 'span (list 'neutral) s_557)))
 
-(defun scalpello-limes-core--signal-cells/match6192 (a_558 _a_559 _a_560 a_561 a_562)
+(defun scalpello-limes-core--signal-cells/match6224 (a_558 _a_559 _a_560 a_561 a_562)
   (cond
     ((null a_561) (cons (scalpello-limes-core--toned (list 'muted) "not measured") nil))
     ((and (consp a_561) (null a_562))
@@ -1044,7 +1044,7 @@
                 "limit "
                 (scalpello-limes-core-value-text s_571 s_575)))
             (cons (scalpello-limes-core-against s_575 s_574) nil)))))
-    (t (error "bottega: signal-cells/match6192 has no case for these arguments"))))
+    (t (error "bottega: signal-cells/match6224 has no case for these arguments"))))
 
 (defun scalpello-limes-core--same? (a_576 a_577)
   (let* ((s_578 a_576) (s_579 a_577))
@@ -1072,7 +1072,7 @@
 
 (defun scalpello-limes-core--+ (a_594 a_595) (+ a_594 a_595))
 
-(defun scalpello-limes-core--headline/match6907 (a_596 a_597 a_598)
+(defun scalpello-limes-core--headline/match6939 (a_596 a_597 a_598)
   (cond
     ((and (null a_597) (null a_598))
       (scalpello-limes-core--toned (list 'muted) "Limes: reading..."))
@@ -1102,7 +1102,7 @@
               (scalpello-limes-core-standings-of s_604 s_605)
               s_605)
             (scalpello-limes-core--concat " (stale: " (scalpello-limes-core--concat s_606 ")"))))))
-    (t (error "bottega: headline/match6907 has no case for these arguments"))))
+    (t (error "bottega: headline/match6939 has no case for these arguments"))))
 
 (defun scalpello-limes-core--lay-out (a_607)
   (let* ((s_609 a_607))

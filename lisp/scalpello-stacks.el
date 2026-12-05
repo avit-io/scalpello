@@ -271,12 +271,6 @@ Each stack is looked at on all the clusters together."
 
 ;;;; Changing: judge, write, read back, and only then commit
 
-(defun scalpello-stacks--in-words (new)
-  "The declared state NEW, said in a few words for the commit message."
-  (if (stringp (nth 1 new))
-      (format "paused (%s)" (nth 1 new))
-    (format "%d replicas of %s" (nth 1 new) (nth 0 new))))
-
 (defun scalpello-stacks--change-services (repo)
   "What the plan of a change may ask of REPO: each service a few lines of Emacs."
   (let ((file (lambda (cluster name) (scalpello-stacks--file repo cluster name)))
@@ -322,8 +316,8 @@ message."
   (scalpello-plan-now
    (scalpello-stacks-core-changing (scalpello-stacks-capabilities) cluster name
                                    (scalpello-plan-datum new)
-                                   (format "%s/%s: %s" cluster name
-                                           (scalpello-stacks--in-words new)))
+                                   (scalpello-stacks-view-core-change-message
+                                    cluster name (scalpello-plan-datum new)))
    (scalpello-stacks--change-services repo)))
 
 ;;;; The page: every stack on every cluster (core/stacks-view.rkt)
@@ -528,9 +522,11 @@ follows.  g reads everything again."
              (read-directory-name "Repository that declares the stacks: "))))
   (scalpello-app-start
    "*stacks*"
-   (scalpello-stacks-view-core-fleet)
+   (scalpello-stacks-view-core-fleet-for (scalpello-stacks-capabilities))
    `(("stacks/read" . ,(lambda (_arguments give refuse)
-                          (scalpello-stacks-read-all repo give refuse))))
+                          (scalpello-stacks-read-all repo give refuse)))
+     ;; c on a component: the same plan as `scalpello-stacks-change', asked from the page
+     ,@(scalpello-stacks--change-services repo))
    `(("stacks/declared"
       . ,(lambda (_arguments emit)
            (funcall scalpello-stacks-declared-watch-function repo emit)))

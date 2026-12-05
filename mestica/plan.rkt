@@ -29,6 +29,13 @@
 (claim then (∀ ((A Type) (B Type)) (→ (Cmd A) (Cmd B) (Cmd B))))
 (define (then a b) (bind a (λ (_) b)))
 
+; The answer, read as words: if it is not a text, the plan stops there.
+(claim worded (→ (Cmd Datum) (Cmd String)))
+(define (worded c)
+  (bind c (λ (d) (match d
+                   ((text s) (ret s))
+                   (_ (fail "an answer in words was expected"))))))
+
 ; §guard
 ; The answer is looked at before going on: if the check says no, the plan stops there, with why.
 (claim guard (∀ ((A Type) (B Type)) (→ (Cmd A) (→ A Bool) String (→ A (Cmd B)) (Cmd B))))
