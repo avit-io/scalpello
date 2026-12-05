@@ -1,7 +1,10 @@
 #lang racket/base
 ;; Piccoli attrezzi condivisi dalle pagine della documentazione.
 
-(require racket/runtime-path
+(require racket/file
+         racket/list
+         racket/runtime-path
+         racket/string
          scribble/manual
          scribble/core
          scribble/decode)
@@ -11,7 +14,17 @@
          tasto
          garzoncello
          bottega
-         logo)
+         logo
+         brano)
+
+;; Un brano di un file sorgente, così com'è: le righe fra «; §nome» e il «; §» che lo chiude.
+;; Il testo delle pagine non può allontanarsi dal codice: se il brano non c'è, il sito non si costruisce.
+(define (brano file nome)
+  (define righe (file->lines file))
+  (define dopo (member (string-append "; §" nome) righe))
+  (unless dopo (error 'brano "~a non ha un brano §~a" file nome))
+  (define-values (dentro _) (splitf-at (cdr dopo) (λ (r) (not (string-prefix? r "; §")))))
+  (verbatim (string-join dentro "\n")))
 
 ;; Il logo a puntini, disegnato da tools/logo.rkt.
 (define-runtime-path file-logo "logo.svg")

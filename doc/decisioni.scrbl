@@ -210,3 +210,29 @@ alla luce degli attriti annotati nel frattempo.
  #:conseguenze @elem{Un file generato nel repository, ricontrollato dal
    flake. La modifica dal vivo si perde per i pezzi portati in bottega, e
    le proprietà sulle stringhe chiedono un'altra rappresentazione.}]
+
+@decisione[#:numero 14
+ #:titolo "L'SDK fa il lavoro: luoghi con un nome, prove fatte una volta"
+ #:stato "provvisoria"
+ #:contesto @elem{Il primo strato dell'SDK metteva nel tipo di ogni
+   azione la taglia del buffer prima e dopo. Diceva il vero, ma il secondo
+   inserimento di un comando chiedeva a chi scriveva un lemma di
+   aritmetica: dieci righe di prova per un comando di quattro. Un SDK così
+   controlla e non aiuta.}
+ #:scelta @elem{Chi scrive un comando usa luoghi con un nome e modifiche
+   che parlano tutte del buffer osservato; non scrive numeri né prove.
+   L'SDK trova i posti, li porta dentro il testo, ordina i ritocchi dal
+   fondo verso la testa e controlla che non si pestino, e al guscio
+   consegna solo un piano con quella prova. Gli esempi si dimostrano su un
+   buffer finto. Dove l'SDK non può fare da sé c'è una porta sola,
+   @tt{scelto}, in cui chiede una posizione; e un controllo che fallisce
+   deve nominare ciò che non va.}
+ #:alternative @elem{@bold{Tenere le taglie nei tipi di superficie}:
+   garanzie più forti a ogni passo, pagate da chi scrive.
+   @bold{Togliere i tipi dalla superficie del tutto}: resterebbe Emacs
+   Lisp con un'altra sintassi, senza gli esempi dimostrati e senza i
+   rifiuti puliti.}
+ #:conseguenze @elem{Alcuni errori si scoprono quando il comando gira
+   (manca il segno, due modifiche sullo stesso tratto) e non quando lo si
+   scrive: il comando si rifiuta per intero e lo dice. Un comando non può
+   ancora guardare il testo.}]

@@ -13,6 +13,8 @@
 (require 'scalpello-ocra)
 (require 'scalpello-banco)
 (require 'scalpello-emacs)
+(require 'scalpello-emacs-prova)
+(require 'scalpello-comandi)
 (require 'scalpello-emacs-tasti)
 
 ;;;; Arpione
@@ -226,49 +228,91 @@ Dentro CORPO, `radice' è la cartella e i file a.el b.el c.el esistono."
       (should (stringp (nth 1 ricetta)))
       (should (memq (nth 2 ricetta) '(nil compila tmux))))))
 
-;;;; L'SDK: Emacs modellato in bottega (emacs/)
+;;;; L'SDK (emacs/) e i comandi scritti sopra (cuore/comandi.rkt)
 
-(ert-deftest scalpello-emacs-osserva ()
-  "Il buffer vero, visto dal cuore: le posizioni partono da 0."
+(defun scalpello-test--sul-vero (segnato comando)
+  "Esegue COMANDO in un buffer vero preparato da SEGNATO, come il buffer finto.
+In SEGNATO un | è il punto; due | sono il segno e il punto.  Restituisce il
+testo che resta, o \"rifiutato: …\" se il comando si rifiuta."
+  (let ((pezzi (split-string segnato (regexp-quote "|"))))
+    (with-temp-buffer
+      (insert (apply #'concat pezzi))
+      (pcase (length pezzi)
+        (2 (goto-char (1+ (length (nth 0 pezzi)))))
+        (3 (set-mark (1+ (length (nth 0 pezzi))))
+           (goto-char (+ 1 (length (nth 0 pezzi)) (length (nth 1 pezzi)))))
+        (_ (goto-char (point-min))))
+      (condition-case errore
+          (progn (scalpello-emacs-comando comando) (buffer-string))
+        (user-error (concat "rifiutato: " (downcase (cadr errore))))))))
+
+(ert-deftest scalpello-emacs-finto-e-vero-sono-d-accordo ()
+  "Ciò che bottega dimostra sul buffer finto è ciò che accade in Emacs.
+Per ogni caso: `prova', compilata da bottega, e il comando eseguito dal
+guscio su un buffer vero devono dare lo stesso testo."
+  (let ((casi
+         `((,(scalpello-comandi-cuore-avvolgi) "ciao |mondo|" "ciao (mondo)")
+           (,(scalpello-comandi-cuore-avvolgi) "|mondo| ciao" "(mondo) ciao")
+           (,(scalpello-comandi-cuore-avvolgi) "ciao |mondo"
+            "rifiutato: manca il segno: non c'è una regione")
+           (,(scalpello-comandi-cuore-intesta "titolo") "uno\nd|ue" "titolo\nuno\ndue")
+           (,(scalpello-comandi-cuore-commenta-riga) "(uno)\n(d|ue)\n(tre)" "(uno)\n;; (due)\n(tre)")
+           (,(scalpello-comandi-cuore-commenta-riga) "|" ";; ")
+           (,(scalpello-comandi-cuore-cancella-regione) "ab|cd|ef" "abef")
+           (,(scalpello-comandi-cuore-cancella-indietro) "abc|def" "abdef")
+           (,(scalpello-comandi-cuore-cancella-indietro) "|abc" "abc")
+           ;; due inserimenti nello stesso posto: nell'ordine in cui sono scritti
+           (((inserisci-a (qui) "1") (inserisci-a (qui) "2")) "a|b" "a12b")
+           ;; togliere un tratto e scrivere al suo inizio: prima si toglie
+           (((cancella-fra (inizio-riga) (fine-riga)) (inserisci-a (inizio-riga) "x")) "uno\nd|ue" "uno\nx")
+           ;; un inserimento dentro un tratto che si cancella: rifiutato, e il testo non cambia
+           (((cancella-fra (inizio-riga) (fine-riga)) (inserisci-a (qui) "x")) "ab|cd"
+            "rifiutato: due modifiche toccano lo stesso tratto"))))
+    (dolist (caso casi)
+      (pcase-let ((`(,comando ,segnato ,atteso) caso))
+        (should (equal (list segnato (scalpello-emacs-prova-prova comando segnato))
+                       (list segnato atteso)))
+        (should (equal (list segnato (scalpello-test--sul-vero segnato comando))
+                       (list segnato atteso)))))))
+
+(ert-deftest scalpello-emacs-il-punto-resta-al-suo-posto ()
   (with-temp-buffer
     (insert "abc def")
-    (goto-char 4)
-    (let ((b (scalpello-emacs-osserva)))
-      (should (eq (car b) 'buffer))
-      (should (equal (nth 2 b) 7))                ; la taglia
-      ;; il punto: (pos TAGLIA SCARTO PROVA), e la prova di (So (≤? 3 7)) è tt
-      (should (equal (nth 3 b) '(pos 7 3 (tt)))))))
+    (goto-char 5)
+    (scalpello-intesta "titolo")
+    (should (equal (buffer-string) "titolo\nabc def"))
+    (should (looking-at "def"))))
 
-(ert-deftest scalpello-emacs-intesta ()
+(ert-deftest scalpello-emacs-un-solo-annulla ()
+  "Le modifiche di un comando si annullano tutte insieme."
   (with-temp-buffer
-    (insert "abc def")
-    (scalpello-emacs-intesta "titolo")
-    (should (equal (buffer-string) "titolo\nabc def"))))
-
-(ert-deftest scalpello-emacs-cancella-regione ()
-  (with-temp-buffer
-    (insert "abc def")
-    (set-mark 1)
-    (goto-char 4)
-    (scalpello-emacs-cancella-regione)
-    (should (equal (buffer-string) " def")))
-  (with-temp-buffer
-    (insert "abc")
-    (let ((messaggi nil))
-      (cl-letf (((symbol-function 'message)
-                 (lambda (fmt &rest args) (push (apply #'format fmt args) messaggi))))
-        (scalpello-emacs-cancella-regione))
-      (should (equal (buffer-string) "abc"))
-      (should (equal messaggi '("Nessuna regione: manca il segno"))))))
+    (buffer-enable-undo)
+    (insert "ciao mondo")
+    (undo-boundary)
+    (set-mark 6) (goto-char 11)
+    (scalpello-avvolgi)
+    (should (equal (buffer-string) "ciao (mondo)"))
+    ;; un passo solo di annullamento le toglie tutte e due
+    (primitive-undo 1 buffer-undo-list)
+    (should (equal (buffer-string) "ciao mondo"))))
 
 (ert-deftest scalpello-emacs-ristretto ()
-  "In un buffer ristretto il cuore vede solo la parte visibile."
+  "In un buffer ristretto l'SDK vede solo la parte visibile."
   (with-temp-buffer
     (insert "uno\ndue\ntre")
     (narrow-to-region 5 8)
-    (scalpello-emacs-intesta ">")
+    (scalpello-intesta ">")
     (widen)
     (should (equal (buffer-string) "uno\n>\ndue\ntre"))))
+
+(ert-deftest scalpello-emacs-buffer-grande ()
+  "Le prove non si ricalcolano a run-time: un buffer grande non costa."
+  (with-temp-buffer
+    (dotimes (_ 20000) (insert "una riga di testo qualunque\n"))
+    (goto-char (point-max))
+    (scalpello-intesta "titolo")
+    (goto-char (point-min))
+    (should (looking-at "titolo\n"))))
 
 (ert-deftest scalpello-emacs-la-mappa-dimostrata-e-quella-vera ()
   "La mappa che bottega dimostra coerente è la mappa che Emacs usa."

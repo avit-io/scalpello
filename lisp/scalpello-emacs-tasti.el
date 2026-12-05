@@ -8,7 +8,7 @@
 ;; Theorems proved in the module, left out of the code:
 ;;   or-scambia : (Π ((x Bool)) (Π ((y Bool)) (≡ (or x y) (or y x))))
 ;;   conflitto-simmetrico : (Π ((a (List Tasto))) (Π ((b (List Tasto))) (≡ (in-conflitto? a b) (in-conflitto? b a))))
-;;   Mappa.coerente : (Π ((%r Mappa)) (So (senza-conflitti? (Mappa.legami %r))))
+;;   Mappa.coerente : (Π ((%r Mappa)) (≡ (urti (Mappa.legami %r)) nil))
 
 ;;; Code:
 
@@ -72,43 +72,54 @@
       (scalpello-emacs-tasti-prefisso? s_32 s_33)
       (scalpello-emacs-tasti-prefisso? s_33 s_32))))
 
-(defun scalpello-emacs-tasti-urta-qualcuno? (a_34 a_35)
+(defun scalpello-emacs-tasti-se-urta (a_34 a_35 a_36)
   (cond
-    ((null a_35) nil)
-    ((consp a_35)
-      (let* ((s_37 a_34) (s_38 (car a_35)) (s_39 (cdr a_35)))
-        (scalpello-emacs-tasti--or
-          (scalpello-emacs-tasti-in-conflitto? s_37 (scalpello-emacs-tasti-Legame.tasti s_38))
-          (scalpello-emacs-tasti-urta-qualcuno? s_37 s_39))))
-    (t (error "bottega: urta-qualcuno? has no case for these arguments"))))
+    (a_34 (let* ((s_37 a_35) (s_38 a_36)) (cons s_37 s_38)))
+    ((not a_34) (let* ((s_40 a_36)) s_40))
+    (t (error "bottega: se-urta has no case for these arguments"))))
 
-(defun scalpello-emacs-tasti-senza-conflitti? (a_40)
+(defun scalpello-emacs-tasti-urti-di (a_41 a_42)
   (cond
-    ((null a_40) t)
-    ((consp a_40)
-      (let* ((s_41 (car a_40)) (s_42 (cdr a_40)))
-        (scalpello-emacs-tasti--and
-          (scalpello-emacs-tasti--not
-            (scalpello-emacs-tasti-urta-qualcuno?
-              (scalpello-emacs-tasti-Legame.tasti s_41)
-              s_42))
-          (scalpello-emacs-tasti-senza-conflitti? s_42))))
-    (t (error "bottega: senza-conflitti? has no case for these arguments"))))
+    ((null a_42) nil)
+    ((consp a_42)
+      (let* ((s_44 a_41) (s_45 (car a_42)) (s_46 (cdr a_42)))
+        (scalpello-emacs-tasti-se-urta
+          (scalpello-emacs-tasti-in-conflitto?
+            (scalpello-emacs-tasti-Legame.tasti s_44)
+            (scalpello-emacs-tasti-Legame.tasti s_45))
+          (scalpello-emacs-tasti--concat
+            (scalpello-emacs-tasti-descrivi-sequenza (scalpello-emacs-tasti-Legame.tasti s_44))
+            (scalpello-emacs-tasti--concat
+              " urta "
+              (scalpello-emacs-tasti-descrivi-sequenza
+                (scalpello-emacs-tasti-Legame.tasti s_45))))
+          (scalpello-emacs-tasti-urti-di s_44 s_46))))
+    (t (error "bottega: urti-di has no case for these arguments"))))
 
-(defun scalpello-emacs-tasti-lega (a_43 a_44)
-  (let* ((s_45 a_43) (s_46 a_44)) (list 'legame s_45 s_46)))
+(defun scalpello-emacs-tasti-urti (a_47)
+  (cond
+    ((null a_47) nil)
+    ((consp a_47)
+      (let* ((s_48 (car a_47)) (s_49 (cdr a_47)))
+        (scalpello-emacs-tasti--++
+          (scalpello-emacs-tasti-urti-di s_48 s_49)
+          (scalpello-emacs-tasti-urti s_49))))
+    (t (error "bottega: urti has no case for these arguments"))))
 
-(defun scalpello-emacs-tasti-cz (a_47)
-  (let* ((s_48 a_47))
-    (cons (scalpello-emacs-tasti-ctrl "z") (cons (scalpello-emacs-tasti-semplice s_48) nil))))
+(defun scalpello-emacs-tasti-lega (a_50 a_51)
+  (let* ((s_52 a_50) (s_53 a_51)) (list 'legame s_52 s_53)))
 
-(defun scalpello-emacs-tasti-czp (a_49)
-  (let* ((s_50 a_49))
+(defun scalpello-emacs-tasti-cz (a_54)
+  (let* ((s_55 a_54))
+    (cons (scalpello-emacs-tasti-ctrl "z") (cons (scalpello-emacs-tasti-semplice s_55) nil))))
+
+(defun scalpello-emacs-tasti-czp (a_56)
+  (let* ((s_57 a_56))
     (cons
       (scalpello-emacs-tasti-ctrl "z")
       (cons
         (scalpello-emacs-tasti-semplice "p")
-        (cons (scalpello-emacs-tasti-semplice s_50) nil)))))
+        (cons (scalpello-emacs-tasti-semplice s_57) nil)))))
 
 (defun scalpello-emacs-tasti-scalpello ()
   (list
@@ -175,95 +186,113 @@
                                         "consult-buffer")
                                       (cons
                                         (scalpello-emacs-tasti-lega
-                                          (cons (scalpello-emacs-tasti-meta "1") nil)
-                                          "scalpello-arpione-vai-1")
+                                          (scalpello-emacs-tasti-cz "(")
+                                          "scalpello-avvolgi")
                                         (cons
                                           (scalpello-emacs-tasti-lega
-                                            (cons (scalpello-emacs-tasti-meta "2") nil)
-                                            "scalpello-arpione-vai-2")
+                                            (scalpello-emacs-tasti-cz ";")
+                                            "scalpello-commenta-riga")
                                           (cons
                                             (scalpello-emacs-tasti-lega
-                                              (cons (scalpello-emacs-tasti-meta "3") nil)
-                                              "scalpello-arpione-vai-3")
+                                              (cons (scalpello-emacs-tasti-meta "1") nil)
+                                              "scalpello-arpione-vai-1")
                                             (cons
                                               (scalpello-emacs-tasti-lega
-                                                (cons (scalpello-emacs-tasti-meta "4") nil)
-                                                "scalpello-arpione-vai-4")
+                                                (cons (scalpello-emacs-tasti-meta "2") nil)
+                                                "scalpello-arpione-vai-2")
                                               (cons
                                                 (scalpello-emacs-tasti-lega
-                                                  (cons
-                                                    (scalpello-emacs-tasti-ctrl "x")
-                                                    (cons (scalpello-emacs-tasti-ctrl "b") nil))
-                                                  "ibuffer")
+                                                  (cons (scalpello-emacs-tasti-meta "3") nil)
+                                                  "scalpello-arpione-vai-3")
                                                 (cons
                                                   (scalpello-emacs-tasti-lega
-                                                    (cons
-                                                      (scalpello-emacs-tasti-ctrl "x")
-                                                      (cons
-                                                        (scalpello-emacs-tasti-semplice "b")
-                                                        nil))
-                                                    "consult-buffer")
+                                                    (cons (scalpello-emacs-tasti-meta "4") nil)
+                                                    "scalpello-arpione-vai-4")
                                                   (cons
                                                     (scalpello-emacs-tasti-lega
                                                       (cons
-                                                        (scalpello-emacs-tasti-meta "y")
-                                                        nil)
-                                                      "consult-yank-pop")
-                                                    nil))))))))))))))))))))))))
-    (list 'tt)))
+                                                        (scalpello-emacs-tasti-ctrl "x")
+                                                        (cons
+                                                          (scalpello-emacs-tasti-ctrl "b")
+                                                          nil))
+                                                      "ibuffer")
+                                                    (cons
+                                                      (scalpello-emacs-tasti-lega
+                                                        (cons
+                                                          (scalpello-emacs-tasti-ctrl "x")
+                                                          (cons
+                                                            (scalpello-emacs-tasti-semplice "b")
+                                                            nil))
+                                                        "consult-buffer")
+                                                      (cons
+                                                        (scalpello-emacs-tasti-lega
+                                                          (cons
+                                                            (scalpello-emacs-tasti-meta "y")
+                                                            nil)
+                                                          "consult-yank-pop")
+                                                        nil))))))))))))))))))))))))))
+    (list 'refl nil)))
 
-(defun scalpello-emacs-tasti-Legame.comando (a_51)
+(defun scalpello-emacs-tasti-Legame.comando (a_58)
   (cond
-    ((and (consp a_51) (eq (car a_51) 'legame)) (let* ((s_53 (nth 2 a_51))) s_53))
+    ((and (consp a_58) (eq (car a_58) 'legame)) (let* ((s_60 (nth 2 a_58))) s_60))
     (t (error "bottega: Legame.comando has no case for these arguments"))))
 
-(defun scalpello-emacs-tasti-Legame.tasti (a_54)
+(defun scalpello-emacs-tasti-Legame.tasti (a_61)
   (cond
-    ((and (consp a_54) (eq (car a_54) 'legame)) (let* ((s_55 (nth 1 a_54))) s_55))
+    ((and (consp a_61) (eq (car a_61) 'legame)) (let* ((s_62 (nth 1 a_61))) s_62))
     (t (error "bottega: Legame.tasti has no case for these arguments"))))
 
-(defun scalpello-emacs-tasti-Mappa.legami (a_57)
+(defun scalpello-emacs-tasti-Mappa.legami (a_64)
   (cond
-    ((and (consp a_57) (eq (car a_57) 'mappa)) (let* ((s_58 (nth 1 a_57))) s_58))
+    ((and (consp a_64) (eq (car a_64) 'mappa)) (let* ((s_65 (nth 1 a_64))) s_65))
     (t (error "bottega: Mappa.legami has no case for these arguments"))))
 
-(defun scalpello-emacs-tasti-Tasto.ctrl (a_60)
+(defun scalpello-emacs-tasti-Tasto.ctrl (a_67)
   (cond
-    ((and (consp a_60) (eq (car a_60) 'tasto)) (let* ((s_61 (nth 1 a_60))) s_61))
+    ((and (consp a_67) (eq (car a_67) 'tasto)) (let* ((s_68 (nth 1 a_67))) s_68))
     (t (error "bottega: Tasto.ctrl has no case for these arguments"))))
 
-(defun scalpello-emacs-tasti-Tasto.lettera (a_64)
+(defun scalpello-emacs-tasti-Tasto.lettera (a_71)
   (cond
-    ((and (consp a_64) (eq (car a_64) 'tasto)) (let* ((s_67 (nth 3 a_64))) s_67))
+    ((and (consp a_71) (eq (car a_71) 'tasto)) (let* ((s_74 (nth 3 a_71))) s_74))
     (t (error "bottega: Tasto.lettera has no case for these arguments"))))
 
-(defun scalpello-emacs-tasti-Tasto.meta (a_68)
+(defun scalpello-emacs-tasti-Tasto.meta (a_75)
   (cond
-    ((and (consp a_68) (eq (car a_68) 'tasto)) (let* ((s_70 (nth 2 a_68))) s_70))
+    ((and (consp a_75) (eq (car a_75) 'tasto)) (let* ((s_77 (nth 2 a_75))) s_77))
     (t (error "bottega: Tasto.meta has no case for these arguments"))))
 
 (defun scalpello-emacs-tasti--concat (a b) (concat a b))
 
-(defun scalpello-emacs-tasti--same? (a_74 a_75)
-  (let* ((s_76 a_74) (s_77 a_75))
-    (scalpello-emacs-tasti--not (scalpello-emacs-tasti--distinct? s_76 s_77))))
+(defun scalpello-emacs-tasti--same? (a_81 a_82)
+  (let* ((s_83 a_81) (s_84 a_82))
+    (scalpello-emacs-tasti--not (scalpello-emacs-tasti--distinct? s_83 s_84))))
 
-(defun scalpello-emacs-tasti--and (a_78 a_79)
+(defun scalpello-emacs-tasti--and (a_85 a_86)
   (cond
-    (a_78 (let* ((s_80 a_79)) s_80))
-    ((not a_78) nil)
+    (a_85 (let* ((s_87 a_86)) s_87))
+    ((not a_85) nil)
     (t (error "bottega: and has no case for these arguments"))))
 
-(defun scalpello-emacs-tasti--or (a_82 a_83)
+(defun scalpello-emacs-tasti--or (a_89 a_90)
   (cond
-    (a_82 t)
-    ((not a_82) (let* ((s_85 a_83)) s_85))
+    (a_89 t)
+    ((not a_89) (let* ((s_92 a_90)) s_92))
     (t (error "bottega: or has no case for these arguments"))))
 
-(defun scalpello-emacs-tasti--not (a_86)
-  (cond (a_86 nil) ((not a_86) t) (t (error "bottega: not has no case for these arguments"))))
+(defun scalpello-emacs-tasti--++ (a_93 a_94)
+  (cond
+    ((null a_93) (let* ((s_96 a_94)) s_96))
+    ((consp a_93)
+      (let* ((s_98 (car a_93)) (s_99 (cdr a_93)) (s_100 a_94))
+        (cons s_98 (scalpello-emacs-tasti--++ s_99 s_100))))
+    (t (error "bottega: ++ has no case for these arguments"))))
 
 (defun scalpello-emacs-tasti--distinct? (a b) (not (string= a b)))
+
+(defun scalpello-emacs-tasti--not (a_103)
+  (cond (a_103 nil) ((not a_103) t) (t (error "bottega: not has no case for these arguments"))))
 
 (provide 'scalpello-emacs-tasti)
 ;;; scalpello-emacs-tasti.el ends here

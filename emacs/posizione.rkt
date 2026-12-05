@@ -1,10 +1,12 @@
 #lang bottega
-; Le posizioni di un buffer, e le regioni.
+; Il pavimento dell'SDK: le posizioni di un buffer, e le regioni.
 ;
-; Emacs mette le posizioni fra i caratteri e le conta da 1: un buffer di n caratteri ne ha n+1, da 1
-; (prima del primo carattere) a n+1 (dopo l'ultimo). Qui si contano da 0, come scarti dall'inizio:
-; (Pos n) è uno scarto che non va oltre la fine, e la prova sta dentro la posizione. Il guscio, in
-; Emacs Lisp, aggiunge (point-min) quando la usa.
+; Emacs mette le posizioni fra i caratteri e le conta da 1. Qui si contano da 0, come scarti
+; dall'inizio: (Pos n) è uno scarto in un buffer di n caratteri, con dentro la prova che non va oltre
+; la fine. Il guscio, in Emacs Lisp, aggiunge (point-min) quando la usa.
+;
+; Chi scrive comandi quasi non vede questo modulo: usa i luoghi con un nome di comando.rkt. Qui
+; stanno le prove, fatte una volta, e gli attrezzi che danno una posizione senza chiederne altre.
 
 ; --- decidere: un booleano, e la prova di quello che dice ---
 
@@ -45,12 +47,24 @@
 (claim fine (Π ((n Nat)) (Pos n)))
 (define (fine n) (pos n (≤?-riflessivo n)))
 
-; Al confine: da Emacs arriva un numero, e diventa una posizione solo se lo è.
-(claim posizione? (Π ((n Nat) (o Nat)) (Maybe (Pos n))))
-(define (posizione? n o)
-  (decidi (≤? o n)
-          (λ (d) (just (pos o d)))
-          (λ (_) nothing)))
+; --- gli attrezzi: una posizione, senza niente da dimostrare ---
+
+(claim entro-se (Π ((c Bool) (o Nat) (n Nat)) (→ (→ (So c) (So (≤? o n))) (So (≤? (if c o n) n)))))
+(define (entro-se c o n h)
+  (match c
+    (true (h tt))
+    (false (≤?-riflessivo n))))
+
+; Un numero qualunque, portato dentro il testo: se va oltre la fine, è la fine.
+(claim entro (Π ((n Nat) (o Nat)) (Pos n)))
+(define (entro n o) (pos (if (≤? o n) o n) (entro-se (≤? o n) o n (λ (d) d))))
+
+; k caratteri prima, o dopo: all'inizio e alla fine ci si ferma.
+(claim indietro (Π ((n Nat) (k Nat)) (→ (Pos n) (Pos n))))
+(define (indietro n k p) (entro n (∸ (Pos.scarto p) k)))
+
+(claim avanti (Π ((n Nat) (k Nat)) (→ (Pos n) (Pos n))))
+(define (avanti n k p) (entro n (+ (Pos.scarto p) k)))
 
 ; --- regioni ---
 
@@ -77,6 +91,8 @@
   (+-∸ (Pos.scarto (Regione.a r)) (Pos.scarto (Regione.da r))
        (≤-from (Pos.scarto (Regione.da r)) (Pos.scarto (Regione.a r)) (Regione.ordine r))))
 
-; Un fatto, calcolando: in un buffer di 10 caratteri, 11 non è una posizione.
-(claim oltre (≡ (posizione? 10 11) nothing))
+; Due fatti, calcolando: in un buffer di 10 caratteri, 11 portato dentro è 10, e 4 resta 4.
+(claim oltre (≡ (Pos.scarto (entro 10 11)) 10))
 (define oltre auto)
+(claim dentro (≡ (Pos.scarto (entro 10 4)) 4))
+(define dentro auto)

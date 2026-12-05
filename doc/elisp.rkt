@@ -28,7 +28,7 @@
 (let* ((testo (with-temp-buffer (insert-file-contents (car command-line-args-left)) (buffer-string)))
        (pos 0))
   (setq command-line-args-left nil)
-  (dolist (m '(scalpello-arpione-cuore scalpello-arpione scalpello-tmux scalpello-ocra scalpello-banco scalpello-emacs)) (require m))
+  (dolist (m '(scalpello-arpione-cuore scalpello-arpione scalpello-tmux scalpello-ocra scalpello-banco scalpello-emacs scalpello-emacs-prova scalpello-comandi)) (require m))
   (while (string-match "[^ \t\n]" testo pos)
     (let* ((letto (read-from-string testo pos))
            (sorgente (string-trim (substring testo pos (cdr letto))))

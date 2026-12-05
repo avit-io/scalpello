@@ -8,8 +8,10 @@
 ;; Theorems proved in the module, left out of the code:
 ;;   ≤?-riflessivo : (Π ((n Nat)) (So (≤? n n)))
 ;;   ≤?-totale : (Π ((a Nat)) (Π ((b Nat)) (→ (So (not (≤? a b))) (So (≤? b a)))))
+;;   entro-se : (Π ((c Bool)) (Π ((o Nat)) (Π ((n Nat)) (→ (→ (So c) (So (≤? o n))) (So (≤? (if c o n) n))))))
 ;;   ricompone : (Π ((n Nat)) (Π ((r (Regione n))) (≡ (+ (Pos.scarto (Regione.da r)) (ampiezza n r)) (Pos.scarto (Regione.a r)))))
-;;   oltre : (≡ (posizione? 10 11) nothing)
+;;   oltre : (≡ (Pos.scarto (entro 10 11)) 10)
+;;   dentro : (≡ (Pos.scarto (entro 10 4)) 4)
 ;;   Pos.dentro : (∀ ((n Nat)) (Π ((%r (Pos n))) (So (≤? (Pos.scarto %r) n))))
 ;;   Regione.ordine : (∀ ((n Nat)) (Π ((%r (Regione n))) (So (≤? (Pos.scarto (Regione.da %r)) (Pos.scarto (Regione.a %r))))))
 
@@ -25,75 +27,63 @@
   (let* ((s_11 a_10)) (list 'pos s_11 0 (list 'tt))))
 
 (defun scalpello-emacs-posizione-fine (a_12)
-  (let* ((s_13 a_12)) (list 'pos s_13 s_13 (scalpello-emacs-posizione--≤?-riflessivo s_13))))
+  (let* ((s_13 a_12)) (list 'pos s_13 s_13 (list 'tt))))
 
-(defun scalpello-emacs-posizione-posizione? (a_14 a_15)
+(defun scalpello-emacs-posizione-entro (a_14 a_15)
   (let* ((s_16 a_14) (s_17 a_15))
-    (scalpello-emacs-posizione-decidi
-      (scalpello-emacs-posizione--≤? s_17 s_16)
-      (lambda (d_18) (list (list 'pos s_16 s_17 d_18)))
-      (lambda (_x_19) nil))))
+    (list 'pos s_16 (if (scalpello-emacs-posizione--≤? s_17 s_16) s_17 s_16) (list 'tt))))
 
-(defun scalpello-emacs-posizione-regione-fra (a_20 a_21 a_22)
-  (let* ((s_23 a_20) (s_24 a_21) (s_25 a_22))
+(defun scalpello-emacs-posizione-indietro (a_18 a_19 a_20)
+  (let* ((s_21 a_18) (s_22 a_19) (s_23 a_20))
+    (scalpello-emacs-posizione-entro
+      s_21
+      (scalpello-emacs-posizione--∸ (scalpello-emacs-posizione-Pos.scarto s_21 s_23) s_22))))
+
+(defun scalpello-emacs-posizione-avanti (a_24 a_25 a_26)
+  (let* ((s_27 a_24) (s_28 a_25) (s_29 a_26))
+    (scalpello-emacs-posizione-entro
+      s_27
+      (scalpello-emacs-posizione--+ (scalpello-emacs-posizione-Pos.scarto s_27 s_29) s_28))))
+
+(defun scalpello-emacs-posizione-regione-fra (a_30 a_31 a_32)
+  (let* ((s_33 a_30) (s_34 a_31) (s_35 a_32))
     (scalpello-emacs-posizione-decidi
       (scalpello-emacs-posizione--≤?
-        (scalpello-emacs-posizione-Pos.scarto s_23 s_24)
-        (scalpello-emacs-posizione-Pos.scarto s_23 s_25))
-      (lambda (o_26) (list 'regione s_23 s_24 s_25 o_26))
-      (lambda (no_27)
-        (list
-          'regione
-          s_23
-          s_25
-          s_24
-          (scalpello-emacs-posizione--≤?-totale
-            (scalpello-emacs-posizione-Pos.scarto s_23 s_24)
-            (scalpello-emacs-posizione-Pos.scarto s_23 s_25)
-            no_27))))))
+        (scalpello-emacs-posizione-Pos.scarto s_33 s_34)
+        (scalpello-emacs-posizione-Pos.scarto s_33 s_35))
+      (lambda (o_36) (list 'regione s_33 s_34 s_35 o_36))
+      (lambda (_no_37) (list 'regione s_33 s_35 s_34 (list 'tt))))))
 
-(defun scalpello-emacs-posizione-ampiezza (a_28 a_29)
-  (let* ((s_30 a_28) (s_31 a_29))
+(defun scalpello-emacs-posizione-ampiezza (a_38 a_39)
+  (let* ((s_40 a_38) (s_41 a_39))
     (scalpello-emacs-posizione--∸
       (scalpello-emacs-posizione-Pos.scarto
-        s_30
-        (scalpello-emacs-posizione-Regione.a s_30 s_31))
+        s_40
+        (scalpello-emacs-posizione-Regione.a s_40 s_41))
       (scalpello-emacs-posizione-Pos.scarto
-        s_30
-        (scalpello-emacs-posizione-Regione.da s_30 s_31)))))
+        s_40
+        (scalpello-emacs-posizione-Regione.da s_40 s_41)))))
 
-(defun scalpello-emacs-posizione-Pos.scarto (_a_32 a_33)
+(defun scalpello-emacs-posizione-Pos.scarto (_a_42 a_43)
   (cond
-    ((and (consp a_33) (eq (car a_33) 'pos)) (let* ((s_35 (nth 2 a_33))) s_35))
+    ((and (consp a_43) (eq (car a_43) 'pos)) (let* ((s_45 (nth 2 a_43))) s_45))
     (t (error "bottega: Pos.scarto has no case for these arguments"))))
 
-(defun scalpello-emacs-posizione-Regione.a (_a_37 a_38)
+(defun scalpello-emacs-posizione-Regione.a (_a_47 a_48)
   (cond
-    ((and (consp a_38) (eq (car a_38) 'regione)) (let* ((s_41 (nth 3 a_38))) s_41))
+    ((and (consp a_48) (eq (car a_48) 'regione)) (let* ((s_51 (nth 3 a_48))) s_51))
     (t (error "bottega: Regione.a has no case for these arguments"))))
 
-(defun scalpello-emacs-posizione-Regione.da (_a_43 a_44)
+(defun scalpello-emacs-posizione-Regione.da (_a_53 a_54)
   (cond
-    ((and (consp a_44) (eq (car a_44) 'regione)) (let* ((s_46 (nth 2 a_44))) s_46))
+    ((and (consp a_54) (eq (car a_54) 'regione)) (let* ((s_56 (nth 2 a_54))) s_56))
     (t (error "bottega: Regione.da has no case for these arguments"))))
 
-(defun scalpello-emacs-posizione--≤?-riflessivo (a_49)
-  (cond
-    ((eql a_49 0) (list 'tt))
-    ((> a_49 0) (let* ((s_50 (1- a_49))) (scalpello-emacs-posizione--≤?-riflessivo s_50)))
-    (t (error "bottega: ≤?-riflessivo has no case for these arguments"))))
-
-(defun scalpello-emacs-posizione--≤? (a_51 a_52) (<= a_51 a_52))
-
-(defun scalpello-emacs-posizione--≤?-totale (a_53 a_54 a_55)
-  (cond
-    ((and (> a_53 0) (eql a_54 0)) (list 'tt))
-    ((and (> a_53 0) (> a_54 0))
-      (let* ((s_58 (1- a_53)) (s_59 (1- a_54)) (s_60 a_55))
-        (scalpello-emacs-posizione--≤?-totale s_58 s_59 s_60)))
-    (t (error "bottega: ≤?-totale has no case for these arguments"))))
+(defun scalpello-emacs-posizione--≤? (a_59 a_60) (<= a_59 a_60))
 
 (defun scalpello-emacs-posizione--∸ (a_61 a_62) (max 0 (- a_61 a_62)))
+
+(defun scalpello-emacs-posizione--+ (a_63 a_64) (+ a_63 a_64))
 
 (provide 'scalpello-emacs-posizione)
 ;;; scalpello-emacs-posizione.el ends here

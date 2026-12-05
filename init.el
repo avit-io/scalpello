@@ -18,6 +18,7 @@
 ;;     banco    ricette e quaderni per progetto
 ;;     emacs    il guscio dell'SDK: osserva il buffer, esegue ciò che il
 ;;              cuore decide (emacs/*.rkt, compilati in scalpello-emacs-*.el)
+;;     comandi  i comandi scritti sull'SDK (cuore/comandi.rkt)
 ;;
 ;; Le regole tra i moduli sono in doc/architettura.scrbl.
 ;;
@@ -44,7 +45,7 @@
 (require 'scalpello-arpione)
 (require 'scalpello-tmux)
 (require 'scalpello-banco)
-(require 'scalpello-emacs)      ; l'SDK: Emacs modellato in bottega
+(require 'scalpello-comandi)    ; i comandi scritti sull'SDK, in bottega
 (require 'scalpello-tasti)
 
 ;; Le librerie non fanno nulla quando vengono caricate: si accendono qui.

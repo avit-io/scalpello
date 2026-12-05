@@ -103,83 +103,32 @@ quindi ne ricontrolla tutte le prove, poi lo confronta con quello scritto:
 se qualcuno cambiasse a mano il codice compilato, o il cartone senza
 ricompilarlo, il controllo fallirebbe.
 
-@section{La natura di Emacs, in tipi}
+@section{Dal pezzo all'attrezzo}
 
-Un pezzo alla volta non basta: per scrivere comandi in bottega serve un
-modello di Emacs su cui lavorare. È l'SDK, nella cartella @tt{emacs/}, e
-il suo primo strato descrive le cose del @secref["primo-giorno"] come
-tipi.
+Un pezzo alla volta non basta: per scrivere in bottega comandi interi
+serve qualcosa su cui appoggiarsi, che conosca Emacs e faccia la parte
+ripetitiva del lavoro. È l'SDK, nella cartella @tt{emacs/}, e il capitolo
+@secref["comando"] lo insegna scrivendo un comando dall'inizio alla fine.
+Qui basta dire com'è fatto sotto.
 
-@tt{posizione.rkt} dice che cos'è una posizione: @tt{(Pos n)} è un posto
-in un buffer di @tt{n} caratteri, e porta dentro di sé la prova di non
-andare oltre la fine. Una @tt{(Regione n)} è una coppia di posizioni con
-la prova che sono in ordine, e il teorema @tt{ricompone} dice che
-l'inizio più l'ampiezza ridanno la fine. @tt{buffer.rkt} descrive il
-buffer come un record in cui il punto e il segno hanno un tipo che
-dipende dalla taglia: un buffer con il punto fuori dal testo non si può
-nemmeno scrivere. @tt{tasti.rkt} descrive tasti, sequenze e mappe, e una
-mappa porta con sé la prova che nessuna sua sequenza è il principio di
-un'altra; la mappa leader di Scalpello è scritta lì, e la sua prova la
-trova @tt{auto} calcolando.
+@tt{posizione.rkt} è il pavimento. @tt{(Pos n)} è un posto in un buffer di
+@tt{n} caratteri, e porta dentro di sé la prova di non andare oltre la
+fine; una @tt{(Regione n)} è una coppia di posizioni con la prova che sono
+in ordine. Lì stanno i teoremi fatti una volta per tutte (due posizioni si
+possono sempre ordinare; l'inizio più l'ampiezza ridanno la fine) e gli
+attrezzi che danno una posizione senza chiederne altre, come @tt{entro},
+che porta dentro il testo un numero qualunque.
 
-Il cuore di tutto è @tt{azione.rkt}. Un'azione porta un buffer da una
-taglia a un'altra, e il suo tipo lo dice:
+@tt{comando.rkt} è la superficie: i luoghi con un nome, le modifiche, e
+il lavoro per eseguirle. Ciò che arriva al guscio è un @tt{Piano}, cioè
+una lista di ritocchi con la prova che nessuno tocca il tratto di un
+altro; un comando che non passa quel controllo non arriva a Emacs.
+@tt{prova.rkt} è il buffer finto su cui gli esempi diventano fatti, e
+@tt{tasti.rkt} tiene le mappe, con la prova che i tasti non si urtano.
 
-@verbatim|{
-(data Azione : (→ Nat Nat Type)
-  (vai-a     : (∀ ((n Nat)) (→ (Pos n) (Azione n n))))
-  (segna     : (∀ ((n Nat)) (→ (Pos n) (Azione n n))))
-  (inserisci : (∀ ((n Nat)) (Π ((s String)) (Azione n (+ n (string-length s))))))
-  (cancella  : (∀ ((n Nat)) (Π ((r (Regione n))) (Azione n (∸ n (ampiezza n r)))))))
-
-(data Piano : (→ Nat Nat Type)
-  (fatto : (∀ ((n Nat)) (Piano n n)))
-  (poi   : (∀ ((a Nat) (b Nat) (c Nat)) (→ (Azione a b) (Piano b c) (Piano a c)))))
-}|
-
-Un piano è una fila di azioni in cui ognuna comincia dove finisce la
-precedente, e così una posizione usata a metà del piano è una posizione
-del buffer com'è in quel momento, non com'era all'inizio. Il tipo di un
-piano dice quanto sarà lungo il buffer alla fine. Se si scrive che
-inserire @tt{"ciao
-"} in testa a dieci caratteri ne lascia quattordici,
-il kernel risponde:
-
-@verbatim|{
-ciao-in-testa: fatto: expected (Piano 15 14), found (Piano 15 15)
-}|
-
-Un comando è una funzione da un @tt{Buffer} a un esito che parte dalla
-sua taglia: un piano da eseguire, un file da aprire, una parola da dire.
-Verso Emacs il piano diventa una lista di azioni grezze, senza taglie, e
-il teorema @tt{conserva} dice che nel passaggio non se ne perde e non se
-ne inventa nessuna. Il guscio, @tt{lisp/scalpello-emacs.el}, fa le due
-cose che il cuore non può fare: osserva il buffer vero, e i numeri
-diventano posizioni solo se lo sono; poi esegue ciò che il cuore ha
-deciso.
-
-@elisp|{
-(with-temp-buffer
-  (insert "abc def")
-  (scalpello-emacs-intesta "titolo")
-  (buffer-string))
-(with-temp-buffer
-  (insert "abc def")
-  (set-mark 1)
-  (goto-char 4)
-  (scalpello-emacs-cancella-regione)
-  (buffer-string))
-}|
-
-I test di Scalpello controllano anche il passo che lega il modello al
-mondo: per ogni legame della mappa dimostrata coerente in bottega, il
-tasto in Emacs porta davvero a quel comando. Se qualcuno cambiasse
-@tt{scalpello-tasti.el} senza cambiare il modello, o viceversa, il test
-lo direbbe.
-
-Questo è il primo strato: le cose di Emacs e le loro relazioni, con le
-prove. Le astrazioni sopra (comandi che combinano altri comandi, il
-progetto, le finestre) verranno dopo, appoggiate a questi tipi.
+Chi scrive un comando non vede quasi niente di tutto questo. È la regola
+con cui l'SDK è fatto: le prove le scrive l'SDK, e chi lo usa trova
+qualcosa che funziona già.
 
 @section{Che cosa si lascia}
 
@@ -195,7 +144,7 @@ e il piano del sessionizer.
 
 Si perde la modifica dal vivo. Una funzione scritta in Emacs Lisp si
 cambia e si rivaluta con @tasto{C-M-x}; una scritta in bottega si cambia
-nel cartone, si ricompila con la ricetta «ricompila il cuore» del banco,
+nel cartone, si ricompila con la ricetta «ricompila i cuori» del banco,
 e si ricarica.
 
 Le stringhe sono opache alla logica. @tt{same?} viene da fuori, e bottega

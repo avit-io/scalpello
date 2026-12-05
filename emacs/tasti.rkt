@@ -4,8 +4,11 @@
 ;
 ; Un tasto è una lettera con i suoi modificatori: C-x è x con Control, M-x è x con Meta. Una sequenza
 ; è una lista di tasti: C-x C-f sono due pressioni. Una mappa lega sequenze a comandi, e perché
-; funzioni nessuna sua sequenza può essere il principio di un'altra: se C-z fosse un comando,
-; C-z a non si potrebbe mai premere. La mappa porta con sé la prova che non succede.
+; funzioni nessuna sua sequenza può essere il principio di un'altra: se C-z p fosse un comando,
+; C-z p f non si potrebbe mai premere.
+;
+; Chi scrive una mappa non dimostra niente: scrive la lista e mette auto, e il kernel calcola gli
+; urti. Se ce ne sono, l'errore li nomina: «C-z p f urta C-z p».
 
 (record Tasto
   (ctrl Bool)
@@ -77,21 +80,36 @@
   (tasti (List Tasto))
   (comando String))             ; il comando, per nome: "project-find-file"
 
-(claim urta-qualcuno? (→ (List Tasto) (List Legame) Bool))
-(define (urta-qualcuno? ts ls)
-  (match ls
-    (nil false)
-    ((:: l resto) (or (in-conflitto? ts (Legame.tasti l)) (urta-qualcuno? ts resto)))))
+; Gli urti di un legame con quelli che lo seguono, detti a parole.
+; La chiamata a sé stessa è una sola, fuori dalla scelta: in bottega if è una funzione e il kernel
+; ne calcola tutti e due i rami, quindi una ricorsione in entrambi raddoppierebbe a ogni legame.
+(claim se-urta (→ Bool String (List String) (List String)))
+(define (se-urta c x xs)
+  (match c
+    (true (:: x xs))
+    (false xs)))
 
-(claim senza-conflitti? (→ (List Legame) Bool))
-(define (senza-conflitti? ls)
+(claim urti-di (→ Legame (List Legame) (List String)))
+(define (urti-di l ls)
   (match ls
-    (nil true)
-    ((:: l resto) (and (not (urta-qualcuno? (Legame.tasti l) resto)) (senza-conflitti? resto)))))
+    (nil nil)
+    ((:: m resto)
+     (se-urta (in-conflitto? (Legame.tasti l) (Legame.tasti m))
+              (concat (descrivi-sequenza (Legame.tasti l))
+                      (concat " urta " (descrivi-sequenza (Legame.tasti m))))
+              (urti-di l resto)))))
 
+(claim urti (→ (List Legame) (List String)))
+(define (urti ls)
+  (match ls
+    (nil nil)
+    ((:: l resto) (++ (urti-di l resto) (urti resto)))))
+
+; Una mappa: i suoi legami, e la prova che non si urtano. La prova è un'uguaglianza con la lista
+; vuota perché, quando fallisce, il kernel mostra la lista che ha trovato al suo posto.
 (record Mappa
   (legami (List Legame))
-  (coerente (So (senza-conflitti? legami))))
+  (coerente (≡ (urti legami) nil)))
 
 (claim lega (→ (List Tasto) String Legame))
 (define (lega ts c) (legame ts c))
@@ -123,6 +141,8 @@
          (lega (cz "u") "vundo")
          (lega (cz "g") "magit-status")
          (lega (cz "b") "consult-buffer")
+         (lega (cz "(") "scalpello-avvolgi")            ; scritti sull'SDK: cuore/comandi.rkt
+         (lega (cz ";") "scalpello-commenta-riga")
          (lega (:: (meta "1") nil) "scalpello-arpione-vai-1")
          (lega (:: (meta "2") nil) "scalpello-arpione-vai-2")
          (lega (:: (meta "3") nil) "scalpello-arpione-vai-3")
@@ -131,5 +151,5 @@
          (lega (:: (ctrl "x") (:: (semplice "b") nil)) "consult-buffer")
          (lega (:: (meta "y") nil) "consult-yank-pop"))
    auto))
-; Se a questa lista si aggiungesse (lega (cz "p") "…"), auto non troverebbe più la prova: C-z p
-; è il principio di C-z p f, e la mappa non si potrebbe scrivere.
+; Se a questa lista si aggiungesse (lega (cz "p") "…"), auto non troverebbe la prova e il kernel
+; direbbe quali sequenze si urtano: la mappa non si potrebbe scrivere.

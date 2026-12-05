@@ -18,11 +18,13 @@
         export HOME=''${TMPDIR:-/tmp} PLTCOLLECTS="${bottega}:"
         ${pkgs.racket}/bin/racket -l bottega/elisp -- ${modulo} ${nome}
       '';
-      # I moduli in bottega e il file Emacs Lisp che ne viene: il cuore dell'arpione e l'SDK.
-      cuori = [
-        { modulo = "cuore/arpione.rkt"; nome = "scalpello-arpione-cuore"; }
-      ] ++ map (m: { modulo = "emacs/${m}.rkt"; nome = "scalpello-emacs-${m}"; })
-        [ "posizione" "buffer" "tasti" "azione" ];
+      # I moduli in bottega e il file Emacs Lisp che ne viene: l'SDK (emacs/) e ciò che Scalpello
+      # ci scrive sopra (cuore/).
+      cuori =
+        map (m: { modulo = "emacs/${m}.rkt"; nome = "scalpello-emacs-${m}"; })
+          [ "posizione" "comando" "prova" "tasti" ]
+        ++ map (m: { modulo = "cuore/${m}.rkt"; nome = "scalpello-${m}-cuore"; })
+          [ "arpione" "comandi" ];
       ricompila-tutti = dest: pkgs.lib.concatMapStrings (c: ''
         ${compila-cuore c.modulo c.nome} > ${dest}/${c.nome}.el
       '') cuori;

@@ -39,7 +39,7 @@
       (let* ((s_14 a_11) (s_15 (car a_12)) (s_16 (cdr a_12)))
         (if (scalpello-arpione-cuore--same? s_14 s_15)
           (list 1)
-          (scalpello-arpione-cuore--posto/match877
+          (scalpello-arpione-cuore--posto/match887
             s_14
             s_15
             s_16
@@ -65,11 +65,11 @@
         (cons s_30 (scalpello-arpione-cuore--++ s_31 s_32))))
     (t (error "bottega: ++ has no case for these arguments"))))
 
-(defun scalpello-arpione-cuore--posto/match877 (_a_33 _a_34 _a_35 _a_36 a_37)
+(defun scalpello-arpione-cuore--posto/match887 (_a_33 _a_34 _a_35 _a_36 a_37)
   (cond
     ((null a_37) nil)
     ((consp a_37) (let* ((s_46 (car a_37))) (list (1+ s_46))))
-    (t (error "bottega: posto/match877 has no case for these arguments"))))
+    (t (error "bottega: posto/match887 has no case for these arguments"))))
 
 (defun scalpello-arpione-cuore--distinct? (a b) (not (string= a b)))
 

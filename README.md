@@ -61,7 +61,7 @@ mostra da sé che cosa contiene.
 | `tmux/` | il frammento di configurazione per tmux |
 | `doc/` | il sito, in [Scribble](https://docs.racket-lang.org/scribble/) |
 | `cuore/` | i pezzi scritti in bottega, con le loro prove |
-| `emacs/` | l'SDK: Emacs modellato in bottega |
+| `emacs/` | l'SDK: con che cosa si scrive un comando in bottega |
 | `tools/` | i colori presi da Ocra, e il logo, disegnato a puntini |
 | `nix/`, `flake.nix` | il pacchetto, il sito, i controlli |
 
@@ -75,15 +75,27 @@ si cancellano solo gli argomenti di tipo e i teoremi, che restano, con il loro e
 al file. Il resto dell'arpione, in Emacs Lisp, chiama le funzioni compilate.
 
 ```
-nix run .#cuore > lisp/scalpello-arpione-cuore.el    # ricontrolla le prove e ricompila
-make cuore BOTTEGA=../bottega                         # lo stesso, senza Nix
+nix run .#cuore              # ricontrolla le prove e ricompila tutto in lisp/
+make cuore BOTTEGA=../bottega # lo stesso, senza Nix
 ```
 
-Sopra c'è l'inizio di un SDK, in `emacs/`: Emacs modellato in bottega. Posizioni e regioni con la
-prova di stare nel testo, il buffer con il punto che dipende dalla taglia, tasti e mappe con la prova
-di essere coerenti (la mappa leader di Scalpello è dimostrata lì), azioni il cui tipo dice quanto
-sarà lungo il buffer dopo. Il guscio, `lisp/scalpello-emacs.el`, osserva il buffer vero ed esegue
-ciò che il cuore decide.
+Sopra c'è l'inizio di un SDK, in `emacs/`, per scrivere comandi di Emacs in bottega senza dimostrare
+niente: un comando è una lista di modifiche, e ogni modifica dice dove con un luogo che ha un nome.
+
+```racket
+(claim avvolgi Comando)
+(define avvolgi
+  (list (inserisci-a inizio-regione "(")
+        (inserisci-a fine-regione ")")))
+
+(claim avvolge (≡ (prova avvolgi "ciao |mondo|") "ciao (mondo)"))
+(define avvolge auto)
+```
+
+Le prime righe sono il comando; le ultime due un esempio che il kernel controlla facendo girare il
+comando su un buffer finto. Trovare i posti, ordinare le modifiche, controllare che non si pestino è
+lavoro dell'SDK, che le prove le ha fatte una volta. Il tutorial è nel sito, al capitolo «Il primo
+comando».
 
 Il backend è sul ramo `verso-emacs` di bottega.
 

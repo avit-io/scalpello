@@ -8,9 +8,11 @@ OCRA   ?= ../bottega/ocra/main.rkt
 # bottega, per compilare i cuori scritti in bottega (cuore/*.rkt) in Emacs Lisp.
 BOTTEGA ?= ../bottega
 
-CUORI    = lisp/scalpello-arpione-cuore.el lisp/scalpello-emacs-posizione.el lisp/scalpello-emacs-buffer.el \
-           lisp/scalpello-emacs-tasti.el lisp/scalpello-emacs-azione.el
-LIBRERIE = $(CUORI) lisp/scalpello-emacs.el lisp/scalpello-arpione.el lisp/scalpello-tmux.el lisp/scalpello-ocra.el lisp/scalpello-banco.el
+# I moduli scritti in bottega e compilati: non si toccano a mano (make cuore).
+CUORI    = lisp/scalpello-arpione-cuore.el lisp/scalpello-comandi-cuore.el lisp/scalpello-emacs-posizione.el \
+           lisp/scalpello-emacs-comando.el lisp/scalpello-emacs-prova.el lisp/scalpello-emacs-tasti.el
+LIBRERIE = $(CUORI) lisp/scalpello-emacs.el lisp/scalpello-comandi.el lisp/scalpello-arpione.el \
+           lisp/scalpello-tmux.el lisp/scalpello-ocra.el lisp/scalpello-banco.el
 
 .PHONY: test test-lisp test-go compila sito logo ocra cuore pulisci
 
@@ -45,13 +47,15 @@ ocra:
 	$(RACKET) tools/ocra-emacs.rkt $(OCRA) > lisp/scalpello-ocra-colori.eld
 
 # Ogni modulo in bottega: il kernel ne controlla le prove, poi diventa Emacs Lisp.
-#   cuore/arpione.rkt  → lisp/scalpello-arpione-cuore.el
-#   emacs/NOME.rkt     → lisp/scalpello-emacs-NOME.el   (l'SDK: Emacs modellato in bottega)
+#   emacs/NOME.rkt  → lisp/scalpello-emacs-NOME.el   l'SDK
+#   cuore/NOME.rkt  → lisp/scalpello-NOME-cuore.el   ciò che Scalpello ci scrive sopra
 BOTTEGA_RACKET = PLTCOLLECTS="$(abspath $(BOTTEGA)):" $(RACKET) -l bottega/elisp --
 cuore:
-	$(BOTTEGA_RACKET) cuore/arpione.rkt scalpello-arpione-cuore > lisp/scalpello-arpione-cuore.el
-	for m in posizione buffer tasti azione; do \
+	for m in posizione comando prova tasti; do \
 	  $(BOTTEGA_RACKET) emacs/$$m.rkt scalpello-emacs-$$m > lisp/scalpello-emacs-$$m.el || exit 1; \
+	done
+	for m in arpione comandi; do \
+	  $(BOTTEGA_RACKET) cuore/$$m.rkt scalpello-$$m-cuore > lisp/scalpello-$$m-cuore.el || exit 1; \
 	done
 
 pulisci:

@@ -20,6 +20,8 @@
 ;;               ricette       C-z r     scalpello-banco-ricetta
 ;;               quaderno      C-z q     scalpello-banco-quaderno
 ;;               chiaro/scuro  C-z o     scalpello-ocra-alterna
+;;               fra parentesi C-z (     scalpello-avvolgi
+;;               commenta riga C-z ;     scalpello-commenta-riga
 ;;
 ;; Questo è l'unico modulo che tocca la mappa globale.
 ;;
@@ -64,6 +66,9 @@
   "r" #'scalpello-banco-ricetta
   "R" #'recompile
   "q" #'scalpello-banco-quaderno
+  ;; comandi scritti sull'SDK, in bottega (cuore/comandi.rkt)
+  "(" #'scalpello-avvolgi
+  ";" #'scalpello-commenta-riga
   ;; aspetto
   "o" #'scalpello-ocra-alterna
   ;; strumenti

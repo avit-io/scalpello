@@ -86,10 +86,9 @@ init.el         ordina i moduli
  (list @tt{ocra} "i colori di Ocra come temi di Emacs" @elem{il file @tt{scalpello-ocra-colori.eld}})
  (list @tt{arpione-cuore} @elem{il cuore dell'arpione, scritto e dimostrato in bottega (@secref["cuore"])} "nulla: è compilato da bottega")
  (list @tt{arpione} "pochi file per progetto, e i salti" @elem{project.el, @tt{arpione-cuore}})
- (list @tt{emacs-…} @elem{l'SDK: Emacs modellato in bottega, posizioni, buffer, tasti, azioni (@secref["cuore"])} "nulla: sono compilati da bottega")
- (list @tt{emacs} "il guscio dell'SDK: osserva il buffer, esegue ciò che il cuore decide" @elem{@tt{emacs-buffer}, @tt{emacs-azione}})
- (list @tt{tmux} "sessionizer, finestre, testo verso la shell, appunti" "project.el")
- (list @tt{banco} "ricette e quaderni dei progetti" @elem{project.el, @tt{tmux}})
+ (list @tt{emacs-…} @elem{l'SDK, scritto in bottega: posizioni, luoghi e modifiche, il buffer finto, i tasti (@secref["comando"])} "nulla: sono compilati da bottega")
+ (list @tt{emacs} "il guscio dell'SDK: osserva il buffer, esegue i ritocchi che il cuore consegna" @elem{@tt{emacs-comando}})
+ (list @tt{comandi} @elem{i comandi scritti sull'SDK (@tt{cuore/comandi.rkt}), vestiti da comandi di Emacs} @elem{@tt{emacs}, @tt{comandi-cuore}})
  (list @tt{tasti} "la mappa leader e i salti dell'arpione" "tutti i precedenti")]
 
 @subsection{Regole tra i moduli}
