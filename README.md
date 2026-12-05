@@ -60,8 +60,25 @@ mostra da sé che cosa contiene.
 | `cmd/scalpello-sessionizer/` | il sessionizer, in Go |
 | `tmux/` | il frammento di configurazione per tmux |
 | `doc/` | il sito, in [Scribble](https://docs.racket-lang.org/scribble/) |
+| `cuore/` | i pezzi scritti in bottega, con le loro prove |
 | `tools/` | i colori presi da Ocra, e il logo, disegnato a puntini |
 | `nix/`, `flake.nix` | il pacchetto, il sito, i controlli |
+
+## Il cuore, in bottega
+
+Alcuni pezzi si scrivono in [bottega](https://github.com/avit-io/bottega), con i tipi dipendenti:
+le proposizioni sono tipi e le prove sono programmi, controllati dal kernel. Il primo è il cuore
+dell'arpione, `cuore/arpione.rkt`, dove si dimostra fra l'altro che l'arpione non cresce mai di più
+di un posto. bottega lo controlla e lo compila in Emacs Lisp (`lisp/scalpello-arpione-cuore.el`):
+si cancellano solo gli argomenti di tipo e i teoremi, che restano, con il loro enunciato, in testa
+al file. Il resto dell'arpione, in Emacs Lisp, chiama le funzioni compilate.
+
+```
+nix run .#cuore > lisp/scalpello-arpione-cuore.el    # ricontrolla le prove e ricompila
+make cuore BOTTEGA=../bottega                         # lo stesso, senza Nix
+```
+
+Il backend è sul ramo `verso-emacs` di bottega.
 
 ## Il sito
 

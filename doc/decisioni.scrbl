@@ -188,3 +188,25 @@ alla luce degli attriti annotati nel frattempo.
    sa già.}
  #:conseguenze @elem{File più lunghi. I commenti vanno tenuti veri come
    il codice: una revisione guarda anche quelli.}]
+
+@decisione[#:numero 13
+ #:titolo "Alcuni pezzi si scrivono in bottega, con le loro prove"
+ #:stato "provvisoria"
+ #:contesto @elem{Scalpello è scritto in Emacs Lisp, che non ha tipi e
+   non sa dimostrare niente. Per i pezzi in cui una proprietà conta si
+   vuole scrivere in una lingua come Pie, dove le proposizioni sono tipi e
+   le prove programmi, senza rinunciare a Curry–Howard.}
+ #:scelta @elem{Il cuore di un pezzo si scrive in bottega, in
+   @tt{cuore/}, con i suoi teoremi. bottega lo controlla e lo compila in
+   Emacs Lisp (@tt{bottega/elisp.rkt}, per ora sul ramo
+   @tt{verso-emacs}), cancellando soltanto gli argomenti di tipo e i
+   teoremi. Il guscio, che agisce su Emacs, resta in Emacs Lisp. Il primo
+   pezzo è il cuore dell'arpione.}
+ #:alternative @elem{@bold{Eseguire bottega accanto a Emacs}, in un
+   processo Racket interrogato a ogni comando: niente compilatore, ma un
+   processo da tenere vivo e un'attesa a ogni tasto. @bold{Scrivere Emacs
+   intero in bottega}: gli effetti dovrebbero entrare nella logica, e con
+   loro la possibilità di dimostrare.}
+ #:conseguenze @elem{Un file generato nel repository, ricontrollato dal
+   flake. La modifica dal vivo si perde per i pezzi portati in bottega, e
+   le proprietà sulle stringhe chiedono un'altra rappresentazione.}]

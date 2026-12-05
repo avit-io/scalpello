@@ -5,10 +5,12 @@ RACKET ?= racket
 RACO   ?= raco
 # Ocra, se bottega è clonata accanto: il sito prende i suoi colori; senza, esce con lo stile di Scribble.
 OCRA   ?= ../bottega/ocra/main.rkt
+# bottega, per compilare i cuori scritti in bottega (cuore/*.rkt) in Emacs Lisp.
+BOTTEGA ?= ../bottega
 
-LIBRERIE = lisp/scalpello-arpione.el lisp/scalpello-tmux.el lisp/scalpello-ocra.el lisp/scalpello-banco.el
+LIBRERIE = lisp/scalpello-arpione-cuore.el lisp/scalpello-arpione.el lisp/scalpello-tmux.el lisp/scalpello-ocra.el lisp/scalpello-banco.el
 
-.PHONY: test test-lisp test-go compila sito logo ocra pulisci
+.PHONY: test test-lisp test-go compila sito logo ocra cuore pulisci
 
 test: test-lisp test-go
 
@@ -39,6 +41,11 @@ logo:
 
 ocra:
 	$(RACKET) tools/ocra-emacs.rkt $(OCRA) > lisp/scalpello-ocra-colori.eld
+
+# Ogni cuore: bottega ne controlla le prove, poi lo compila in Emacs Lisp.
+cuore:
+	PLTCOLLECTS="$(abspath $(BOTTEGA)):" $(RACKET) -l bottega/elisp -- cuore/arpione.rkt scalpello-arpione-cuore \
+	  > lisp/scalpello-arpione-cuore.el
 
 pulisci:
 	rm -rf _build lisp/*.elc result

@@ -90,6 +90,16 @@ Dentro CORPO, `radice' è la cartella e i file a.el b.el c.el esistono."
     (with-current-buffer (scalpello-test--visita radice "c.el")
       (should-not (scalpello-arpione-indicatore)))))
 
+;;;; Il cuore dell'arpione, compilato da bottega
+
+(ert-deftest scalpello-arpione-cuore ()
+  "Le funzioni compilate parlano liste e numeri di Emacs."
+  (should (equal (scalpello-arpione-cuore-aggiungi "b.el" '("a.el")) '("a.el" "b.el")))
+  (should (equal (scalpello-arpione-cuore-aggiungi "a.el" '("a.el" "b.el")) '("a.el" "b.el")))
+  (should (equal (scalpello-arpione-cuore-aggiungi "a.el" nil) '("a.el")))   ; primo-posto
+  (should (equal (scalpello-arpione-cuore-posto "b.el" '("a.el" "b.el")) '(2)))
+  (should-not (scalpello-arpione-cuore-posto "c.el" '("a.el" "b.el"))))
+
 ;;;; tmux
 
 (ert-deftest scalpello-tmux-argomenti ()

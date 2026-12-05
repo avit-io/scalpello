@@ -9,8 +9,15 @@
 ;;                                 riordini o cancelli righe, poi C-c C-c
 ;; - `scalpello-arpione-vai-1'…4   saltano al file in quella posizione
 ;;
-;; Libreria: caricarla non cambia nulla; dipende solo da Emacs.
-;; Le liste vivono in un file `lisp-data' leggibile a mano.
+;; Libreria: caricarla non cambia nulla; dipende solo da Emacs e dal suo
+;; cuore.  Le liste vivono in un file `lisp-data' leggibile a mano.
+;;
+;; Il cuore — che cosa vuol dire aggiungere un file, dove sta un file —
+;; non è scritto qui: è in cuore/arpione.rkt, in bottega, insieme ai
+;; teoremi che lo riguardano (per esempio che l'arpione non cresce mai di
+;; più di un posto).  bottega lo controlla e lo compila in
+;; scalpello-arpione-cuore.el; questo file fa il resto: aprire i file,
+;; salvare le liste, il menu.
 ;;
 ;; Per chi comincia — che cosa si impara leggendo questo file:
 ;;
@@ -34,6 +41,7 @@
 (require 'project)
 (require 'seq)
 (require 'subr-x)
+(require 'scalpello-arpione-cuore)     ; compilato da cuore/arpione.rkt
 
 (defgroup scalpello-arpione nil
   "Salti rapidi tra pochi file per progetto."
@@ -121,12 +129,14 @@
   (let* ((radice (scalpello-arpione--radice))
          (file (or (scalpello-arpione--file-corrente radice)
                    (user-error "Arpione: il buffer non visita un file")))
-         (lista (scalpello-arpione-lista radice)))
-    (if (member file lista)
+         (lista (scalpello-arpione-lista radice))
+         ;; La decisione è del cuore, scritto e dimostrato in bottega.
+         (nuova (scalpello-arpione-cuore-aggiungi file lista)))
+    (if (equal nuova lista)
         (message "Arpione: %s è già al posto %d"
-                 file (1+ (seq-position lista file)))
-      (scalpello-arpione--imposta radice (append lista (list file)))
-      (message "Arpione: %s → %d" file (1+ (length lista))))))
+                 file (car (scalpello-arpione-cuore-posto file lista)))
+      (scalpello-arpione--imposta radice nuova)
+      (message "Arpione: %s → %d" file (length nuova)))))
 
 ;;;###autoload
 (defun scalpello-arpione-vai (n)
@@ -156,8 +166,9 @@
   (when buffer-file-name
     (when-let* ((radice (ignore-errors (scalpello-arpione--radice)))
                 (file (scalpello-arpione--file-corrente radice))
-                (posto (seq-position (scalpello-arpione-lista radice) file)))
-      (format "⚓%d" (1+ posto)))))
+                ;; Il cuore risponde (N) o nil: (just n) o nothing.
+                (posto (car (scalpello-arpione-cuore-posto file (scalpello-arpione-lista radice)))))
+      (format "⚓%d" posto))))
 
 ;;;; Menu: la lista come testo
 

@@ -2,9 +2,10 @@
   description = "Scalpello: Emacs già configurato, il banco di lavoro di garzoncello e bottega";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-  # Di bottega serve solo Ocra (ocra/main.rkt): i colori del tema Emacs, di tmux e della
-  # documentazione. Come sorgente, senza valutarne il flake.
-  inputs.bottega = { url = "github:avit-io/bottega"; flake = false; };
+  # Di bottega servono Ocra (ocra/main.rkt: i colori del tema, di tmux e del sito) e il backend
+  # Emacs Lisp (bottega/elisp.rkt: i cuori di cuore/). Come sorgente, senza valutarne il flake.
+  # ponytail: il ramo verso-emacs finché il backend non è su main.
+  inputs.bottega = { url = "github:avit-io/bottega/verso-emacs"; flake = false; };
 
   outputs = { self, nixpkgs, bottega }:
     let
@@ -12,6 +13,11 @@
       system = "x86_64-linux";
       pkgs = import nixpkgs { inherit system; overlays = [ self.overlays.default ]; };
       ocra = "${bottega}/ocra/main.rkt";
+      # bottega controlla le prove di un cuore e lo compila in Emacs Lisp.
+      compila-cuore = modulo: nome: ''
+        export HOME=$TMPDIR PLTCOLLECTS="${bottega}:"
+        ${pkgs.racket}/bin/racket -l bottega/elisp -- ${modulo} ${nome}
+      '';
     in
     {
       # Per chi vuole Scalpello nel proprio nixpkgs (NixOS, home-manager…).
@@ -34,6 +40,12 @@
       apps.${system} = {
         default = { type = "app"; program = "${pkgs.scalpello}/bin/scalpello"; };
         sessionizer = { type = "app"; program = "${pkgs.scalpello}/bin/scalpello-sessionizer"; };
+        # nix run .#cuore > lisp/scalpello-arpione-cuore.el → ricontrolla e ricompila il cuore
+        cuore = {
+          type = "app";
+          program = toString (pkgs.writeShellScript "scalpello-cuore"
+            (compila-cuore "cuore/arpione.rkt" "scalpello-arpione-cuore"));
+        };
         ocra = {
           type = "app";
           program = toString (pkgs.writeShellScript "scalpello-ocra" ''
@@ -66,6 +78,15 @@
           export HOME=$TMPDIR
           racket ${./tools/ocra-emacs.rkt} ${ocra} > generati.eld
           diff -u ${./lisp/scalpello-ocra-colori.eld} generati.eld
+          touch $out
+        '';
+
+        # Il cuore dell'arpione: bottega ne ricontrolla le prove e lo ricompila; il risultato deve
+        # essere quello nel repository.
+        cuore = pkgs.runCommand "scalpello-cuore-allineato" { } ''
+          cp -r ${./cuore} cuore
+          ${compila-cuore "cuore/arpione.rkt" "scalpello-arpione-cuore"} > generato.el
+          diff -u ${./lisp/scalpello-arpione-cuore.el} generato.el
           touch $out
         '';
 

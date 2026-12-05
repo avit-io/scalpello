@@ -84,7 +84,8 @@ init.el         ordina i moduli
  (list @tt{ricerca} "completamento, progetto, dired" "vertico, orderless, marginalia, consult")
  (list @tt{codice} "Racket, LSP, tree-sitter, git, l'ambiente del progetto" "racket-mode, eglot, envrc, magit e altri")
  (list @tt{ocra} "i colori di Ocra come temi di Emacs" @elem{il file @tt{scalpello-ocra-colori.eld}})
- (list @tt{arpione} "pochi file per progetto, e i salti" "project.el")
+ (list @tt{arpione-cuore} @elem{il cuore dell'arpione, scritto e dimostrato in bottega (@secref["cuore"])} "nulla: è compilato da bottega")
+ (list @tt{arpione} "pochi file per progetto, e i salti" @elem{project.el, @tt{arpione-cuore}})
  (list @tt{tmux} "sessionizer, finestre, testo verso la shell, appunti" "project.el")
  (list @tt{banco} "ricette e quaderni dei progetti" @elem{project.el, @tt{tmux}})
  (list @tt{tasti} "la mappa leader e i salti dell'arpione" "tutti i precedenti")]
