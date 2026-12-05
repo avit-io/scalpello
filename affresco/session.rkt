@@ -39,7 +39,8 @@
                   ((just (gives d)) (ok d))
                   ((just (refuses why)) (ko why))))
        ((bind c1 k) (against f c1 world (λ (a) (against f (k a) world ok ko)) ko))
-       ((recover c1 h) (against f c1 world ok (λ (why) (against f (h why) world ok ko))))))))
+       ((recover c1 h) (against f c1 world ok (λ (why) (against f (h why) world ok ko))))
+       ((at-once cs) (against f (each cs) world ok ko))))))
 
 (claim outcome-of (∀ ((Msg Type)) (→ (Cmd Msg) World (Maybe Msg))))
 (define (outcome-of c world)

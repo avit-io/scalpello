@@ -19,7 +19,7 @@
     ((and (consp a_5) (eq (car a_5) 'none)) (list nil))
     ((and (consp a_5) (eq (car a_5) 'cell) (consp (nth 1 a_5)) (eq (car (nth 1 a_5)) 'text))
       (let* ((s_6 (nth 1 (nth 1 a_5))) (s_7 (nth 2 a_5)))
-        (scalpello-sdk-request--texts-of/match1168
+        (scalpello-sdk-request--texts-of/match1187
           s_6
           s_7
           (list 'cell (list 'text s_6) s_7)
@@ -110,11 +110,11 @@
     ((and (consp a_108) (eq (car a_108) 'ran)) (let* ((s_110 (nth 2 a_108))) s_110))
     (t (error "bottega: Ran.output has no case for these arguments"))))
 
-(defun scalpello-sdk-request--texts-of/match1168 (a_111 _a_112 _a_113 a_114)
+(defun scalpello-sdk-request--texts-of/match1187 (a_111 _a_112 _a_113 a_114)
   (cond
     ((null a_114) nil)
     ((consp a_114) (let* ((s_118 a_111) (s_121 (car a_114))) (list (cons s_118 s_121))))
-    (t (error "bottega: texts-of/match1168 has no case for these arguments"))))
+    (t (error "bottega: texts-of/match1187 has no case for these arguments"))))
 
 (provide 'scalpello-sdk-request)
 ;;; scalpello-sdk-request.el ends here

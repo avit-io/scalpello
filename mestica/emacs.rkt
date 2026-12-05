@@ -34,3 +34,25 @@
 
 (claim posted (→ String (Cmd Datum)))
 (define (posted s) (ask (send-letter s)))
+
+(claim fetched (→ String (List Datum) (Cmd String)))
+(define (fetched url query) (read-as text-of "a body" (ask (get-url url query))))
+
+(claim number-of (→ Datum (Maybe Nat)))
+(define (number-of d)
+  (match d
+    ((number n) (just n))
+    (_ nothing)))
+
+(claim now-seconds (Cmd Nat))
+(define now-seconds (read-as number-of "a time" (ask clock)))
+
+(claim json-in (→ String (Cmd Datum)))
+(define (json-in s) (ask (parse-json s)))
+
+; The group of REGEXP in S, if it matches.
+(claim matched (→ String String (Cmd (Maybe String))))
+(define (matched regexp s) (as text-of (ask (match-regexp regexp s))))
+
+(claim sorted (→ (List String) (Cmd (List String))))
+(define (sorted ss) (read-as texts-of "a list of texts" (ask (sort-texts ss))))

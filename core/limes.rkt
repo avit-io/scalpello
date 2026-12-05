@@ -1,5 +1,6 @@
 #lang bottega
 (require bottega/lib/text "../sdk/position.rkt" "../sdk/datum.rkt" "../sdk/request.rkt" "../mestica/plan.rkt" "../affresco/app.rkt" "../mestica/boundary.rkt"
+         "../mestica/emacs.rkt" "../mestica/json.rkt" "../mestica/decimal.rkt"
          "../affresco/layout.rkt" "../affresco/session.rkt" "pledge.rkt")
 ; Limes: is everything well, and if not, where does it hurt?
 ;
@@ -212,13 +213,248 @@
 (claim listening (→ Model (List Subscription)))
 (define (listening _m) (list (on-revert "reload")))
 
-; Reading the edge is one plan: one request, its answer understood, or the reason it failed.
-(claim read-again (Order Message))
-(define read-again (asking (ask (call "limes/read" nil)) from-readings unreachable))
+; --- the edge, read from Prometheus ---
+
+; A probe: who guards the edge, and how Prometheus is asked about it. Each query answers an
+; instant vector with the label; «» is a signal the probe does not measure. %w in a query becomes
+; the window. The component, if not «», is a regexp with one group: it takes from the value of the
+; label the name the stacks know the component by («shop-checkout-80@kubernetes» → «checkout»).
+(record Probe
+  (name String)
+  (label String)
+  (rate String)
+  (errors String)
+  (duration String)
+  (component String))
+
+; Where Prometheus answers, the window every signal is computed over, the probes.
+(record Edge
+  (url String)
+  (window String)
+  (probes (List Probe)))
+
+(record Sample
+  (service String)
+  (value Decimal))
+
+(claim joined-by (→ String (List String) String))
+(define (joined-by sep ss)
+  (match ss
+    (nil "")
+    ((:: s rest) (match rest
+                   (nil s)
+                   (_ (concat s (concat sep (joined-by sep rest))))))))
+
+(claim maybe-cons (→ (Maybe Sample) (List Sample) (List Sample)))
+(define (maybe-cons m ss)
+  (match m
+    (nothing ss)
+    ((just x) (:: x ss))))
+
+(claim present (→ (List (Maybe Sample)) (List Sample)))
+(define (present ms)
+  (match ms
+    (nil nil)
+    ((:: m rest) (maybe-cons m (present rest)))))
+
+; What a sample is: its service, by the label, and its value, as Prometheus writes it.
+(record Raw
+  (name String)
+  (written String))
+
+(claim second-text (→ (Maybe (List Datum)) (Maybe String)))
+(define (second-text xs)
+  (match xs
+    ((just (:: _ (:: (text s) _))) (just s))
+    (_ nothing)))
+
+(claim raw-with (→ (Maybe Datum) (Maybe String) (Maybe Raw)))
+(define (raw-with name written)
+  (match* (name written)
+    (((just (text n)) (just w)) (just (raw n w)))
+    ((_ _) nothing)))
+
+(claim raw-from (→ String Datum (Maybe Raw)))
+(define (raw-from label d)
+  (raw-with (path (list "metric" label) d)
+            (second-text (match (field "value" d) (nothing nothing) ((just v) (items v))))))
+
+(claim raw-cons (→ (Maybe Raw) (List Raw) (List Raw)))
+(define (raw-cons m rs)
+  (match m
+    (nothing rs)
+    ((just r) (:: r rs))))
+
+(claim raws (→ String (List Datum) (List Raw)))
+(define (raws label ds)
+  (match ds
+    (nil nil)
+    ((:: d rest) (raw-cons (raw-from label d) (raws label rest)))))
+
+; The name the stacks know the service by.
+(claim named-by (→ Probe Raw Decimal (Cmd (Maybe Sample))))
+(define (named-by p r v)
+  (if (same? (Probe.component p) "")
+      (ret (just (sample (Raw.name r) v)))
+      (as (λ (g) (match g
+                   (nothing (just (sample (Raw.name r) v)))
+                   ((just c) (just (sample c v)))))
+          (matched (Probe.component p) (Raw.name r)))))
+
+; «NaN» and «+Inf» are not measures: such a sample is left out.
+(claim sample-of (→ Probe Raw (Cmd (Maybe Sample))))
+(define (sample-of p r)
+  (match (decimal-from (Raw.written r))
+    (nothing (ret nothing))
+    ((just v) (named-by p r v))))
+
+(claim error-of (→ Datum String))
+(define (error-of j)
+  (match (field "error" j)
+    ((just (text e)) (concat "Prometheus: " e))
+    (_ "Prometheus: the query failed")))
+
+(claim result-of (→ Datum (Maybe (List Datum))))
+(define (result-of j)
+  (match (path (list "data" "result") j)
+    (nothing nothing)
+    ((just r) (items r))))
+
+(claim answered-vector (→ Probe Datum (Cmd (List Sample))))
+(define (answered-vector p j)
+  (if (same-datum? (match (field "status" j) (nothing none) ((just s) s)) (text "success"))
+      (match (result-of j)
+        (nothing (fail "Prometheus: an answer without a result"))
+        ((just ds) (as present (each (map (sample-of p) (raws (Probe.label p) ds))))))
+      (fail (error-of j))))
+
+; §query
+; One signal of one probe, at the instant T: an instant query, its answer read into samples.
+(claim series (→ Edge Nat Probe String (Cmd (List Sample))))
+(define (series e t p query)
+  (if (same? query "")
+      (ret nil)
+      (bind (recover (fetched (concat (Edge.url e) "/api/v1/query")
+                              (list (cell (text "query") (text (joined-by (Edge.window e) (split query "%w"))))
+                                    (cell (text "time") (text (show t)))))
+                     (λ (why) (fail (concat "Prometheus does not answer at "
+                                            (concat (Edge.url e) (concat ": " why))))))
+            (λ (body) (bind (json-in body) (answered-vector p))))))
+; §
+
+(claim value-for (→ String (List Sample) (Maybe Decimal)))
+(define (value-for name ss)
+  (match ss
+    (nil nothing)
+    ((:: x rest) (if (same? name (Sample.service x)) (just (Sample.value x)) (value-for name rest)))))
+
+(claim member? (→ String (List String) Bool))
+(define (member? s ss)
+  (match ss
+    (nil false)
+    ((:: x rest) (if (same? s x) true (member? s rest)))))
+
+(claim add-names (→ (List Sample) (List String) (List String)))
+(define (add-names ss seen)
+  (match ss
+    (nil seen)
+    ((:: x rest) (add-names rest (if (member? (Sample.service x) seen) seen (++ seen (list (Sample.service x))))))))
+
+(claim rate-of (→ (Maybe Decimal) (Maybe Nat)))
+(define (rate-of r)
+  (match r
+    (nothing nothing)
+    ((just x) (just (times-up 60 x)))))
+
+(claim duration-of (→ (Maybe Decimal) (Maybe Nat)))
+(define (duration-of d)
+  (match d
+    (nothing nothing)
+    ((just x) (just (times-round 1000 x)))))
+
+; No failed series among requests that do arrive means none failed; without requests, no ratio.
+(claim errors-of (→ Bool (Maybe Decimal) (Maybe Decimal) (Maybe Nat)))
+(define (errors-of measured rate failed)
+  (match rate
+    (nothing nothing)
+    ((just r) (if (if measured (positive? r) false)
+                  (just (ratio-round 1000 (match failed (nothing (decimal 0 0 1)) ((just f) f)) r))
+                  nothing))))
+
+; §readings
+; What a probe measured, as readings: requests in a minute rounded up, failures in a thousand and
+; milliseconds rounded. A signal it does not measure stays unmeasured.
+(claim reading-for (→ Probe (List Sample) (List Sample) (List Sample) String Reading))
+(define (reading-for p rates errors durations name)
+  (reading name
+           (rate-of (value-for name rates))
+           (errors-of (not (same? (Probe.errors p) "")) (value-for name rates) (value-for name errors))
+           (duration-of (value-for name durations))))
+; §
+
+(claim readings-of (→ Probe (List (List Sample)) (List Reading)))
+(define (readings-of p three)
+  (match three
+    ((:: rates (:: errors (:: durations nil)))
+     (map (reading-for p rates errors durations) (add-names durations (add-names errors (add-names rates nil)))))
+    (_ nil)))
+
+(claim probe-readings (→ Edge Nat Probe (Cmd (List Reading))))
+(define (probe-readings e t p)
+  (as (readings-of p)
+      (at-once (list (series e t p (Probe.rate p)) (series e t p (Probe.errors p))
+                      (series e t p (Probe.duration p))))))
+
+; A service two probes see is read from the first.
+(claim first-of-each (→ (List Reading) (List Reading) (List Reading)))
+(define (first-of-each rs kept)
+  (match rs
+    (nil kept)
+    ((:: r rest) (first-of-each rest (if (member? (Reading.service r) (map Reading.service kept))
+                                         kept (++ kept (list r)))))))
+
+(claim reading-named (→ String (List Reading) (Maybe Reading)))
+(define (reading-named name rs)
+  (match rs
+    (nil nothing)
+    ((:: r rest) (if (same? name (Reading.service r)) (just r) (reading-named name rest)))))
+
+(claim reading-cons (→ (Maybe Reading) (List Reading) (List Reading)))
+(define (reading-cons m rs)
+  (match m
+    (nothing rs)
+    ((just r) (:: r rs))))
+
+(claim in-order (→ (List String) (List Reading) (List Reading)))
+(define (in-order names rs)
+  (match names
+    (nil nil)
+    ((:: n rest) (reading-cons (reading-named n rs) (in-order rest rs)))))
+
+(claim concat-lists (→ (List (List Reading)) (List Reading)))
+(define (concat-lists xs)
+  (match xs
+    (nil nil)
+    ((:: x rest) (++ x (concat-lists rest)))))
+
+; §read
+; Reading the edge: one instant for every query, so that errors and requests asked a moment apart
+; do not add up; every probe and every signal asked at once; the services in the order Emacs
+; sorts their names.
+(claim read-edge (→ Edge (Cmd (List Reading))))
+(define (read-edge e)
+  (bind now-seconds
+        (λ (t) (bind (at-once (map (probe-readings e t) (Edge.probes e)))
+                     (λ (lists) (as (λ (names) (in-order names (first-of-each (concat-lists lists) nil)))
+                                    (sorted (map Reading.service (first-of-each (concat-lists lists) nil)))))))))
+; §
+
+(claim read-again (→ Edge (Order Message)))
+(define (read-again e) (asking (read-edge e) arrived unreachable))
 
 ; §update
-(claim update (→ Model Message (Step Model Message)))
-(define (update m msg)
+(claim update (→ Edge Model Message (Step Model Message)))
+(define (update e m msg)
   (match msg
     ((arrived rs)
      (step (model (Model.objective m) (Model.pledges m) (just rs) nothing (Model.opened m)) nil))
@@ -234,7 +470,7 @@
      (step (model (Model.objective m) (Model.pledges m) (Model.readings m) (Model.trouble m)
                   (toggle k (Model.opened m)))
            nil))
-    (reload (step m (list read-again)))))
+    (reload (step m (list (read-again e))))))
 ; §
 
 ; --- in words ---
@@ -583,11 +819,11 @@
 
 ; The application, given the objective (errors out of a thousand, and milliseconds) and the
 ; pledges to look after.
-(claim limes (→ Nat Nat (List Pledge) (App Model Message)))
-(define (limes max-errors max-duration pledges)
+(claim limes (→ Edge Nat Nat (List Pledge) (App Model Message)))
+(define (limes e max-errors max-duration pledges)
   (app (step (model (objective max-errors max-duration) pledges nothing nothing nothing)
-             (list read-again))
-       update
+             (list (read-again e)))
+       (update e)
        render
        heard
        listening))
@@ -595,59 +831,135 @@
 
 ; --- fake worlds, and sessions as examples ---
 
+; A fake Prometheus. The probes ask by names, not PromQL: the world answers each query with the
+; vector of that night, as Prometheus writes it in JSON.
+(claim fake-edge Edge)
+(define fake-edge
+  (edge "http://prometheus" "5m"
+        (list (probe "traefik" "service" "rate" "errors" "duration" "")
+              (probe "queue" "queue" "queue" "" "" ""))))
+
+(claim member (→ String Datum Datum))
+(define (member k v) (cell (text k) v))
+
+(claim object (→ (List Datum) Datum))
+(define (object ms) (cell (text "{") (items-datum ms)))
+
+(claim array (→ (List Datum) Datum))
+(define (array xs) (cell (text "[") (items-datum xs)))
+
+; One sample: the value of the label, and the value as Prometheus writes it.
+(claim a-sample (→ String (List String) Datum))
+(define (a-sample label s)
+  (match s
+    ((:: name (:: value nil))
+     (object (list (member "metric" (object (list (member label (text name)))))
+                   (member "value" (array (list (cell (text "#") (text "1796472000.5")) (text value)))))))
+    (_ none)))
+
+(claim vector-of (→ String (List (List String)) Datum))
+(define (vector-of label samples)
+  (object (list (member "status" (text "success"))
+                (member "data" (object (list (member "resultType" (text "vector"))
+                                             (member "result" (array (map (a-sample label) samples)))))))))
+
+; The query of a request to Prometheus: the value of its first parameter, «query».
+(claim asked-query (→ (List Datum) String))
+(define (asked-query q)
+  (match q
+    ((:: (cell (text _) (text v)) _) v)
+    (_ "")))
+
+(claim known-order (List String))
+(define known-order (list "api" "checkout" "queue" "reports" "search"))
+
+(claim in-known-order (→ (List String) (List String) (List String)))
+(define (in-known-order order ns)
+  (match order
+    (nil nil)
+    ((:: o rest) (if (member? o ns) (:: o (in-known-order rest ns)) (in-known-order rest ns)))))
+
+; A night, given what each query answers.
+(claim a-night (→ (→ String Datum) World))
+(define (a-night answer r)
+  (match r
+    (clock (just (gives (number 1796472000))))
+    ((get-url _ q) (just (gives (text (asked-query q)))))
+    ((parse-json body) (just (gives (answer body))))
+    ((sort-texts ns) (just (gives (items-datum (map text (in-known-order known-order ns))))))
+    (_ nothing)))
+
+; §worlds
+; A quiet evening: three services, all within one error in a hundred and half a second.
+(claim quiet (→ String Datum))
+(define (quiet q)
+  (if (same? q "rate")
+      (vector-of "service" (list (list "api" "12") (list "checkout" "1.5") (list "search" "5")))
+      (if (same? q "errors")
+          (vector-of "service" (list (list "api" "0.012") (list "checkout" "0") (list "search" "0.01")))
+          (if (same? q "duration")
+              (vector-of "service" (list (list "api" "0.12") (list "checkout" "0.21") (list "search" "0.095")))
+              (vector-of "queue" nil)))))
+
+(claim quiet-evening World)
+(define quiet-evening (a-night quiet))
+
+; A bad night: checkout fails seven requests in a hundred, search slows down, nobody reaches
+; reports (and its percentile is NaN), and of queue the probe measures only the traffic.
+(claim bad (→ String Datum))
+(define (bad q)
+  (if (same? q "rate")
+      (vector-of "service" (list (list "api" "12") (list "checkout" "1.5") (list "reports" "0") (list "search" "5")))
+      (if (same? q "errors")
+          (vector-of "service" (list (list "api" "0.012") (list "checkout" "0.108") (list "search" "0.01")))
+          (if (same? q "duration")
+              (vector-of "service" (list (list "api" "0.12") (list "checkout" "0.84") (list "reports" "NaN")
+                                         (list "search" "0.45")))
+              (vector-of "queue" (list (list "queue" "0.6666")))))))
+
+(claim bad-night World)
+(define bad-night (a-night bad))
+
+; Prometheus does not answer.
+(claim no-prometheus World)
+(define (no-prometheus r)
+  (match r
+    ((get-url _ _) (just (refuses "connection refused")))
+    (_ (bad-night r))))
+; §
+
+; For the shell: a probe, the edge, and the readings as data (for whoever wants them as Lisp).
+(claim probe-of (→ String String String String String String Probe))
+(define (probe-of name label rate errors duration component) (probe name label rate errors duration component))
+
+(claim edge-of (→ String String (List Probe) Edge))
+(define (edge-of url window probes) (edge url window probes))
+
 (claim measure (→ (Maybe Nat) Datum))
 (define (measure v)
   (match v
     (nothing none)
     ((just n) (number n))))
 
-(claim entry (→ String (Maybe Nat) (Maybe Nat) (Maybe Nat) Datum))
-(define (entry s r e d)
-  (cell (text s) (cell (measure r) (cell (measure e) (cell (measure d) none)))))
+(claim reading-datum (→ Reading Datum))
+(define (reading-datum r)
+  (items-datum (list (text (Reading.service r)) (measure (Reading.rate r)) (measure (Reading.errors r))
+                     (measure (Reading.duration r)))))
 
-(claim answering (→ Datum Request (Maybe Reply)))
-(define (answering d r)
-  (match r
-    ((call _ _) (just (gives d)))
-    (_ nothing)))
-
-; §worlds
-; A quiet evening: three services, all within one error in a hundred and half a second.
-(claim quiet-evening World)
-(define (quiet-evening r)
-  (answering (cell (entry "api" (just 720) (just 1) (just 120))
-                   (cell (entry "checkout" (just 90) (just 0) (just 210))
-                         (cell (entry "search" (just 300) (just 2) (just 95)) none)))
-             r))
-
-; A bad night: checkout fails seven requests in a hundred, search slows down, nobody reaches
-; reports, and of queue the probe measures only the traffic.
-(claim bad-night World)
-(define (bad-night r)
-  (answering (cell (entry "api" (just 720) (just 1) (just 120))
-                   (cell (entry "checkout" (just 90) (just 72) (just 840))
-                         (cell (entry "queue" (just 40) nothing nothing)
-                               (cell (entry "reports" (just 0) nothing nothing)
-                                     (cell (entry "search" (just 300) (just 2) (just 450))
-                                           none)))))
-             r))
-
-; Prometheus does not answer.
-(claim no-prometheus World)
-(define (no-prometheus _r) (just (refuses "connection refused")))
-; §
+(claim edge-data (→ Edge (Cmd Datum)))
+(define (edge-data e) (as (λ (rs) (items-datum (map reading-datum rs))) (read-edge e)))
 
 ; For the shell: a pledge as the charter writes it, its name and what it requires.
 (claim pledge-named (→ String (List String) Pledge))
 (define (pledge-named name requires) (pledge name requires))
 
 (claim watch (App Model Message))
-(define watch (limes 10 500 nil))
+(define watch (limes fake-edge 10 500 nil))
 
 ; The same watch, looking after what a shop undertakes.
 (claim guard (App Model Message))
 (define guard
-  (limes 10 500 (list (pledge "sell" (list "api" "checkout"))
+  (limes fake-edge 10 500 (list (pledge "sell" (list "api" "checkout"))
                       (pledge "find" (list "search"))
                       (pledge "report" (list "reports" "queue"))
                       (pledge "archive" (list "api" "vault")))))
@@ -674,7 +986,7 @@
 ; If Prometheus does not answer, the page does not pretend that all is well.
 (claim not-reachable
   (≡ (session watch no-prometheus nil)
-     "The limes cannot be read: connection refused\n» the limes cannot be read: connection refused"))
+     "The limes cannot be read: Prometheus does not answer at http://prometheus: connection refused\n» the limes cannot be read: Prometheus does not answer at http://prometheus: connection refused"))
 (define not-reachable auto)
 
 ; With the pledges of the stacks: not only which service suffers, but what is at stake.

@@ -279,7 +279,7 @@
 
 (defun scalpello-mail-core-still-to? (a_125 a_126)
   (let* ((s_127 a_125) (s_128 a_126))
-    (scalpello-mail-core--still-to?/match6483
+    (scalpello-mail-core--still-to?/match6608
       s_127
       s_128
       (scalpello-mail-core--parsed-from s_128))))
@@ -309,7 +309,7 @@
 
 (defun scalpello-mail-core-in-the-mail (a_143)
   (let* ((s_144 a_143))
-    (scalpello-mail-core--in-the-mail/match6564 s_144 (scalpello-mail-core--known s_144))))
+    (scalpello-mail-core--in-the-mail/match6689 s_144 (scalpello-mail-core--known s_144))))
 
 (defun scalpello-mail-core-marked (a_145 a_146)
   (let* ((s_147 a_145) (s_148 a_146))
@@ -367,7 +367,7 @@
 
 (defun scalpello-mail-core-with-letter (a_178 a_179 a_180)
   (let* ((s_181 a_178) (s_182 a_179) (s_183 a_180))
-    (scalpello-mail-core--with-letter/match6796
+    (scalpello-mail-core--with-letter/match6921
       s_181
       s_182
       s_183
@@ -399,7 +399,7 @@
 
 (defun scalpello-mail-core-to-send (a_194 a_195 a_196)
   (let* ((s_197 a_194) (s_198 a_195) (s_199 a_196))
-    (scalpello-mail-core--to-send/match6914
+    (scalpello-mail-core--to-send/match7039
       s_197
       s_198
       s_199
@@ -687,7 +687,7 @@
 
 (defun scalpello-mail-core-blocks (a_300)
   (let* ((s_301 a_300))
-    (scalpello-mail-core--blocks/match7486 s_301 (scalpello-mail-core-Model.mail s_301))))
+    (scalpello-mail-core--blocks/match7611 s_301 (scalpello-mail-core-Model.mail s_301))))
 
 (defun scalpello-mail-core-render (a_302)
   (let* ((s_303 a_302))
@@ -1162,7 +1162,7 @@
     (list
       'bind
       s_630
-      (lambda (d_631) (scalpello-mail-core--worded/match1425 s_630 d_631 d_631)))))
+      (lambda (d_631) (scalpello-mail-core--worded/match1457 s_630 d_631 d_631)))))
 
 (defun scalpello-mail-core--Parsed.subject (a_632)
   (cond
@@ -1217,13 +1217,13 @@
           s_667)))
     (t nil)))
 
-(defun scalpello-mail-core--still-to?/match6483 (a_669 _a_670 a_671)
+(defun scalpello-mail-core--still-to?/match6608 (a_669 _a_670 a_671)
   (cond
     ((null a_671) nil)
     ((consp a_671)
       (let* ((s_674 a_669) (s_676 (car a_671)))
         (scalpello-mail-core-same-texts? (scalpello-mail-core--Parsed.to s_676) s_674)))
-    (t (error "bottega: still-to?/match6483 has no case for these arguments"))))
+    (t (error "bottega: still-to?/match6608 has no case for these arguments"))))
 
 (defun scalpello-mail-core--same-datum? (a_677 a_678)
   (cond
@@ -1252,7 +1252,7 @@
     ((and (consp a_697) (eq (car a_697) 'stale)) (let* ((s_701 (nth 1 a_697))) (list s_701)))
     (t nil)))
 
-(defun scalpello-mail-core--in-the-mail/match6564 (_a_705 a_706)
+(defun scalpello-mail-core--in-the-mail/match6689 (_a_705 a_706)
   (cond
     ((null a_706) nil)
     ((consp a_706)
@@ -1260,13 +1260,13 @@
         (scalpello-mail-core--++
           (scalpello-mail-core-Mailbox.inbox s_709)
           (scalpello-mail-core-Mailbox.drafts s_709))))
-    (t (error "bottega: in-the-mail/match6564 has no case for these arguments"))))
+    (t (error "bottega: in-the-mail/match6689 has no case for these arguments"))))
 
-(defun scalpello-mail-core--with-letter/match6796 (a_710 _a_711 a_712 a_713)
+(defun scalpello-mail-core--with-letter/match6921 (a_710 _a_711 a_712 a_713)
   (cond
     ((null a_713) (let* ((s_714 a_710)) (list 'step s_714 nil)))
     ((consp a_713) (let* ((s_719 a_712) (s_720 (car a_713))) (funcall s_719 s_720)))
-    (t (error "bottega: with-letter/match6796 has no case for these arguments"))))
+    (t (error "bottega: with-letter/match6921 has no case for these arguments"))))
 
 (defun scalpello-mail-core--toggle (a_721 a_722)
   (cond
@@ -1281,7 +1281,7 @@
     ((and (consp a_726) (eq (car a_726) 'stored)) (let* ((s_727 (nth 1 a_726))) s_727))
     (t (error "bottega: Stored.folder has no case for these arguments"))))
 
-(defun scalpello-mail-core--to-send/match6914 (a_730 a_731 a_732 a_733)
+(defun scalpello-mail-core--to-send/match7039 (a_730 a_731 a_732 a_733)
   (cond
     ((null a_733)
       (let* ((s_735 a_731)) (scalpello-mail-core-saying s_735 "the draft has no recipient")))
@@ -1337,7 +1337,7 @@
         (scalpello-mail-core--+ 1 (scalpello-mail-core--length s_799))))
     (t (error "bottega: length has no case for these arguments"))))
 
-(defun scalpello-mail-core--blocks/match7486 (a_800 a_801)
+(defun scalpello-mail-core--blocks/match7611 (a_800 a_801)
   (cond
     ((and (consp a_801) (eq (car a_801) 'waiting))
       (cons (list 'heading (scalpello-mail-core--toned (list 'muted) "Mail: reading...")) nil))
@@ -1362,7 +1362,7 @@
           s_808
           (list s_809)
           (scalpello-mail-core-Model.opened s_807))))
-    (t (error "bottega: blocks/match7486 has no case for these arguments"))))
+    (t (error "bottega: blocks/match7611 has no case for these arguments"))))
 
 (defun scalpello-mail-core--lay-out (a_810)
   (let* ((s_812 a_810))
@@ -1402,7 +1402,7 @@
 
 (defun scalpello-mail-core--id-of (a_833)
   (let* ((s_834 a_833))
-    (scalpello-mail-core--id-of/match2364 s_834 (scalpello-mail-core--split s_834 ":2,"))))
+    (scalpello-mail-core--id-of/match2482 s_834 (scalpello-mail-core--split s_834 ":2,"))))
 
 (defun scalpello-mail-core--Stored.sub (a_835)
   (cond
@@ -1411,7 +1411,7 @@
 
 (defun scalpello-mail-core--flags-of (a_839)
   (let* ((s_840 a_839))
-    (scalpello-mail-core--flags-of/match2376 s_840 (scalpello-mail-core--split s_840 ":2,"))))
+    (scalpello-mail-core--flags-of/match2494 s_840 (scalpello-mail-core--split s_840 ":2,"))))
 
 (defun scalpello-mail-core--contains? (s x) (and (string-search x s) t))
 
@@ -1462,7 +1462,7 @@
       'bind
       s_874
       (lambda (d_875)
-        (scalpello-mail-core--read-as/match1470 s_872 s_873 s_874 d_875 (funcall s_872 d_875))))))
+        (scalpello-mail-core--read-as/match1502 s_872 s_873 s_874 d_875 (funcall s_872 d_875))))))
 
 (defun scalpello-mail-core--flagged (a_876 a_877)
   (let* ((s_878 a_876) (s_879 a_877))
@@ -1507,7 +1507,7 @@
 (defun scalpello-mail-core--written (a_893 a_894)
   (let* ((s_895 a_893) (s_896 a_894)) (list 'ask (list 'write-file s_895 s_896))))
 
-(defun scalpello-mail-core--worded/match1425 (_a_897 _a_898 a_899)
+(defun scalpello-mail-core--worded/match1457 (_a_897 _a_898 a_899)
   (cond
     ((and (consp a_899) (eq (car a_899) 'text))
       (let* ((s_902 (nth 1 a_899))) (list 'ret s_902)))
@@ -1518,7 +1518,7 @@
     ((and (consp a_906) (eq (car a_906) 'none)) (list nil))
     ((and (consp a_906) (eq (car a_906) 'cell) (consp (nth 1 a_906)) (eq (car (nth 1 a_906)) 'text))
       (let* ((s_907 (nth 1 (nth 1 a_906))) (s_908 (nth 2 a_906)))
-        (scalpello-mail-core--texts-of/match1168
+        (scalpello-mail-core--texts-of/match1187
           s_907
           s_908
           (list 'cell (list 'text s_907) s_908)
@@ -1555,24 +1555,24 @@
     ((and (consp a_941) (eq (car a_941) 'layout)) (let* ((s_944 (nth 2 a_941))) s_944))
     (t (error "bottega: Layout.anywhere has no case for these arguments"))))
 
-(defun scalpello-mail-core--id-of/match2364 (a_945 a_946)
+(defun scalpello-mail-core--id-of/match2482 (a_945 a_946)
   (cond
     ((null a_946) (let* ((s_947 a_945)) s_947))
     ((consp a_946) (let* ((s_949 (car a_946))) s_949))
-    (t (error "bottega: id-of/match2364 has no case for these arguments"))))
+    (t (error "bottega: id-of/match2482 has no case for these arguments"))))
 
-(defun scalpello-mail-core--flags-of/match2376 (_a_951 a_952)
+(defun scalpello-mail-core--flags-of/match2494 (_a_951 a_952)
   (cond
     ((and (consp a_952) (consp (cdr a_952))) (let* ((s_955 (car (cdr a_952)))) s_955))
     (t "")))
 
-(defun scalpello-mail-core--read-as/match1470 (_a_959 a_960 _a_961 _a_962 a_963)
+(defun scalpello-mail-core--read-as/match1502 (_a_959 a_960 _a_961 _a_962 a_963)
   (cond
     ((null a_963)
       (let* ((s_966 a_960))
         (list 'fail (scalpello-mail-core--concat "the answer is not " s_966))))
     ((consp a_963) (let* ((s_974 (car a_963))) (list 'ret s_974)))
-    (t (error "bottega: read-as/match1470 has no case for these arguments"))))
+    (t (error "bottega: read-as/match1502 has no case for these arguments"))))
 
 (defun scalpello-mail-core--flag-order ()
   (cons "D" (cons "F" (cons "P" (cons "R" (cons "S" (cons "T" nil)))))))
@@ -1589,11 +1589,11 @@
           (scalpello-mail-core--keep-flags s_980 s_981 s_983))))
     (t (error "bottega: keep-flags has no case for these arguments"))))
 
-(defun scalpello-mail-core--texts-of/match1168 (a_984 _a_985 _a_986 a_987)
+(defun scalpello-mail-core--texts-of/match1187 (a_984 _a_985 _a_986 a_987)
   (cond
     ((null a_987) nil)
     ((consp a_987) (let* ((s_991 a_984) (s_994 (car a_987))) (list (cons s_991 s_994))))
-    (t (error "bottega: texts-of/match1168 has no case for these arguments"))))
+    (t (error "bottega: texts-of/match1187 has no case for these arguments"))))
 
 (defun scalpello-mail-core--lay-block (a_995)
   (cond

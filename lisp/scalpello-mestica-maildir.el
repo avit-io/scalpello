@@ -14,13 +14,13 @@
 
 (defun scalpello-mestica-maildir-id-of (a_1)
   (let* ((s_2 a_1))
-    (scalpello-mestica-maildir--id-of/match2364
+    (scalpello-mestica-maildir--id-of/match2482
       s_2
       (scalpello-mestica-maildir--split s_2 ":2,"))))
 
 (defun scalpello-mestica-maildir-flags-of (a_3)
   (let* ((s_4 a_3))
-    (scalpello-mestica-maildir--flags-of/match2376
+    (scalpello-mestica-maildir--flags-of/match2494
       s_4
       (scalpello-mestica-maildir--split s_4 ":2,"))))
 
@@ -211,13 +211,13 @@
 
 (defun scalpello-mestica-maildir--split (s sep) (split-string s (regexp-quote sep)))
 
-(defun scalpello-mestica-maildir--id-of/match2364 (a_105 a_106)
+(defun scalpello-mestica-maildir--id-of/match2482 (a_105 a_106)
   (cond
     ((null a_106) (let* ((s_107 a_105)) s_107))
     ((consp a_106) (let* ((s_109 (car a_106))) s_109))
-    (t (error "bottega: id-of/match2364 has no case for these arguments"))))
+    (t (error "bottega: id-of/match2482 has no case for these arguments"))))
 
-(defun scalpello-mestica-maildir--flags-of/match2376 (_a_111 a_112)
+(defun scalpello-mestica-maildir--flags-of/match2494 (_a_111 a_112)
   (cond
     ((and (consp a_112) (consp (cdr a_112))) (let* ((s_115 (car (cdr a_112)))) s_115))
     (t "")))
@@ -304,7 +304,7 @@
     ((and (consp a_176) (eq (car a_176) 'none)) (list nil))
     ((and (consp a_176) (eq (car a_176) 'cell) (consp (nth 1 a_176)) (eq (car (nth 1 a_176)) 'text))
       (let* ((s_177 (nth 1 (nth 1 a_176))) (s_178 (nth 2 a_176)))
-        (scalpello-mestica-maildir--texts-of/match1168
+        (scalpello-mestica-maildir--texts-of/match1187
           s_177
           s_178
           (list 'cell (list 'text s_177) s_178)
@@ -317,7 +317,7 @@
       'bind
       s_186
       (lambda (d_187)
-        (scalpello-mestica-maildir--read-as/match1470
+        (scalpello-mestica-maildir--read-as/match1502
           s_184
           s_185
           s_186
@@ -343,19 +343,19 @@
           s_198)))
     (t nil)))
 
-(defun scalpello-mestica-maildir--texts-of/match1168 (a_200 _a_201 _a_202 a_203)
+(defun scalpello-mestica-maildir--texts-of/match1187 (a_200 _a_201 _a_202 a_203)
   (cond
     ((null a_203) nil)
     ((consp a_203) (let* ((s_207 a_200) (s_210 (car a_203))) (list (cons s_207 s_210))))
-    (t (error "bottega: texts-of/match1168 has no case for these arguments"))))
+    (t (error "bottega: texts-of/match1187 has no case for these arguments"))))
 
-(defun scalpello-mestica-maildir--read-as/match1470 (_a_211 a_212 _a_213 _a_214 a_215)
+(defun scalpello-mestica-maildir--read-as/match1502 (_a_211 a_212 _a_213 _a_214 a_215)
   (cond
     ((null a_215)
       (let* ((s_218 a_212))
         (list 'fail (scalpello-mestica-maildir--concat "the answer is not " s_218))))
     ((consp a_215) (let* ((s_226 (car a_215))) (list 'ret s_226)))
-    (t (error "bottega: read-as/match1470 has no case for these arguments"))))
+    (t (error "bottega: read-as/match1502 has no case for these arguments"))))
 
 (defun scalpello-mestica-maildir--parsed-with (a_227 a_228 a_229 a_230 a_231 a_232 a_233)
   (cond

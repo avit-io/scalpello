@@ -660,7 +660,7 @@ Nothing is read again unless the buffer is reverted."
     (kill-buffer)
     (should-not fake-cluster--listeners)))
 
-;;;; The watch (core/limes.rkt): Prometheus, played by a function
+;;;; The watch (core/limes.rkt): Prometheus, played by a function at the URL request
 
 (defun scalpello-test--vector (label &rest samples)
   "The JSON Prometheus answers for SAMPLES, pairs (NAME . VALUE-AS-WRITTEN), under LABEL."
@@ -672,8 +672,7 @@ Nothing is read again unless the buffer is reverted."
 
 (defun scalpello-test--bad-night (query &optional _time)
   "A Prometheus on a bad night: the same night as `bad-night' in core/limes.rkt."
-  (scalpello-limes--parse
-   (cond ((string-search "queue_messages_total" query)
+  (cond ((string-search "queue_messages_total" query)
           (scalpello-test--vector "queue" '("queue" . "0.6666")))
          ((string-search "duration_seconds_bucket" query)
           (scalpello-test--vector "service" '("api" . "0.12") '("checkout" . "0.84")
@@ -683,16 +682,15 @@ Nothing is read again unless the buffer is reverted."
                                   '("search" . "0.01")))
          (t
           (scalpello-test--vector "service" '("api" . "12") '("checkout" . "1.5")
-                                  '("reports" . "0") '("search" . "5"))))))
+                                  '("reports" . "0") '("search" . "5")))))
 
 (defun scalpello-test--prometheus (answer)
-  "A Prometheus that answers at once what ANSWER, a function of the query, returns.
+  "A Prometheus that answers at once the JSON ANSWER, a function of the query, returns.
 If ANSWER signals an error, that is the reason no answer comes."
-  (lambda (query time callback)
-    (funcall callback
-             (condition-case err
-                 (cons t (funcall answer query time))
-               (error (cons nil (error-message-string err)))))))
+  (lambda (_url query give refuse)
+    (condition-case err
+        (funcall give (funcall answer (cdr (assoc "query" query)) (cdr (assoc "time" query))))
+      (error (funcall refuse (error-message-string err))))))
 
 (defun scalpello-test--read-all ()
   "What `scalpello-limes-read-all' gives, from a Prometheus that answers at once."
@@ -703,7 +701,7 @@ If ANSWER signals an error, that is the reason no answer comes."
 (defmacro scalpello-test--with-the-watch (query-function &rest body)
   "Run BODY in the watch's buffer, with QUERY-FUNCTION playing Prometheus."
   (declare (indent 1))
-  `(let ((scalpello-limes-query-function (scalpello-test--prometheus ,query-function))
+  `(let ((scalpello-asking-fetch-function (scalpello-test--prometheus ,query-function))
          (scalpello-limes-probes
           (append scalpello-limes-probes
                   '((:name "queue" :label "queue"
@@ -718,7 +716,7 @@ If ANSWER signals an error, that is the reason no answer comes."
 
 (ert-deftest scalpello-limes-reads-the-probes ()
   "Fractions become whole numbers; what a probe does not measure stays unmeasured."
-  (let ((scalpello-limes-query-function (scalpello-test--prometheus #'scalpello-test--bad-night)))
+  (let ((scalpello-asking-fetch-function (scalpello-test--prometheus #'scalpello-test--bad-night)))
     (should (equal (scalpello-test--read-all)
                    '(("api" 720 1 120) ("checkout" 90 72 840)
                      ;; no traffic: no error ratio, and a NaN percentile is no measure
@@ -731,8 +729,10 @@ If ANSWER signals an error, that is the reason no answer comes."
 (ert-deftest scalpello-limes-one-window-one-instant ()
   (let* (asked
          (scalpello-limes-window "1m")
-         (scalpello-limes-query-function
-          (lambda (q time callback) (push (cons q time) asked) (funcall callback '(t . [])))))
+         (scalpello-asking-fetch-function
+          (lambda (_url query give _refuse)
+            (push (cons (cdr (assoc "query" query)) (cdr (assoc "time" query))) asked)
+            (funcall give (scalpello-test--vector "service")))))
     (scalpello-test--read-all)
     (should (= (length asked) 3))
     (should (cl-every (lambda (a) (string-search "[1m]" (car a))) asked))
@@ -743,9 +743,9 @@ If ANSWER signals an error, that is the reason no answer comes."
   "Prometheus is asked everything at once, and the page says it is waiting until all is there."
   (let* ((inhibit-message t)
          answers
-         (scalpello-limes-query-function
-          (lambda (query time callback)
-            (push (lambda () (funcall callback (cons t (scalpello-test--bad-night query time))))
+         (scalpello-asking-fetch-function
+          (lambda (_url query give _refuse)
+            (push (lambda () (funcall give (scalpello-test--bad-night (cdr (assoc "query" query)))))
                   answers))))
     (save-window-excursion
       (with-current-buffer (scalpello-limes)
@@ -766,7 +766,7 @@ If ANSWER signals an error, that is the reason no answer comes."
     (scalpello-test--shown)
     (should (equal (buffer-substring-no-properties (point-min) (point-max))
                    (scalpello-affresco-session-session
-                    (scalpello-limes-core-watch) #'scalpello-limes-core-bad-night nil)))
+                    (scalpello-limes-core-watch) (scalpello-limes-core-bad-night) nil)))
     (should (equal (plist-get (scalpello-app-look) :title)
                    "1 suffering, 1 silent, 1 blind, 1 strained, of 5 services"))
     ;; the worst is where point lands, and RET shows its signals
@@ -831,11 +831,22 @@ If ANSWER signals an error, that is the reason no answer comes."
       (delete-file charter))))
 
 (ert-deftest scalpello-limes-a-probe-names-components ()
-  "The :component of a probe takes the name the stacks use out of the label."
-  (let ((probe '(:label "service" :component "\\`[^-]+-\\(.+\\)-[0-9]+@kubernetes\\'")))
-    (should (equal (scalpello-limes--component probe "shop-checkout-80@kubernetes") "checkout"))
-    (should (equal (scalpello-limes--component probe "something-else") "something-else"))
-    (should (equal (scalpello-limes--component '(:label "service") "api@file") "api@file"))))
+  "The name the stacks know: Emacs's regexp takes it from the value of the label."
+  (should (equal (scalpello-test--ask nil '(match-regexp "\\`[^-]+-\\([^-]+\\)-" "shop-checkout-80@kubernetes"))
+                 '(gives (text "checkout"))))
+  (should (equal (scalpello-test--ask nil '(match-regexp "\\`[^-]+-\\([^-]+\\)-" "api@file"))
+                 '(gives (none)))))
+
+(ert-deftest scalpello-limes-a-probe-names-components-on-the-page ()
+  "With :component, the readings carry the names the stacks use."
+  (let ((scalpello-limes-probes
+         '((:name "traefik" :label "service" :rate "rate"
+            :component "\\`[^-]+-\\(.+\\)-[0-9]+@kubernetes\\'")))
+        (scalpello-asking-fetch-function
+         (scalpello-test--prometheus
+          (lambda (_q _t) (scalpello-test--vector "service" '("shop-checkout-80@kubernetes" . "1")
+                                                  '("api@file" . "2"))))))
+    (should (equal (scalpello-test--read-all) '(("api@file" 120 nil nil) ("checkout" 60 nil nil))))))
 
 (ert-deftest scalpello-limes-does-not-pretend ()
   "If Prometheus cannot be asked, the page says so; what was read before is kept, as stale."
@@ -846,17 +857,22 @@ If ANSWER signals an error, that is the reason no answer comes."
       (let ((seen (scalpello-app-press "g")))
         (should (equal (plist-get seen :title)
                        (concat "1 suffering, 1 silent, 1 blind, 1 strained, of 5 services"
-                               " (stale: Connection refused)")))
+                               " (stale: Prometheus does not answer at http://localhost:9090:"
+                               " Connection refused)")))
         (should (equal (plist-get seen :said)
-                       "the limes cannot be read: Connection refused")))))
+                       (concat "the limes cannot be read: Prometheus does not answer at"
+                               " http://localhost:9090: Connection refused"))))))
   (scalpello-test--with-the-watch (lambda (_q _time) (error "Connection refused"))
     (should (equal (plist-get (scalpello-app-look) :title)
-                   "The limes cannot be read: Connection refused"))))
+                   (concat "The limes cannot be read: Prometheus does not answer at"
+                           " http://localhost:9090: Connection refused")))))
 
 (ert-deftest scalpello-limes-a-failed-query-is-an-error ()
-  (should-error
-   (scalpello-limes--parse
-    "{\"status\":\"error\",\"errorType\":\"bad_data\",\"error\":\"parse error\"}")))
+  "Prometheus answers that the query failed: the page says what Prometheus said."
+  (scalpello-test--with-the-watch
+      (lambda (_q _time) "{\"status\":\"error\",\"errorType\":\"bad_data\",\"error\":\"parse error\"}")
+    (should (equal (plist-get (scalpello-app-look) :title)
+                   "The limes cannot be read: Prometheus: parse error"))))
 
 ;;;; The requests of the SDK (sdk/request.rkt), carried out by Emacs (lisp/scalpello-asking.el)
 
@@ -918,6 +934,26 @@ If ANSWER signals an error, that is the reason no answer comes."
       (should (equal (list from to subject body)
                      '("me@avit.io" ("anna@bottega.it" "bob@bottega.it") "Perché no"
                        "Ciao.\nA domani."))))))
+
+(ert-deftest scalpello-plan-at-once ()
+  "At once: every part asked together; the values in order, when the last arrives; or the first stop."
+  (let (pending end)
+    (scalpello-plan-follow '(at-once ((ask (fresh-name)) (ret "b") (ask (fresh-name))))
+                           (lambda (_r give _refuse) (push give pending))
+                           (lambda (a) (setq end (list 'gave a)))
+                           (lambda (why) (setq end (list 'stopped why))))
+    (should (= (length pending) 2))     ; both asked, none answered yet
+    (should-not end)
+    (funcall (pop pending) "c")         ; the last asked answers first
+    (should-not end)
+    (funcall (pop pending) "a")
+    (should (equal end '(gave ("a" "b" "c")))))
+  (let (end)
+    (scalpello-plan-follow '(at-once ((ask (fresh-name)) (fail "no")))
+                           (lambda (_r _give _refuse) nil)
+                           (lambda (a) (setq end (list 'gave a)))
+                           (lambda (why) (setq end (list 'stopped why))))
+    (should (equal end '(stopped "no")))))
 
 (ert-deftest scalpello-plan-as-long-as-it-needs ()
   "A plan of thousands of requests, each answered at once, does not deepen the Lisp stack."

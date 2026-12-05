@@ -36,12 +36,27 @@
   (parse-letter String)                ; the text of a letter: its headers and its plain text
   (compose-letter String (List String) String String String)  ; from, to, subject, answering, text
   (send-letter String)                 ; with send-mail-function
+  ; the network, the clock, text
+  (get-url String (List Datum))        ; a URL and its query, (key . value) texts: the body it answers
+  (clock)                              ; the seconds since the epoch, now
+  (parse-json String)                  ; a JSON text, as a datum (see below)
+  (match-regexp String String)         ; a regexp with one group, a text: the group, or none
+  (sort-texts (List String))           ; in the order Emacs sorts strings
   ; what an application's own shell offers, by name: still for those not yet on the requests above
   (call String (List Datum)))
 
 (data Reply
   (gives Datum)                        ; the answer
   (refuses String))                    ; the error, as Emacs worded it
+
+; JSON as a datum. Every compound value carries a tag, so that nothing is ambiguous and a datum
+; can go back to JSON as it came:
+;   a string      (text s)
+;   a natural     (number n)
+;   null          none
+;   an array      (cell (text "[") items)               items: a list of values
+;   an object     (cell (text "{") members)             members: a list of (cell (text key) value)
+;   anything else (cell (text "#") (text written))      true, false, -3, 0.25, as JSON writes them
 
 ; --- what the answers are, read once ---
 

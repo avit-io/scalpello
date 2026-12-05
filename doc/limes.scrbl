@@ -146,12 +146,13 @@ conosce si ricava quello che conoscono le opere: è la sua
 
 @section{Le sonde}
 
-Dal modello non si vede da dove vengono i numeri. Li porta un servizio
-solo del guscio, @tt{"limes/read"}, e dietro ci sono le
-@emph{sonde}: ognuna è un dato, con un nome, l'etichetta che distingue un
-servizio dall'altro, e fino a tre domande per Prometheus.
+I numeri vengono dalle @emph{sonde}: ognuna è un dato, con un nome,
+l'etichetta che distingue un servizio dall'altro, e fino a tre domande
+per Prometheus. Come si chiede e come si legge la risposta è scritto in
+bottega, come piano sulle richieste dell'SDK: un URL, l'orologio, il JSON.
+Tutte le domande partono insieme, e tutte portano lo stesso istante.
 
-@headed-table['("Domanda" "Che cosa risponde" "Che cosa ne fa il guscio")
+@headed-table['("Domanda" "Che cosa risponde" "Che cosa ne fa bottega")
  (list @tt{:rate} "richieste al secondo" "richieste al minuto, arrotondate in su")
  (list @tt{:errors} "richieste fallite al secondo" "errori su mille richieste")
  (list @tt{:duration} "il 95º percentile, in secondi" "millisecondi")]
@@ -160,9 +161,15 @@ La prima sonda è Traefik, che in un cluster sta al confine: ciò che vede
 lui è ciò che vedono gli utenti. Un'altra torre sul limes (un altro
 ingress, una mesh, un sondaggio da fuori) è un'altra voce in
 @tt{scalpello-limes-probes}; una sonda che lascia fuori una domanda
-semplicemente non misura quel segnale. Nei test Prometheus è una
-funzione, e la pagina che Emacs disegna dalla brutta notte deve essere,
-carattere per carattere, quella che bottega ha dimostrato.
+semplicemente non misura quel segnale. Prometheus scrive i valori con la
+virgola, e bottega ha soltanto i naturali: un valore si legge come decimale
+esatto (@tt{mestica/decimal.rkt}), e se ne ricava il numero intero, con un
+arrotondamento che è lo stesso su ogni macchina. «NaN» e «+Inf» non sono
+misure. Nel mondo finto Prometheus risponde JSON, e la sessione di bottega
+passa per tutto: la risposta, i decimali, le letture, la pagina. Nei test
+di Emacs Prometheus è una funzione al posto della richiesta di un URL, e
+la pagina che Emacs disegna dalla brutta notte deve essere, carattere per
+carattere, quella che bottega ha dimostrato.
 
 Poi c'è il confine vero. A ogni modifica, su GitHub, un cluster kind
 riceve un Traefik con due strade, una verso un servizio che risponde e

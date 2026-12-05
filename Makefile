@@ -14,7 +14,7 @@ BOTTEGA ?= ../bottega
 #   affresco/  the shape of an application and of its page
 #   core/      what Scalpello writes with them
 SDK       = datum position command fake-buffer keys request
-MESTICA   = boundary remote plan emacs maildir
+MESTICA   = boundary remote plan emacs maildir json decimal
 AFFRESCO  = app layout session
 ON_TOP    = harpoon commands jira stacks stacks-view limes mail
 COMPILED  = $(foreach m,$(SDK),lisp/scalpello-sdk-$(m).el) \

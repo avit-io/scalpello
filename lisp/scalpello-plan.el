@@ -22,6 +22,7 @@
 
 ;;; Code:
 
+(require 'cl-lib)
 (require 'scalpello-asking)
 
 (defun scalpello-plan-datum (x)
@@ -73,6 +74,30 @@ picks up the frames where they were."
            (funcall refuse why)))
         (`(bind ,first ,next) (push (cons 'bind next) frames) (setq plan first))
         (`(recover ,first ,instead) (push (cons 'recover instead) frames) (setq plan first))
+        (`(at-once ,cs)
+         ;; every part started at once, each with frames of its own; when the last has its
+         ;; value, the values go on in order; the first that stops stops them all
+         (if (null cs)
+             (setq plan '(ret nil))
+           (let* ((results (make-vector (length cs) nil))
+                  (left (length cs))
+                  (over nil) (starting t) (outcome nil) (saved frames)
+                  (finish (lambda (o)
+                            (setq over t)
+                            (if starting (setq outcome o)
+                              (scalpello-plan--drive o saved ask give refuse)))))
+             (cl-loop for c in cs for i from 0
+                      do (let ((i i))
+                           (scalpello-plan--drive
+                            c nil ask
+                            (lambda (a)
+                              (unless over
+                                (aset results i a)
+                                (when (zerop (cl-decf left))
+                                  (funcall finish (list 'ret (append results nil))))))
+                            (lambda (why) (unless over (funcall finish (list 'fail why)))))))
+             (setq starting nil)
+             (if outcome (setq plan outcome) (setq going nil)))))
         (`(ask ,r)
          ;; answered while ASK is still running: go on in this loop; answered later: start
          ;; a loop of its own, from the same frames

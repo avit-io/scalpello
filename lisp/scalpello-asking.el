@@ -25,6 +25,8 @@
 (require 'rfc2047)
 (require 'mm-decode)
 (require 'message)
+(require 'url)
+(require 'url-util)
 
 (defvar scalpello-asking-send-function #'scalpello-asking--send-with-emacs
   "Function (TEXT) that sends the letter TEXT, headers and body.
@@ -122,6 +124,52 @@ ANSWERING is the Message-ID of the letter it answers, or \"\"."
       (replace-match (concat "\n" mail-header-separator "\n")))
     (funcall send-mail-function)))
 
+;;;; The network, and JSON
+
+(defvar scalpello-asking-fetch-function #'scalpello-asking--fetch
+  "Function (URL QUERY GIVE REFUSE) that fetches URL.
+QUERY is a list of pairs (KEY . VALUE).  GIVE gets the body, whatever
+the status; REFUSE the reason, if nothing answered.  Tests replace it.")
+
+(defun scalpello-asking--fetch (url query give refuse)
+  "Fetch URL with QUERY, without waiting.
+`url-retrieve' calls back when the answer is there."
+  (let ((full (concat url "?" (url-build-query-string
+                               (mapcar (lambda (p) (list (car p) (cdr p))) query))))
+        (silence "no answer"))
+    (condition-case err
+        (url-retrieve
+         full
+         (lambda (_status)
+           (let ((buffer (current-buffer)))
+             (goto-char (point-min))
+             ;; whatever the status, what the server wrote says it best
+             (if (re-search-forward "\n\r?\n" nil t)
+                 (let ((body (decode-coding-string
+                              (buffer-substring-no-properties (point) (point-max)) 'utf-8)))
+                   (kill-buffer buffer)
+                   (funcall give body))
+               (kill-buffer buffer)
+               (funcall refuse silence))))
+         nil t t)
+      (error (funcall refuse (error-message-string err))))))
+
+(defun scalpello-asking--json (value)
+  "VALUE, as `json-parse-string' gives it, in the shape sdk/request.rkt describes.
+Every compound value carries its tag, so that nothing is ambiguous; the
+members of an object keep their order."
+  (cond ((stringp value) value)
+        ((natnump value) value)
+        ((null value) nil)
+        ((vectorp value) (cons "[" (mapcar #'scalpello-asking--json value)))
+        ((hash-table-p value)
+         (let (members)
+           (maphash (lambda (k v) (push (cons k (scalpello-asking--json v)) members)) value)
+           (cons "{" (nreverse members))))
+        ((eq value t) (cons "#" "true"))
+        ((eq value :false) (cons "#" "false"))
+        (t (cons "#" (format "%s" value)))))
+
 ;;;; A process
 
 (defun scalpello-asking--run (program arguments give refuse)
@@ -179,6 +227,21 @@ Return nil if R is not one of the requests carried out here."
       (`(parse-letter ,text) (funcall give (scalpello-asking--parse text)))
       (`(compose-letter ,from ,to ,subject ,answering ,body)
        (funcall give (scalpello-asking--compose from to subject answering body)))
+      (`(get-url ,url ,query)
+       (funcall scalpello-asking-fetch-function url
+                (mapcar (lambda (p) (pcase p
+                                      (`(cell (text ,k) (text ,v)) (cons k v))
+                                      (_ (error "Not a (key . value) of a query: %S" p))))
+                        query)
+                give refuse))
+      (`(clock) (funcall give (time-convert nil 'integer)))
+      (`(parse-json ,text)
+       (funcall give (scalpello-asking--json
+                      (json-parse-string text :object-type 'hash-table :array-type 'array
+                                         :null-object nil :false-object :false))))
+      (`(match-regexp ,regexp ,text)
+       (funcall give (and (string-match regexp text) (match-string 1 text))))
+      (`(sort-texts ,texts) (funcall give (sort (copy-sequence texts) #'string<)))
       (`(send-letter ,text)
        (funcall scalpello-asking-send-function text)
        (funcall give nil))

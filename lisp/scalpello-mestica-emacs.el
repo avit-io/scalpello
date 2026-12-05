@@ -60,72 +60,110 @@
 (defun scalpello-mestica-emacs-posted (a_39)
   (let* ((s_40 a_39)) (list 'ask (list 'send-letter s_40))))
 
-(defun scalpello-mestica-emacs--texts-of (a_41)
+(defun scalpello-mestica-emacs-fetched (a_41 a_42)
+  (let* ((s_43 a_41) (s_44 a_42))
+    (scalpello-mestica-emacs--read-as
+      (lambda (a_45) (scalpello-mestica-emacs--text-of a_45))
+      "a body"
+      (list 'ask (list 'get-url s_43 s_44)))))
+
+(defun scalpello-mestica-emacs-number-of (a_46)
   (cond
-    ((and (consp a_41) (eq (car a_41) 'none)) (list nil))
-    ((and (consp a_41) (eq (car a_41) 'cell) (consp (nth 1 a_41)) (eq (car (nth 1 a_41)) 'text))
-      (let* ((s_42 (nth 1 (nth 1 a_41))) (s_43 (nth 2 a_41)))
-        (scalpello-mestica-emacs--texts-of/match1168
-          s_42
-          s_43
-          (list 'cell (list 'text s_42) s_43)
-          (scalpello-mestica-emacs--texts-of s_43))))
+    ((and (consp a_46) (eq (car a_46) 'number)) (let* ((s_47 (nth 1 a_46))) (list s_47)))
     (t nil)))
 
-(defun scalpello-mestica-emacs--read-as (a_45 a_46 a_47)
-  (let* ((s_49 a_45) (s_50 a_46) (s_51 a_47))
+(defun scalpello-mestica-emacs-now-seconds ()
+  (scalpello-mestica-emacs--read-as
+    (lambda (a_49) (scalpello-mestica-emacs-number-of a_49))
+    "a time"
+    (list 'ask (list 'clock))))
+
+(defun scalpello-mestica-emacs-json-in (a_50)
+  (let* ((s_51 a_50)) (list 'ask (list 'parse-json s_51))))
+
+(defun scalpello-mestica-emacs-matched (a_52 a_53)
+  (let* ((s_54 a_52) (s_55 a_53))
+    (scalpello-mestica-emacs--as
+      (lambda (a_56) (scalpello-mestica-emacs--text-of a_56))
+      (list 'ask (list 'match-regexp s_54 s_55)))))
+
+(defun scalpello-mestica-emacs-sorted (a_57)
+  (let* ((s_58 a_57))
+    (scalpello-mestica-emacs--read-as
+      (lambda (a_59) (scalpello-mestica-emacs--texts-of a_59))
+      "a list of texts"
+      (list 'ask (list 'sort-texts s_58)))))
+
+(defun scalpello-mestica-emacs--texts-of (a_60)
+  (cond
+    ((and (consp a_60) (eq (car a_60) 'none)) (list nil))
+    ((and (consp a_60) (eq (car a_60) 'cell) (consp (nth 1 a_60)) (eq (car (nth 1 a_60)) 'text))
+      (let* ((s_61 (nth 1 (nth 1 a_60))) (s_62 (nth 2 a_60)))
+        (scalpello-mestica-emacs--texts-of/match1187
+          s_61
+          s_62
+          (list 'cell (list 'text s_61) s_62)
+          (scalpello-mestica-emacs--texts-of s_62))))
+    (t nil)))
+
+(defun scalpello-mestica-emacs--read-as (a_64 a_65 a_66)
+  (let* ((s_68 a_64) (s_69 a_65) (s_70 a_66))
     (list
       'bind
-      s_51
-      (lambda (d_52)
-        (scalpello-mestica-emacs--read-as/match1470 s_49 s_50 s_51 d_52 (funcall s_49 d_52))))))
+      s_70
+      (lambda (d_71)
+        (scalpello-mestica-emacs--read-as/match1502 s_68 s_69 s_70 d_71 (funcall s_68 d_71))))))
 
-(defun scalpello-mestica-emacs--text-of (a_53)
+(defun scalpello-mestica-emacs--text-of (a_72)
   (cond
-    ((and (consp a_53) (eq (car a_53) 'text)) (let* ((s_54 (nth 1 a_53))) (list s_54)))
+    ((and (consp a_72) (eq (car a_72) 'text)) (let* ((s_73 (nth 1 a_72))) (list s_73)))
     (t nil)))
 
-(defun scalpello-mestica-emacs--ran-from (a_56)
+(defun scalpello-mestica-emacs--ran-from (a_75)
   (cond
-    ((and (consp a_56) (eq (car a_56) 'cell) (consp (nth 1 a_56)) (eq (car (nth 1 a_56)) 'number) (consp (nth 2 a_56)) (eq (car (nth 2 a_56)) 'cell) (consp (nth 1 (nth 2 a_56))) (eq (car (nth 1 (nth 2 a_56))) 'text) (consp (nth 2 (nth 2 a_56))) (eq (car (nth 2 (nth 2 a_56))) 'none))
-      (let* ((s_57 (nth 1 (nth 1 a_56))) (s_58 (nth 1 (nth 1 (nth 2 a_56)))))
-        (list (list 'ran s_57 s_58))))
+    ((and (consp a_75) (eq (car a_75) 'cell) (consp (nth 1 a_75)) (eq (car (nth 1 a_75)) 'number) (consp (nth 2 a_75)) (eq (car (nth 2 a_75)) 'cell) (consp (nth 1 (nth 2 a_75))) (eq (car (nth 1 (nth 2 a_75))) 'text) (consp (nth 2 (nth 2 a_75))) (eq (car (nth 2 (nth 2 a_75))) 'none))
+      (let* ((s_76 (nth 1 (nth 1 a_75))) (s_77 (nth 1 (nth 1 (nth 2 a_75)))))
+        (list (list 'ran s_76 s_77))))
     (t nil)))
 
-(defun scalpello-mestica-emacs--parsed-from (a_60)
+(defun scalpello-mestica-emacs--parsed-from (a_79)
   (cond
-    ((and (consp a_60) (eq (car a_60) 'cell) (consp (nth 1 a_60)) (eq (car (nth 1 a_60)) 'text) (consp (nth 2 a_60)) (eq (car (nth 2 a_60)) 'cell) (consp (nth 2 (nth 2 a_60))) (eq (car (nth 2 (nth 2 a_60))) 'cell) (consp (nth 1 (nth 2 (nth 2 a_60)))) (eq (car (nth 1 (nth 2 (nth 2 a_60)))) 'text) (consp (nth 2 (nth 2 (nth 2 a_60)))) (eq (car (nth 2 (nth 2 (nth 2 a_60)))) 'cell) (consp (nth 1 (nth 2 (nth 2 (nth 2 a_60))))) (eq (car (nth 1 (nth 2 (nth 2 (nth 2 a_60))))) 'text) (consp (nth 2 (nth 2 (nth 2 (nth 2 a_60))))) (eq (car (nth 2 (nth 2 (nth 2 (nth 2 a_60))))) 'cell) (consp (nth 1 (nth 2 (nth 2 (nth 2 (nth 2 a_60)))))) (eq (car (nth 1 (nth 2 (nth 2 (nth 2 (nth 2 a_60)))))) 'number) (consp (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 a_60)))))) (eq (car (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 a_60)))))) 'cell) (consp (nth 1 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 a_60))))))) (eq (car (nth 1 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 a_60))))))) 'text) (consp (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 a_60))))))) (eq (car (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 a_60))))))) 'cell) (consp (nth 1 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 a_60)))))))) (eq (car (nth 1 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 a_60)))))))) 'text) (consp (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 a_60)))))))) (eq (car (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 a_60)))))))) 'none))
-      (let* ((s_61 (nth 1 (nth 1 a_60))) (s_62 (nth 1 (nth 2 a_60))) (s_63 (nth 1 (nth 1 (nth 2 (nth 2 a_60))))) (s_64 (nth 1 (nth 1 (nth 2 (nth 2 (nth 2 a_60)))))) (s_65 (nth 1 (nth 1 (nth 2 (nth 2 (nth 2 (nth 2 a_60))))))) (s_66 (nth 1 (nth 1 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 a_60)))))))) (s_67 (nth 1 (nth 1 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 a_60))))))))))
+    ((and (consp a_79) (eq (car a_79) 'cell) (consp (nth 1 a_79)) (eq (car (nth 1 a_79)) 'text) (consp (nth 2 a_79)) (eq (car (nth 2 a_79)) 'cell) (consp (nth 2 (nth 2 a_79))) (eq (car (nth 2 (nth 2 a_79))) 'cell) (consp (nth 1 (nth 2 (nth 2 a_79)))) (eq (car (nth 1 (nth 2 (nth 2 a_79)))) 'text) (consp (nth 2 (nth 2 (nth 2 a_79)))) (eq (car (nth 2 (nth 2 (nth 2 a_79)))) 'cell) (consp (nth 1 (nth 2 (nth 2 (nth 2 a_79))))) (eq (car (nth 1 (nth 2 (nth 2 (nth 2 a_79))))) 'text) (consp (nth 2 (nth 2 (nth 2 (nth 2 a_79))))) (eq (car (nth 2 (nth 2 (nth 2 (nth 2 a_79))))) 'cell) (consp (nth 1 (nth 2 (nth 2 (nth 2 (nth 2 a_79)))))) (eq (car (nth 1 (nth 2 (nth 2 (nth 2 (nth 2 a_79)))))) 'number) (consp (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 a_79)))))) (eq (car (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 a_79)))))) 'cell) (consp (nth 1 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 a_79))))))) (eq (car (nth 1 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 a_79))))))) 'text) (consp (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 a_79))))))) (eq (car (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 a_79))))))) 'cell) (consp (nth 1 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 a_79)))))))) (eq (car (nth 1 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 a_79)))))))) 'text) (consp (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 a_79)))))))) (eq (car (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 a_79)))))))) 'none))
+      (let* ((s_80 (nth 1 (nth 1 a_79))) (s_81 (nth 1 (nth 2 a_79))) (s_82 (nth 1 (nth 1 (nth 2 (nth 2 a_79))))) (s_83 (nth 1 (nth 1 (nth 2 (nth 2 (nth 2 a_79)))))) (s_84 (nth 1 (nth 1 (nth 2 (nth 2 (nth 2 (nth 2 a_79))))))) (s_85 (nth 1 (nth 1 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 a_79)))))))) (s_86 (nth 1 (nth 1 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 a_79))))))))))
         (scalpello-mestica-emacs--parsed-with
-          s_61
-          (scalpello-mestica-emacs--texts-of s_62)
-          s_63
-          s_64
-          s_65
-          s_66
-          s_67)))
+          s_80
+          (scalpello-mestica-emacs--texts-of s_81)
+          s_82
+          s_83
+          s_84
+          s_85
+          s_86)))
     (t nil)))
 
-(defun scalpello-mestica-emacs--texts-of/match1168 (a_69 _a_70 _a_71 a_72)
-  (cond
-    ((null a_72) nil)
-    ((consp a_72) (let* ((s_76 a_69) (s_79 (car a_72))) (list (cons s_76 s_79))))
-    (t (error "bottega: texts-of/match1168 has no case for these arguments"))))
+(defun scalpello-mestica-emacs--as (a_88 a_89)
+  (let* ((s_92 a_88) (s_93 a_89))
+    (list 'bind s_93 (lambda (a_94) (list 'ret (funcall s_92 a_94))))))
 
-(defun scalpello-mestica-emacs--read-as/match1470 (_a_80 a_81 _a_82 _a_83 a_84)
+(defun scalpello-mestica-emacs--texts-of/match1187 (a_95 _a_96 _a_97 a_98)
   (cond
-    ((null a_84)
-      (let* ((s_87 a_81))
-        (list 'fail (scalpello-mestica-emacs--concat "the answer is not " s_87))))
-    ((consp a_84) (let* ((s_95 (car a_84))) (list 'ret s_95)))
-    (t (error "bottega: read-as/match1470 has no case for these arguments"))))
+    ((null a_98) nil)
+    ((consp a_98) (let* ((s_102 a_95) (s_105 (car a_98))) (list (cons s_102 s_105))))
+    (t (error "bottega: texts-of/match1187 has no case for these arguments"))))
 
-(defun scalpello-mestica-emacs--parsed-with (a_96 a_97 a_98 a_99 a_100 a_101 a_102)
+(defun scalpello-mestica-emacs--read-as/match1502 (_a_106 a_107 _a_108 _a_109 a_110)
   (cond
-    ((null a_97) nil)
-    ((consp a_97)
-      (let* ((s_109 a_96) (s_110 (car a_97)) (s_111 a_98) (s_112 a_99) (s_113 a_100) (s_114 a_101) (s_115 a_102))
-        (list (list 'parsed s_109 s_110 s_111 s_112 s_113 s_114 s_115))))
+    ((null a_110)
+      (let* ((s_113 a_107))
+        (list 'fail (scalpello-mestica-emacs--concat "the answer is not " s_113))))
+    ((consp a_110) (let* ((s_121 (car a_110))) (list 'ret s_121)))
+    (t (error "bottega: read-as/match1502 has no case for these arguments"))))
+
+(defun scalpello-mestica-emacs--parsed-with (a_122 a_123 a_124 a_125 a_126 a_127 a_128)
+  (cond
+    ((null a_123) nil)
+    ((consp a_123)
+      (let* ((s_135 a_122) (s_136 (car a_123)) (s_137 a_124) (s_138 a_125) (s_139 a_126) (s_140 a_127) (s_141 a_128))
+        (list (list 'parsed s_135 s_136 s_137 s_138 s_139 s_140 s_141))))
     (t (error "bottega: parsed-with has no case for these arguments"))))
 
 (defun scalpello-mestica-emacs--concat (a b) (concat a b))

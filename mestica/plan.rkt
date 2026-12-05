@@ -18,7 +18,8 @@
   (fail    : (→ String (Cmd A)))                              ; stopped: why
   (ask     : (→ Request (Cmd Datum)))                         ; a request; its answer is a datum
   (bind    : (∀ ((A Type)) (→ (Cmd A) (→ A (Cmd B)) (Cmd B))))  ; then, with the answer, what follows
-  (recover : (→ (Cmd A) (→ String (Cmd A)) (Cmd A))))         ; if it stops, what to do instead
+  (recover : (→ (Cmd A) (→ String (Cmd A)) (Cmd A)))          ; if it stops, what to do instead
+  (at-once : (→ (List (Cmd A)) (Cmd (List A)))))              ; all at once: their values, in order
 ; §
 
 ; The answer, as something else: chooses no step.
@@ -92,7 +93,10 @@
                   ((:: (gives d) rest) (asked-first r (ok d rest)))
                   ((:: (refuses why) rest) (asked-first r (ko why rest)))))
        ((bind c1 k) (follow f c1 answers (λ (a more) (follow f (k a) more ok ko)) ko))
-       ((recover c1 h) (follow f c1 answers ok (λ (why more) (follow f (h why) more ok ko))))))))
+       ((recover c1 h) (follow f c1 answers ok (λ (why more) (follow f (h why) more ok ko))))
+       ; at once, in Emacs; here, one after the other: what is asked is the same, and the laws
+       ; speak of what is asked, not of when it is answered
+       ((at-once cs) (follow f (each cs) answers ok ko))))))
 
 ; §run
 (claim finished (∀ ((A Type)) (→ A (List Reply) (Trace A))))
