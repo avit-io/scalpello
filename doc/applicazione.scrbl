@@ -77,6 +77,15 @@ che si può rileggere ascolta quello, e non ha un tasto suo. Un processo
 che resta vivo e parla, un file che cambia: sono le altre sorgenti, e il
 guscio di ogni applicazione dice quali usa.
 
+E il disegno è uno per tutte. La pagina è un dato: se dopo un passo è uguale
+a quella di prima non è successo niente, qualunque cosa sia arrivata (l'eco
+di un file che abbiamo spostato noi, una lettura che ha trovato lo stesso).
+Se è cambiata, la dipinge Emacs quando sta per mostrarla
+(@tt{pre-redisplay-functions}): una volta sola, quanti che siano i passi
+venuti prima, e per niente finché nessuno la guarda. Prima di cercare un
+tasto o di fare una domanda la si dipinge subito, perché i tasti stanno sul
+testo. Nessuna applicazione può dipingere troppo, perché nessuna dipinge.
+
 Il giro non è di Scalpello. È quello di Emacs, che chiama quando un tasto
 è premuto, quando un processo parla o finisce, quando una risposta
 arriva; tutto ciò che accade entra da una porta sola, una cosa alla
@@ -205,7 +214,7 @@ passa.
  (list @tt{look} "ciò che si vede: righe, tasti di ogni riga, l'ultima parola, la domanda che aspetta")
  (list @tt{press} "un tasto, su una riga; mentre una domanda aspetta vale soltanto C-g, che la lascia")
  (list @tt{answer} "risponde alla domanda, con una delle scelte o, se lo dice, con qualunque testo")
- (list @tt{wait} "aspetta che la pagina sia ridipinta: lo dice Emacs quando dipinge, nessuno torna a chiedere")]
+ (list @tt{wait} "aspetta che la pagina cambi: lo dice Emacs quando cambia, nessuno torna a chiedere")]
 
 Non c'è altro: niente @tt{eval}, niente file, niente shell. Un agente può
 fare soltanto ciò che potrebbe fare una persona alla tastiera, e quindi ogni
@@ -213,7 +222,7 @@ cambio passa dai piani e dalle regole scritti in @bottega[]. Un rifiuto non
 è un guasto: torna all'agente come risposta, con le stesse parole che
 vedrebbe una persona. Ogni pagina aperta è anche una risorsa,
 @tt{scalpello://page/NOME}: chi la sottoscrive viene avvisato quando è
-ridipinta, come la pagina viene avvisata quando cambia un cluster.
+cambiata, come la pagina viene avvisata quando cambia un cluster.
 
 Il primo lavoro provato così è quello delle opere. Sulla pagina delle opere
 @key{c} su un componente chiede dove, che cosa (repliche, immagine, pausa),

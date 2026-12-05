@@ -352,8 +352,14 @@ the shell on a real buffer must give the same text."
          (unwind-protect (progn ,@body)
            (kill-buffer))))))
 
+(defun scalpello-test--shown ()
+  "What Emacs does before it shows the current buffer: run `pre-redisplay-functions'.
+In batch there is no redisplay; this is the moment a person would see the page."
+  (run-hook-with-args 'pre-redisplay-functions (selected-window)))
+
 (defun scalpello-test--account ()
   "What is seen, as `session' tells it in bottega: the screen, then what was said."
+  (scalpello-test--shown)
   (concat (buffer-substring-no-properties (point-min) (point-max))
           (mapconcat (lambda (s) (concat "\n» " s)) (reverse scalpello-app--said) "")))
 
@@ -430,6 +436,7 @@ follows), and the matching messages for `session' in the fake world."
                  (lambda (question choices &rest _)
                    (setq asked (list question choices))
                    "in review")))
+        (scalpello-test--shown)
         (scalpello-app--go-to-row "AV-2")
         ;; as from the keyboard: the key is looked up where point is, by Emacs
         (call-interactively (key-binding (kbd "s"))))
@@ -440,6 +447,7 @@ follows), and the matching messages for `session' in the fake world."
   "C-g in the minibuffer stops the plan: nothing is moved, and the application says why."
   (scalpello-test--with-the-issues
     (cl-letf (((symbol-function 'completing-read) (lambda (&rest _) (signal 'quit nil))))
+      (scalpello-test--shown)
       (scalpello-app--go-to-row "AV-2")
       (call-interactively (key-binding (kbd "s"))))
     (should (equal (nth 2 (assoc "AV-2" scalpello-jira-fake)) "in progress"))
@@ -755,6 +763,7 @@ If ANSWER signals an error, that is the reason no answer comes."
 (ert-deftest scalpello-limes-fake-and-real-agree ()
   "The page bottega proves for a bad night is the page Emacs draws from Prometheus."
   (scalpello-test--with-the-watch #'scalpello-test--bad-night
+    (scalpello-test--shown)
     (should (equal (buffer-substring-no-properties (point-min) (point-max))
                    (scalpello-affresco-session-session
                     (scalpello-limes-core-watch) #'scalpello-limes-core-bad-night nil)))
@@ -769,6 +778,7 @@ If ANSWER signals an error, that is the reason no answer comes."
 
 (defun scalpello-test--faces-of (word)
   "The faces of WORD where it first appears in the buffer, as a list."
+  (scalpello-test--shown)
   (save-excursion
     (goto-char (point-min))
     (search-forward word)
@@ -786,9 +796,9 @@ If ANSWER signals an error, that is the reason no answer comes."
     (scalpello-app-press "RET" "checkout")
     (should (equal (scalpello-test--faces-of "beyond") '(error)))
     ;; another stylesheet: other faces, the same text
+    ;; another stylesheet: no step is needed, Emacs paints again when it shows the buffer
     (let ((text (buffer-substring-no-properties (point-min) (point-max)))
           (scalpello-app-tone-faces '((bad . highlight))))
-      (scalpello-app-press "g")
       (should (equal (scalpello-test--faces-of "beyond") '(highlight)))
       (should-not (scalpello-test--faces-of "fine"))
       (should (equal (buffer-substring-no-properties (point-min) (point-max)) text)))))
@@ -806,6 +816,7 @@ If ANSWER signals an error, that is the reason no answer comes."
           (let ((scalpello-limes-charter charter)
                 (scalpello-limes-pledges nil))
             (scalpello-test--with-the-watch #'scalpello-test--bad-night
+              (scalpello-test--shown)
               (should (equal (seq-take (split-string (buffer-string) "\n") 4)
                              (list (concat "1 pledge at risk, 1 pledge unvouched, 1 suffering, 1 silent,"
                                            " 1 blind, 1 strained, of 5 services")

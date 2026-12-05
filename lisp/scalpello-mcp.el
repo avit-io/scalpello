@@ -22,10 +22,10 @@
 ;;   look     what is seen in one: rows, their keys, the question
 ;;   press    a key, on a row
 ;;   answer   the question that waits
-;;   wait     until the page is painted again (Emacs says when; no polling)
+;;   wait     until the page changes (Emacs says when; no polling)
 ;;
 ;; Every open page is also a resource, scalpello://page/NAME: an agent
-;; that subscribes is told when it is painted again, as the page itself
+;; that subscribes is told when it changes, as the page itself
 ;; is told when a cluster or a file changes.
 
 ;;; Code:
@@ -97,7 +97,7 @@ The command is called with no arguments and returns the buffer."
   (let ((seen (scalpello-app-look buffer))
         (or-null (lambda (x) (or x :null))))
     `((buffer . ,(buffer-name buffer))
-      (painted . ,(buffer-local-value 'scalpello-mcp--painted buffer))
+      (version . ,(buffer-local-value 'scalpello-mcp--version buffer))
       (title . ,(funcall or-null (plist-get seen :title)))
       (rows . ,(vconcat (mapcar (lambda (row)
                                   `((id . ,(nth 0 row)) (text . ,(nth 1 row))
@@ -128,8 +128,8 @@ The command is called with no arguments and returns the buffer."
 
 ;;;; Painting is news
 
-(defvar-local scalpello-mcp--painted 0
-  "How many times the page of this buffer was painted.")
+(defvar-local scalpello-mcp--version 0
+  "How many times the page of this buffer changed: its version.")
 
 (defvar scalpello-mcp--clients nil "The connections of the agents.")
 
@@ -140,12 +140,12 @@ The command is called with no arguments and returns the buffer."
   "The resource of the page of BUFFER."
   (concat "scalpello://page/" (url-hexify-string (buffer-name buffer))))
 
-(defun scalpello-mcp--painted ()
-  "The page of the current buffer was painted: tell who waits, and who subscribed."
-  (cl-incf scalpello-mcp--painted)
+(defun scalpello-mcp--changed ()
+  "The page of the current buffer changed: tell who waits, and who subscribed."
+  (cl-incf scalpello-mcp--version)
   (let ((buffer (current-buffer)))
     (dolist (w scalpello-mcp--waiting)
-      (when (and (eq (nth 0 w) buffer) (> scalpello-mcp--painted (nth 1 w)))
+      (when (and (eq (nth 0 w) buffer) (> scalpello-mcp--version (nth 1 w)))
         (setq scalpello-mcp--waiting (delq w scalpello-mcp--waiting))
         (cancel-timer (nth 3 w))
         (funcall (nth 2 w) t)))
@@ -194,11 +194,12 @@ The command is called with no arguments and returns the buffer."
      (inputSchema . ,(scalpello-mcp--schema '("buffer" "the buffer of the application" t)
                                             '("answer" "the answer" t))))
    `((name . "wait")
-     (description . ,(concat "Wait until the page is painted after the count painted that look gave, "
-                             "or until the seconds pass; then see it. Emacs says when it paints: "
-                             "nothing is asked again meanwhile."))
+     (description . ,(concat "Wait until the page changes after the version that look gave, "
+                             "or until the seconds pass; then see it. Emacs says when it changes: "
+                             "nothing is asked again meanwhile. A step that changes nothing on the "
+                             "page is not a change."))
      (inputSchema . ,(scalpello-mcp--schema '("buffer" "the buffer of the application" t)
-                                            '("painted" "the count painted, from look" t "integer")
+                                            '("version" "the version of the page, from look" t "integer")
                                             '("seconds" "at most this long (default 10)" nil
                                               "number"))))))
 
@@ -253,14 +254,14 @@ ERROR, if non-nil, is a message, and the result is marked as an error."
          (funcall respond (scalpello-mcp--result (scalpello-mcp--seen buffer)))))
       ("wait"
        (let* ((buffer (scalpello-mcp--buffer (funcall arg 'buffer)))
-              (after (or (funcall arg 'painted) 0))
-              (show (lambda (painted)
+              (after (or (funcall arg 'version) 0))
+              (show (lambda (changed)
                       (funcall respond
-                               (if painted
+                               (if changed
                                    (scalpello-mcp--result (scalpello-mcp--seen buffer))
                                  (scalpello-mcp--result (scalpello-mcp--seen buffer)
-                                                        "Not painted again in time"))))))
-         (if (> (buffer-local-value 'scalpello-mcp--painted buffer) after)
+                                                        "The page did not change in time"))))))
+         (if (> (buffer-local-value 'scalpello-mcp--version buffer) after)
              (funcall show t)
            (let ((w (list buffer after show nil)))
              (setcar (nthcdr 3 w)
@@ -383,7 +384,7 @@ ERROR, if non-nil, is a message, and the result is marked as an error."
   (let ((socket (scalpello-mcp-socket)))
     (make-directory (file-name-directory socket) t)
     (when (file-exists-p socket) (delete-file socket))
-    (add-hook 'scalpello-app-painted-hook #'scalpello-mcp--painted)
+    (add-hook 'scalpello-app-changed-hook #'scalpello-mcp--changed)
     (setq scalpello-mcp--server
           (make-network-process
            :name "scalpello-mcp" :server t :family 'local :service socket :noquery t
@@ -404,7 +405,7 @@ ERROR, if non-nil, is a message, and the result is marked as an error."
     (setq scalpello-mcp--server nil))
   (mapc #'delete-process scalpello-mcp--clients)
   (setq scalpello-mcp--clients nil)
-  (remove-hook 'scalpello-app-painted-hook #'scalpello-mcp--painted))
+  (remove-hook 'scalpello-app-changed-hook #'scalpello-mcp--changed))
 
 (provide 'scalpello-mcp)
 ;;; scalpello-mcp.el ends here

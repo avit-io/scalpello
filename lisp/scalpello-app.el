@@ -54,7 +54,10 @@
 
 (defvar-local scalpello-app--app nil "The application of this buffer.")
 (defvar-local scalpello-app--model nil "Its model, now.")
-(defvar-local scalpello-app--page nil "The page painted last.")
+(defvar-local scalpello-app--page nil "The page the core described last.")
+(defvar-local scalpello-app--painted nil
+  "What is in the buffer now: (PAGE . STYLE).
+The page, and the faces it was painted with.")
 (defvar-local scalpello-app--services nil "Alist NAME → function (ARGUMENTS GIVE REFUSE).")
 (defvar-local scalpello-app--roots nil "Alist ROOT → directory: where its files may be.")
 (defvar-local scalpello-app--said nil "What the application said, latest first.")
@@ -98,7 +101,9 @@ in `scalpello-app-look' and is answered with `scalpello-app-answer'.")
 (define-derived-mode scalpello-app-mode special-mode "App"
   "The mode of the buffers of an application written on the SDK."
   (setq truncate-lines t)
-  (setq header-line-format '(:eval (scalpello-app--hints))))
+  (setq header-line-format '(:eval (scalpello-app--hints)))
+  ;; the page is painted when Emacs is about to show it: once, however many steps came before
+  (add-hook 'pre-redisplay-functions #'scalpello-app--before-redisplay nil t))
 
 ;;;; From the world to the core
 
@@ -121,12 +126,12 @@ in `scalpello-app-look' and is answered with `scalpello-app-answer'.")
   "The line of the page point is on, if it has an id; else nil."
   (let ((key (get-text-property (line-beginning-position) 'scalpello-key)))
     (and key
-         (cl-find key (nth 1 scalpello-app--page)
+         (cl-find key (nth 1 (car scalpello-app--painted))
                   :key #'scalpello-app--line-id :test #'equal))))
 
 (defun scalpello-app--actions-here ()
   "The actions that hold now: those of the line, then those of anywhere."
-  (append (nth 4 (scalpello-app--line-here)) (nth 2 scalpello-app--page)))
+  (append (nth 4 (scalpello-app--line-here)) (nth 2 (car scalpello-app--painted))))
 
 (defun scalpello-app--hints ()
   "The keys that hold where point is, for the line at the top of the window."
@@ -178,13 +183,25 @@ PARENT, if given, is the keymap it falls back on."
     map))
 
 (defun scalpello-app--redraw ()
-  "Repaint the buffer from the model, and put point back on its line."
-  (let* ((page (scalpello-affresco-app-app-page scalpello-app--app scalpello-app--model))
-         (lines (nth 1 page))
+  "Paint the page the core described last, if it is not the one in the buffer.
+Point goes back on its line."
+  (let ((style (list scalpello-app-tone-faces scalpello-app-role-faces)))
+    ;; a new stylesheet is a reason to paint again, as a new page is
+    (unless (and (equal (car scalpello-app--painted) scalpello-app--page)
+                 (equal (cdr scalpello-app--painted) style))
+      (scalpello-app--paint-page scalpello-app--page)
+      (setq scalpello-app--painted (cons scalpello-app--page style)))))
+
+(defun scalpello-app--before-redisplay (_window)
+  "Emacs is about to show the buffer: paint it, if its page changed."
+  (when scalpello-app--app (scalpello-app--redraw)))
+
+(defun scalpello-app--paint-page (page)
+  "Paint PAGE into the buffer, and put point back on its line."
+  (let* ((lines (nth 1 page))
          (key (get-text-property (line-beginning-position) 'scalpello-key))
          (inhibit-read-only t)
          (first t))
-    (setq scalpello-app--page page)
     (erase-buffer)
     (dolist (line lines)
       (unless first (insert "\n"))
@@ -204,10 +221,18 @@ PARENT, if given, is the keymap it falls back on."
 ;; core, and waits its turn.  There is no loop of ours: the turns are
 ;; given by Emacs, which calls us from a command, from the sentinel or
 ;; the filter of a process, from a callback.  When nothing is left to
-;; take in, the page is painted once and the subscriptions are settled.
+;; take in, the page is described once and the subscriptions are settled.
+;;
+;; Rendering is one mechanism for every application.  The page is data:
+;; if it is equal to the last one, nothing happened, whatever the steps
+;; were (an echo of a file we moved ourselves, a reading that found the
+;; same).  If it changed, it is painted when Emacs is about to show the
+;; buffer (`pre-redisplay-functions'), once however many changes came
+;; in between, and not at all while nobody looks at it.  Before a key
+;; is looked up or a question is asked, it is painted at once.
 
-(defvar scalpello-app-painted-hook nil
-  "Run in the buffer of an application each time its page is painted.")
+(defvar scalpello-app-changed-hook nil
+  "Run in the buffer of an application each time its page changes.")
 
 (defvar-local scalpello-app--pending nil
   "The steps waiting to be taken in, oldest first: functions returning a step.")
@@ -230,11 +255,17 @@ MAKE-STEP computes it, when its turn comes, from the model of that moment."
                   (setq scalpello-app--model model)
                   (dolist (o orders)
                     (scalpello-app--order buffer o))))
-              (scalpello-app--redraw)
-              (scalpello-app--settle)
-              (run-hooks 'scalpello-app-painted-hook))
+              (scalpello-app--describe)
+              (scalpello-app--settle))
           (setq scalpello-app--taking-in nil
                 scalpello-app--pending nil))))))
+
+(defun scalpello-app--describe ()
+  "Describe the page from the model; if it changed, say so, and let Emacs show it."
+  (let ((page (scalpello-affresco-app-app-page scalpello-app--app scalpello-app--model)))
+    (unless (equal page scalpello-app--page)
+      (setq scalpello-app--page page)
+      (run-hooks 'scalpello-app-changed-hook))))
 
 (defun scalpello-app--deliver (buffer label data)
   "Bring DATA, an event with its LABEL, to the core of BUFFER."
@@ -407,6 +438,7 @@ since the last key) and :question
 \(WHAT and the CHOICES, if a question awaits an answer).  It is the
 page the core described, not the text read back from the buffer."
   (with-current-buffer (or buffer (current-buffer))
+    (scalpello-app--redraw)
     (let ((keys (lambda (actions) (mapcar (lambda (a) (cons (nth 1 a) (nth 2 a))) actions)))
           (lines (nth 1 scalpello-app--page)))
       (list :title (when-let ((heading (or (cl-find 'heading-line lines :key #'caadr)
@@ -443,6 +475,8 @@ the minibuffer.  Return what is seen afterwards."
           (funcall refuse "nothing was chosen"))
         (cl-return-from scalpello-app-press (scalpello-app-look))))
     (setq scalpello-app--said-before (length scalpello-app--said))
+    ;; what holds is what is painted: if the page changed, it is painted first
+    (scalpello-app--redraw)
     (when row
       (or (scalpello-app--go-to-row row)
           (user-error "There is no row «%s»" row)))

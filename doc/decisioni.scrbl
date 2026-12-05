@@ -493,3 +493,28 @@ alla luce degli attriti annotati nel frattempo.
    per assenza (niente cancellazioni, niente shell, niente fuori dalla
    radice) valgono per ogni app senza dimostrarle. @tt{call} resta per le
    opere e Limes finché non passano anche loro.}]
+
+@decision[#:number 25
+ #:title "Un solo modo di dipingere, nel giro di Emacs"
+ #:status "presa"
+ #:context @elem{Misurando la posta: una bozza scritta faceva ridipingere
+   la pagina sette volte, una lettera vista tre. Ogni passo finiva con un
+   disegno, anche quando la pagina era la stessa, e gli eventi dei file
+   (gli echi dei nostri spostamenti, i lock di Emacs) erano passi. Si poteva
+   correggere app per app; ma il problema sarebbe tornato alla prossima.}
+ #:choice @elem{Dopo ogni giro il guscio descrive la pagina, che è un dato;
+   se è uguale a quella di prima non è cambiato niente. Se è cambiata la
+   dipinge Emacs, quando sta per mostrare il buffer
+   (@tt{pre-redisplay-functions}): una volta, quanti che siano i passi, e
+   mai per un buffer che nessuno guarda. Un nuovo foglio di stile è una
+   ragione per ridipingere, come una nuova pagina. Prima di cercare un tasto
+   o di aprire il minibuffer si dipinge subito. All'agente si dice che la
+   pagina è cambiata, non che è stata dipinta.}
+ #:alternatives @elem{@bold{Raccogliere gli eventi con un timer}: un
+   meccanismo nostro sopra Emacs, che indovina quanto aspettare. @bold{Ogni
+   app segue gli eventi con cura}: utile, ma non basta a impedire che
+   un'altra app ridipinga a vuoto.}
+ #:consequences @elem{In un terminale vero, trenta passi che tornano dove
+   erano non dipingono niente; trentuno dipingono una volta. Le letture
+   provocate dagli eventi restano, e costano: seguire un evento alla volta,
+   con ciò che l'evento dice, è il passo che resta per le app.}]
