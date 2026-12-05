@@ -29,7 +29,7 @@
         ++ map (m: { module = "affresco/${m}.rkt"; name = "scalpello-affresco-${m}"; })
           [ "app" "layout" "session" ]
         ++ map (m: { module = "core/${m}.rkt"; name = "scalpello-${m}-core"; })
-          [ "harpoon" "commands" "jira" "stacks" "stacks-view" "limes" ];
+          [ "harpoon" "commands" "jira" "stacks" "stacks-view" "limes" "mail" ];
       recompile-all = dest: pkgs.lib.concatMapStrings (c: ''
         ${compile-module c.module c.name} > ${dest}/${c.name}.el
       '') modules;

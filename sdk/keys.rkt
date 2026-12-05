@@ -146,6 +146,7 @@
          (bind (cz "k") "scalpello-stacks")              ; the stacks on every cluster
          (bind (cz "w") "scalpello-limes")           ; the watch: core/limes.rkt
          (bind (cz "i") "scalpello-jira")               ; an application: core/jira.rkt
+         (bind (cz "m") "scalpello-mail")               ; the mail: core/mail.rkt
          (bind (:: (meta "1") nil) "scalpello-harpoon-go-1")
          (bind (:: (meta "2") nil) "scalpello-harpoon-go-2")
          (bind (:: (meta "3") nil) "scalpello-harpoon-go-3")

@@ -90,7 +90,7 @@
 
 (defun scalpello-jira-core-from-list (a_46)
   (let* ((s_47 a_46))
-    (scalpello-jira-core--from-list/match5260
+    (scalpello-jira-core--from-list/match5284
       s_47
       (scalpello-jira-core--all-of (lambda (a_48) (scalpello-jira-core-issue-from a_48)) s_47))))
 
@@ -405,7 +405,7 @@
 
 (defun scalpello-jira-core-fake-jira (a_174)
   (let* ((s_175 a_174))
-    (scalpello-jira-core--given (scalpello-jira-core--fake-jira/match5953 s_175 s_175))))
+    (scalpello-jira-core--given (scalpello-jira-core--fake-jira/match5977 s_175 s_175))))
 
 (defun scalpello-jira-core-stubborn-jira (a_176)
   (cond
@@ -490,11 +490,11 @@
           (scalpello-jira-core--all-of s_241 s_243))))
     (t nil)))
 
-(defun scalpello-jira-core--from-list/match5260 (_a_247 a_248)
+(defun scalpello-jira-core--from-list/match5284 (_a_247 a_248)
   (cond
     ((null a_248) (list 'not-understood "the list of issues"))
     ((consp a_248) (let* ((s_251 (car a_248))) (list 'arrived s_251)))
-    (t (error "bottega: from-list/match5260 has no case for these arguments"))))
+    (t (error "bottega: from-list/match5284 has no case for these arguments"))))
 
 (defun scalpello-jira-core--asking (a_252 a_253 a_254)
   (let* ((s_257 a_252) (s_258 a_253) (s_259 a_254))
@@ -543,7 +543,7 @@
       (scalpello-jira-core--lay-blocks (scalpello-jira-core--Layout.blocks s_295))
       (scalpello-jira-core--Layout.anywhere s_295))))
 
-(defun scalpello-jira-core--fake-jira/match5953 (_a_296 a_297)
+(defun scalpello-jira-core--fake-jira/match5977 (_a_296 a_297)
   (cond
     ((and (consp a_297) (eq (car a_297) 'call))
       (let* ((s_299 (nth 1 a_297)) (s_300 (nth 2 a_297)))

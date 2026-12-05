@@ -25,6 +25,7 @@
 ;;               the issues    C-z i     scalpello-jira
 ;;               the watch     C-z w     scalpello-limes
 ;;               the stacks    C-z k     scalpello-stacks
+;;               the mail      C-z m     scalpello-mail
 ;;
 ;; This is the only module that touches the global map.  The same map is
 ;; written, and proved free of clashes, in sdk/keys.rkt; a test checks
@@ -77,6 +78,7 @@
   "i" #'scalpello-jira
   "w" #'scalpello-limes
   "k" #'scalpello-stacks
+  "m" #'scalpello-mail
   ;; look
   "o" #'scalpello-ocra-toggle
   ;; tools

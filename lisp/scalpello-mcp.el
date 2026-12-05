@@ -44,7 +44,9 @@
     ("limes" "Is everything well at the edge, and if not, where it hurts"
      . scalpello-mcp--open-limes)
     ("stacks" "Every stack on every cluster; c on a component changes it in git"
-     . scalpello-mcp--open-stacks))
+     . scalpello-mcp--open-stacks)
+    ("mail" "The letters that arrived, and the drafts; an agent may write drafts, not send"
+     . scalpello-mcp--open-mail))
   "The applications an agent may open: NAME, what it is, and the command.
 The command is called with no arguments and returns the buffer."
   :type '(alist :key-type string :value-type (cons string function)))
@@ -53,6 +55,7 @@ The command is called with no arguments and returns the buffer."
 (declare-function scalpello-stacks "scalpello-stacks" (repo))
 (declare-function scalpello-jira "scalpello-jira" ())
 (declare-function scalpello-limes "scalpello-limes" ())
+(declare-function scalpello-mail "scalpello-mail" ())
 
 (defun scalpello-mcp--open-issues ()
   "Open the issues."
@@ -63,6 +66,11 @@ The command is called with no arguments and returns the buffer."
   "Open the watch."
   (require 'scalpello-limes)
   (scalpello-limes))
+
+(defun scalpello-mcp--open-mail ()
+  "Open the mail."
+  (require 'scalpello-mail)
+  (scalpello-mail))
 
 (defun scalpello-mcp--open-stacks ()
   "Open the page of the stacks of `scalpello-stacks-repository'."
@@ -101,7 +109,10 @@ The command is called with no arguments and returns the buffer."
       (question . ,(pcase (plist-get seen :question)
                      (`(,what ,choices)
                       `((what . ,what)
-                        (choices . ,(if (eq choices 'any) "any text" (vconcat choices)))))
+                        (choices . ,(if (eq choices 'any) "any text" (vconcat choices)))
+                        (in_person . ,(if (nth 4 (buffer-local-value 'scalpello-app--question
+                                                                     buffer))
+                                          t :false))))
                      (_ :null))))))
 
 (defun scalpello-mcp--app-buffers ()
@@ -205,16 +216,11 @@ ERROR, if non-nil, is a message, and the result is marked as an error."
     ,@(and seen `((structuredContent . ,seen)))
     (isError . ,(if error t :false))))
 
-(defun scalpello-mcp--drive (buffer)
-  "From now on, BUFFER is driven: its questions wait for the tool answer.
-So they do even when a plan asks one later, after a service answered."
-  (with-current-buffer buffer (setq-local scalpello-app--driven t))
-  buffer)
-
 (defun scalpello-mcp--call (name arguments respond)
   "Call the tool NAME with ARGUMENTS; RESPOND with its result, now or later."
   (let ((arg (lambda (key) (alist-get key arguments)))
         (scalpello-app--driven t)
+        (scalpello-app--agent t)
         (inhibit-message t))
     (pcase name
       ("apps"
@@ -231,13 +237,13 @@ So they do even when a plan asks one later, after a service answered."
       ("open"
        (let ((app (assoc (funcall arg 'app) scalpello-mcp-apps)))
          (unless app (user-error "No application «%s»; see the tool apps" (funcall arg 'app)))
-         (let ((buffer (scalpello-mcp--drive (save-window-excursion (funcall (cddr app))))))
+         (let ((buffer (save-window-excursion (funcall (cddr app)))))
            (funcall respond (scalpello-mcp--result (scalpello-mcp--seen buffer))))))
       ("look"
        (funcall respond (scalpello-mcp--result
                          (scalpello-mcp--seen (scalpello-mcp--buffer (funcall arg 'buffer))))))
       ("press"
-       (let ((buffer (scalpello-mcp--drive (scalpello-mcp--buffer (funcall arg 'buffer)))))
+       (let ((buffer (scalpello-mcp--buffer (funcall arg 'buffer))))
          (save-window-excursion
            (scalpello-app-press (funcall arg 'key) (funcall arg 'row) buffer))
          (funcall respond (scalpello-mcp--result (scalpello-mcp--seen buffer)))))

@@ -585,12 +585,6 @@
 
 ; --- fake worlds, and sessions as examples ---
 
-(claim items-datum (→ (List Datum) Datum))
-(define (items-datum ds)
-  (match ds
-    (nil none)
-    ((:: d rest) (cell d (items-datum rest)))))
-
 (claim texts-datum (→ (List String) Datum))
 (define (texts-datum ss)
   (match ss
@@ -671,7 +665,7 @@
          (match choices
            (nil nothing)
            ((:: c _) (just (gives (text c)))))))
-    ((enter _) nothing)))
+    (_ nothing)))
 
 ; A cluster where the api is declared with a «latest» image.
 (claim a-latest World)

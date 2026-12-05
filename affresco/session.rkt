@@ -18,8 +18,8 @@
     (nothing nothing)
     ((just d) (just (gives d)))))
 
-; A run: the model at this point, and what has been said so far (the last thing first).
-(record (Run M)
+; A moment: the model at this point, and what has been said so far (the last thing first).
+(record (Moment M)
   (model M)
   (said (List String)))
 
@@ -46,44 +46,44 @@
   (against 200 c world (λ (m) (just m)) (λ (_) nothing)))
 
 (record (Turn M Msg)
-  (run (Run M))
+  (moment (Moment M))
   (fresh (List (Order Msg))))
 
-(claim with-message (∀ ((M Type) (Msg Type)) (→ (App M Msg) (Run M) (Maybe Msg) (Turn M Msg))))
+(claim with-message (∀ ((M Type) (Msg Type)) (→ (App M Msg) (Moment M) (Maybe Msg) (Turn M Msg))))
 (define (with-message a c m)
   (match m
     (nothing (turn c nil))
     ((just msg)
-     (turn (run (Step.model (app-pressed a (Run.model c) msg)) (Run.said c))
-           (Step.orders (app-pressed a (Run.model c) msg))))))
+     (turn (moment (Step.model (app-pressed a (Moment.model c) msg)) (Moment.said c))
+           (Step.orders (app-pressed a (Moment.model c) msg))))))
 
-(claim one-turn (∀ ((M Type) (Msg Type)) (→ (App M Msg) World (Run M) (Order Msg) (Turn M Msg))))
+(claim one-turn (∀ ((M Type) (Msg Type)) (→ (App M Msg) World (Moment M) (Order Msg) (Turn M Msg))))
 (define (one-turn a world c o)
   (match o
-    ((say s) (turn (run (Run.model c) (:: s (Run.said c))) nil))
+    ((say s) (turn (moment (Moment.model c) (:: s (Moment.said c))) nil))
     ((perform p) (with-message a c (outcome-of p world)))))
 
 ; The orders are carried out one after the other, and those a message gives rise to wait their
 ; turn after the others. The first argument is the fuel: a total language does not run forever.
-(claim drain (∀ ((M Type) (Msg Type)) (→ Nat (App M Msg) World (Run M) (List (Order Msg)) (Run M))))
+(claim drain (∀ ((M Type) (Msg Type)) (→ Nat (App M Msg) World (Moment M) (List (Order Msg)) (Moment M))))
 (define (drain fuel a world c os)
   (match* (fuel os)
     ((zero _) c)
     (((add1 _) nil) c)
     (((add1 k) (:: o rest))
-     (drain k a world (Turn.run (one-turn a world c o)) (++ rest (Turn.fresh (one-turn a world c o)))))))
+     (drain k a world (Turn.moment (one-turn a world c o)) (++ rest (Turn.fresh (one-turn a world c o)))))))
 
-(claim after-step (∀ ((M Type) (Msg Type)) (→ (App M Msg) World (List String) (Step M Msg) (Run M))))
+(claim after-step (∀ ((M Type) (Msg Type)) (→ (App M Msg) World (List String) (Step M Msg) (Moment M))))
 (define (after-step a world said p)
-  (drain 50 a world (run (Step.model p) said) (Step.orders p)))
+  (drain 50 a world (moment (Step.model p) said) (Step.orders p)))
 
-(claim carry-on (∀ ((M Type) (Msg Type)) (→ (App M Msg) World (Run M) (List Msg) (Run M))))
+(claim carry-on (∀ ((M Type) (Msg Type)) (→ (App M Msg) World (Moment M) (List Msg) (Moment M))))
 (define (carry-on a world c msgs)
   (match msgs
     (nil c)
     ((:: msg rest)
      (carry-on a world
-               (after-step a world (Run.said c) (app-pressed a (Run.model c) msg))
+               (after-step a world (Moment.said c) (app-pressed a (Moment.model c) msg))
                rest))))
 
 (claim lined-up (→ (List String) String))        ; from the first thing said to the last
@@ -92,9 +92,9 @@
     (nil "")
     ((:: s rest) (concat (lined-up rest) (concat "\n» " s)))))
 
-(claim account (∀ ((M Type) (Msg Type)) (→ (App M Msg) (Run M) String)))
+(claim account (∀ ((M Type) (Msg Type)) (→ (App M Msg) (Moment M) String)))
 (define (account a c)
-  (concat (page-text (app-page a (Run.model c))) (lined-up (Run.said c))))
+  (concat (page-text (app-page a (Moment.model c))) (lined-up (Moment.said c))))
 
 (claim session (∀ ((M Type) (Msg Type)) (→ (App M Msg) World (List Msg) String)))
 (define (session a world msgs)

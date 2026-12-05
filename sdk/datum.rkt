@@ -12,6 +12,13 @@
   (number Nat)
   (cell Datum Datum))
 
+; A Lisp list of data.
+(claim items-datum (→ (List Datum) Datum))
+(define (items-datum ds)
+  (match ds
+    (nil none)
+    ((:: d rest) (cell d (items-datum rest)))))
+
 ; Two data are the same if they are built the same way: Emacs's `equal'.
 (claim same-datum? (→ Datum Datum Bool))
 (define (same-datum? a b)

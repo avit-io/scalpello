@@ -53,6 +53,8 @@
 (require 'scalpello-jira)       ; an application written on the SDK
 (require 'scalpello-stacks)     ; the stacks on every cluster, from git and kubectl
 (require 'scalpello-limes)  ; another: is everything well, from Prometheus
+(require 'scalpello-mail)   ; the mail, on a Maildir
+(require 'scalpello-mcp)    ; the applications, offered to an agent
 (require 'scalpello-keys)
 
 ;; Libraries do nothing when loaded: they are turned on here.

@@ -1,6 +1,7 @@
 #lang scribble/manual
 @(require racket/runtime-path "common.rkt" "elisp.rkt")
 @(define-runtime-path jira "../core/jira.rkt")
+@(define-runtime-path mail "../core/mail.rkt")
 
 @title[#:tag "applicazione"]{La prima applicazione}
 
@@ -221,6 +222,30 @@ il valore nuovo mostrando quello di adesso, e poi la conferma; solo con un
 La pagina non si ridipinge da sé: sente git, e poi i cluster quando ArgoCD
 li ha portati dove si è dichiarato. Per l'agente è lo stesso giro di una
 persona, e lo vede passare con @tt{wait}.
+
+@section[#:tag "posta"]{La posta, e ciò che non si disfa}
+
+La quarta applicazione è la posta (@tt{core/mail.rkt}, @key{C-z m}): le
+lettere arrivate e le bozze, in una cartella Maildir che un programma
+dell'utente (mbsync) tiene allineata con il server, e che Emacs fa girare
+quando si rilegge la pagina. Una lettera si apre con @key{RET}, si archivia
+con @key{a}, si risponde con @key{r}; una bozza si scrive in un buffer suo
+con @key{e}, perché scrivere un testo lungo è di Emacs, e si spedisce con
+@key{s}.
+
+Qui conta che certe cose non si disfano. Archiviare sposta un file e lo
+rilegge dove è andato; nessuna richiesta cancella. Spedire chiede, con una
+domanda che soltanto una persona può accettare, a chi va la lettera: un
+agente può leggere, archiviare e scrivere bozze, e lì si ferma.
+
+@(excerpt mail "send")
+
+Di questo piano si dimostra, per ogni risposta, che senza un «send» non si
+spedisce niente, e che con il «send» la lettera va proprio ai destinatari
+nominati nella domanda. Che la bozza abbia ancora quei destinatari quando
+parte lo controlla il guscio mentre gira; che il server consegni, nessuno.
+
+@(excerpt mail "send-laws")
 
 @section{Che cosa non c'è ancora}
 

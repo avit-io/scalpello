@@ -9,7 +9,8 @@
 (data Request
   (call String (List Datum))           ; the service, and its arguments
   (choose String (List String))       ; what is asked, and the choices
-  (enter String))                      ; what is asked: any text, typed in the minibuffer
+  (enter String)                       ; what is asked: any text, typed in the minibuffer
+  (in-person String (List String)))    ; as choose, but only a person may answer: never an agent
 
 (data Reply
   (gives Datum)                        ; the answer

@@ -62,8 +62,9 @@
 What is seen shows the last word said only if it was said after that.")
 
 (defvar-local scalpello-app--question nil
-  "The pending question, if any: (WHAT CHOICES GIVE REFUSE).
-CHOICES is `any' when any text is an answer.")
+  "The pending question, if any: (WHAT CHOICES GIVE REFUSE IN-PERSON).
+CHOICES is `any' when any text is an answer; IN-PERSON is non-nil when
+only a person may answer it.")
 
 (defcustom scalpello-app-tone-faces
   '((neutral . nil)
@@ -83,6 +84,10 @@ Ocra theme colours as outcomes."
   "The face added to every span of a line, by the role of the line."
   :type '(alist :key-type symbol :value-type face)
   :group 'faces)
+
+(defvar scalpello-app--agent nil
+  "Non-nil while an agent drives the application (lisp/scalpello-mcp.el).
+A plan it starts cannot get past a question only a person may answer.")
 
 (defvar scalpello-app--driven nil
   "Non-nil while the application is driven with `scalpello-app-press'.
@@ -252,11 +257,18 @@ MAKE-STEP computes it, when its turn comes, from the model of that moment."
      (push s scalpello-app--said)
      (message "%s" s))
     (`(perform ,plan)
-     (scalpello-plan-follow plan
-                            (lambda (r give refuse) (scalpello-app--ask buffer r give refuse))
+     ;; who started the plan is who asks, also for the questions it asks later, after a
+     ;; service has answered: a person at the keyboard, the cage, an agent
+     (let ((driven scalpello-app--driven)
+           (agent scalpello-app--agent))
+       (scalpello-plan-follow plan
+                            (lambda (r give refuse)
+                              (let ((scalpello-app--driven driven)
+                                    (scalpello-app--agent agent))
+                                (scalpello-app--ask buffer r give refuse)))
                             (lambda (m) (scalpello-app--send buffer m))
                             ;; affresco recovers every plan it performs: this is a slip
-                            (lambda (why) (error "A plan stopped unrecovered: %s" why))))
+                            (lambda (why) (error "A plan stopped unrecovered: %s" why)))))
     (_ (error "The shell does not know this order: %S" o))))
 
 ;;;; Asking Emacs, for a page
@@ -279,6 +291,14 @@ refuses it.  While the application is driven, the question waits for
 `scalpello-app-answer' instead."
   (with-current-buffer buffer
     (pcase r
+      (`(in-person ,what ,choices)
+       (if scalpello-app--agent
+           (funcall refuse (format "only a person can answer «%s»" what))
+         (if scalpello-app--driven
+             (setq scalpello-app--question (list what choices give refuse t))
+           (scalpello-app--redraw)
+           (scalpello-app--minibuffer
+            (lambda () (completing-read (concat what ": ") choices nil t)) give refuse))))
       (`(choose ,what ,choices)
        (if scalpello-app--driven
            (setq scalpello-app--question (list what choices give refuse))
@@ -433,8 +453,10 @@ Only one of the offered choices is accepted, as in the minibuffer; to a
 question that wants words, any text.
 Return what is seen afterwards."
   (with-current-buffer (or buffer (current-buffer))
-    (pcase-let ((`(,what ,choices ,give ,_refuse)
+    (pcase-let ((`(,what ,choices ,give ,_refuse ,in-person)
                  (or scalpello-app--question (user-error "No question is pending"))))
+      (when (and in-person scalpello-app--agent)
+        (user-error "Only a person can answer «%s»" what))
       (unless (or (eq choices 'any) (member answer choices))
         (user-error "«%s» is not among the choices of «%s»: %s"
                     answer what (string-join choices ", ")))

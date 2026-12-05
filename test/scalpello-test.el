@@ -22,6 +22,7 @@
 (require 'scalpello-affresco-session)
 (require 'scalpello-sdk-keys)
 (require 'scalpello-mcp)
+(require 'scalpello-mail)
 
 ;;;; Harpoon
 
@@ -846,6 +847,131 @@ If ANSWER signals an error, that is the reason no answer comes."
    (scalpello-limes--parse
     "{\"status\":\"error\",\"errorType\":\"bad_data\",\"error\":\"parse error\"}")))
 
+;;;; The mail (core/mail.rkt), on a Maildir made here
+
+(defun scalpello-test--letter (dir name headers body)
+  "Write in DIR the letter NAME with HEADERS (alist) and BODY."
+  (make-directory dir t)
+  (with-temp-file (expand-file-name name dir)
+    (dolist (h headers) (insert (car h) ": " (cdr h) "\n"))
+    (insert "\n" body "\n")))
+
+(defvar scalpello-test--mail-sync nil "The sync command of the mail in the tests: none.")
+
+(defmacro scalpello-test--with-the-mail (&rest body)
+  "Run BODY in the page of the mail, on a Maildir with two letters and a draft.
+Inside BODY, `root' is the Maildir and `sent' collects what was sent."
+  (declare (indent 0))
+  `(let* ((inhibit-message t)
+          (root (make-temp-file "maildir" t))
+          (scalpello-mail-directory root)
+          (scalpello-mail-sync-command scalpello-test--mail-sync)
+          (sent nil)
+          (scalpello-mail-send-function (lambda (text) (push text sent))))
+     (scalpello-test--letter (expand-file-name "INBOX/new" root) "1.a.host"
+                             '(("From" . "Anna <anna@bottega.it>") ("To" . "me@avit.io")
+                               ("Subject" . "The fresco") ("Message-ID" . "<fresco@bottega.it>")
+                               ("Date" . "Sat, 05 Dec 2026 09:00:00 +0100"))
+                             "The plaster is ready.\nCome tomorrow.")
+     (scalpello-test--letter (expand-file-name "INBOX/cur" root) "2.b.host:2,S"
+                             '(("From" . "ci@github.com") ("To" . "me@avit.io")
+                               ("Subject" . "Run failed")
+                               ("Date" . "Fri, 04 Dec 2026 09:00:00 +0100"))
+                             "roundtrip: failed")
+     (scalpello-test--letter (expand-file-name "Drafts/cur" root) "9.c.host:2,DS"
+                             '(("From" . "me@avit.io") ("To" . "anna@bottega.it")
+                               ("Subject" . "Re: The fresco"))
+                             "I will be there.")
+     (save-window-excursion
+       (with-current-buffer (scalpello-mail)
+         (unwind-protect (progn ,@body)
+           (kill-buffer))))))
+
+(ert-deftest scalpello-mail-reads-the-maildir ()
+  "The page is what the Maildir holds: the newest first, the unseen ones counted."
+  (scalpello-test--with-the-mail
+    (should (equal (plist-get (scalpello-app-look) :title) "Inbox: 1 unseen, of 2"))
+    (should (equal (mapcar #'car (plist-get (scalpello-app-look) :rows)) '("1.a.host" "2.b.host" "9.c.host")))
+    (should (equal (cadr (assoc "9.c.host" (plist-get (scalpello-app-look) :rows)))
+                   "anna@bottega.it  Re: The fresco"))))
+
+(ert-deftest scalpello-mail-read-and-archive ()
+  "RET shows the text and marks the letter seen in its file; a moves it to the archive."
+  (scalpello-test--with-the-mail
+    (let ((rows (plist-get (scalpello-app-press "RET" "1.a.host") :rows)))
+      (should (member "    Come tomorrow." (mapcar #'cadr rows))))
+    (should (file-exists-p (expand-file-name "INBOX/cur/1.a.host:2,S" root)))
+    (should (equal (plist-get (scalpello-app-look) :title) "Inbox: 0 unseen, of 2"))
+    (should (equal (plist-get (scalpello-app-press "a" "2.b.host") :said) "archived"))
+    (should (file-exists-p (expand-file-name "Archive/cur/2.b.host:2,S" root)))
+    (should-not (assoc "2.b.host" (plist-get (scalpello-app-look) :rows)))))
+
+(ert-deftest scalpello-mail-a-reply-is-a-draft ()
+  "r writes a draft that answers the letter: a file in Drafts, and nothing sent."
+  (scalpello-test--with-the-mail
+    (should (equal (plist-get (scalpello-app-press "r" "1.a.host") :question)
+                   '("Reply to anna@bottega.it" any)))
+    (should (equal (plist-get (scalpello-app-answer "Yes, at nine.") :said)
+                   "a draft to anna@bottega.it is in Drafts"))
+    (let ((drafts (directory-files (expand-file-name "Drafts/cur" root) t "\\`[^.]")))
+      (should (= (length drafts) 2))
+      (should (cl-some (lambda (f)
+                         (with-temp-buffer
+                           (insert-file-contents f)
+                           (and (search-forward "Subject: Re: The fresco" nil t)
+                                (search-forward "In-Reply-To: <fresco@bottega.it>" nil t)
+                                (search-forward "Yes, at nine." nil t))))
+                       drafts)))
+    (should-not sent)))
+
+(ert-deftest scalpello-mail-a-person-sends ()
+  "s asks, only of a person, whether to send and to whom; «send» sends and files it."
+  (scalpello-test--with-the-mail
+    (scalpello-app-press "s" "9.c.host")
+    (should (equal (plist-get (scalpello-app-look) :question)
+                   '("Send «Re: The fresco» to anna@bottega.it?" ("send" "keep"))))
+    (should (equal (plist-get (scalpello-app-answer "send") :said) "sent to anna@bottega.it"))
+    (should (= (length sent) 1))
+    (should (string-match-p "^To: anna@bottega.it$" (car sent)))
+    (should (file-exists-p (expand-file-name "Sent/cur/9.c.host:2,DS" root)))))
+
+(ert-deftest scalpello-mail-an-agent-does-not-send ()
+  "An agent can press s: its plan stops at the question that only a person answers.
+Nor can it answer that question when a person's plan asks it."
+  (scalpello-test--with-the-mail
+    (let ((scalpello-app--agent t))
+      (should (equal (plist-get (scalpello-app-press "s" "9.c.host") :said)
+                     "only a person can answer «Send «Re: The fresco» to anna@bottega.it?»")))
+    (scalpello-app-press "s" "9.c.host")
+    (let ((scalpello-app--agent t))
+      (should-error (scalpello-app-answer "send") :type 'user-error))
+    (scalpello-app-press "C-g")
+    (should-not sent)
+    (should (file-exists-p (expand-file-name "Drafts/cur/9.c.host:2,DS" root)))))
+
+(ert-deftest scalpello-mail-what-was-confirmed-is-sent ()
+  "If the draft's recipients change after the question, nothing is sent: checked while running."
+  (scalpello-test--with-the-mail
+    (scalpello-app-press "s" "9.c.host")
+    (let ((file (expand-file-name "Drafts/cur/9.c.host:2,DS" root)))
+      (with-temp-file file
+        (insert "From: me@avit.io\nTo: someone@else.com\nSubject: Re: The fresco\n\nHi\n")))
+    (should (string-prefix-p "the recipients changed since they were confirmed"
+                             (plist-get (scalpello-app-answer "send") :said)))
+    (should-not sent)))
+
+(ert-deftest scalpello-mail-a-failed-sync-is-a-warning ()
+  "A synchronization that fails does not stop the reading: the title says why."
+  (let ((scalpello-test--mail-sync '("sh" "-c" "echo cannot reach the server; exit 1")))
+    (scalpello-test--with-the-mail
+      (let ((deadline (time-add (current-time) 5)))
+        ;; a file event may have the folders read before the sync ends: wait for the sync
+        (while (and (not (string-match-p "synchronized" (plist-get (scalpello-app-look) :title)))
+                    (time-less-p (current-time) deadline))
+          (accept-process-output nil 0.05)))
+      (should (equal (plist-get (scalpello-app-look) :title)
+                     "Inbox: 1 unseen, of 2 (not synchronized: cannot reach the server)")))))
+
 ;;;; The applications, offered to an agent (lisp/scalpello-mcp.el)
 
 (defmacro scalpello-test--with-an-agent (&rest body)
@@ -918,7 +1044,7 @@ Inside BODY, (call METHOD PARAMS) sends a request and returns its answer."
                                         (arguments (buffer . "*issues*") (key . "s")
                                                    (row . "AV-1")))))))
         (should (equal (alist-get 'question seen)
-                       '((what . "Move AV-1 to") (choices "in progress")))))
+                       '((what . "Move AV-1 to") (choices "in progress") (in_person)))))
       ;; what a person could not do, the agent cannot: the refusal is an answer, not a failure
       (should (equal (scalpello-test--tool
                       (call "tools/call" '((name . "press")

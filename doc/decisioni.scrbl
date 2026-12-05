@@ -445,3 +445,24 @@ alla luce degli attriti annotati nel frattempo.
    (@tt{enter}), @key{C-g} per lasciare una domanda, l'ultima parola mostrata
    solo se è nuova. Una pagina guidata da un agente tiene le sue domande in
    attesa invece di aprire il minibuffer.}]
+
+@decision[#:number 23
+ #:title "Certe domande sono soltanto per una persona"
+ #:status "presa"
+ #:context @elem{Nella gabbia un agente fa ciò che fa una persona, e quindi
+   anche rispondere «sì». Per un commit va bene, perché le regole lo
+   giudicano comunque; una lettera spedita a nome di qualcuno non si
+   riprende.}
+ #:choice @elem{Una richiesta @tt{in-person}: come @tt{choose}, ma un agente
+   non può rispondere. Il guscio ricorda chi ha avviato ogni piano, anche
+   quando la domanda arriva dopo la risposta di un servizio; il piano di un
+   agente si ferma lì con il perché, e se la domanda l'ha fatta il piano di
+   una persona l'agente non può rispondere al suo posto. L'agente scrive
+   bozze; spedisce una persona.}
+ #:alternatives @elem{@bold{Togliere il tasto all'agente}: la pagina
+   dovrebbe sapere chi la guarda, e sarebbe diversa per i due.
+   @bold{Fidarsi}: una lettera non si disfa.}
+ #:consequences @elem{Che un agente non risponda è garantito dal guscio,
+   non dimostrato: è fidato e provato dai test. Dimostrato è il resto, per
+   ogni risposta: senza «send» non si spedisce, e un rifiuto ferma il piano
+   prima di spedire.}]

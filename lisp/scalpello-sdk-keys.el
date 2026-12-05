@@ -193,45 +193,53 @@
                                                   "scalpello-jira")
                                                 (cons
                                                   (scalpello-sdk-keys-bind
-                                                    (cons (scalpello-sdk-keys-meta "1") nil)
-                                                    "scalpello-harpoon-go-1")
+                                                    (scalpello-sdk-keys-cz "m")
+                                                    "scalpello-mail")
                                                   (cons
                                                     (scalpello-sdk-keys-bind
-                                                      (cons (scalpello-sdk-keys-meta "2") nil)
-                                                      "scalpello-harpoon-go-2")
+                                                      (cons (scalpello-sdk-keys-meta "1") nil)
+                                                      "scalpello-harpoon-go-1")
                                                     (cons
                                                       (scalpello-sdk-keys-bind
-                                                        (cons (scalpello-sdk-keys-meta "3") nil)
-                                                        "scalpello-harpoon-go-3")
+                                                        (cons (scalpello-sdk-keys-meta "2") nil)
+                                                        "scalpello-harpoon-go-2")
                                                       (cons
                                                         (scalpello-sdk-keys-bind
                                                           (cons
-                                                            (scalpello-sdk-keys-meta "4")
+                                                            (scalpello-sdk-keys-meta "3")
                                                             nil)
-                                                          "scalpello-harpoon-go-4")
+                                                          "scalpello-harpoon-go-3")
                                                         (cons
                                                           (scalpello-sdk-keys-bind
                                                             (cons
-                                                              (scalpello-sdk-keys-ctrl "x")
-                                                              (cons
-                                                                (scalpello-sdk-keys-ctrl "b")
-                                                                nil))
-                                                            "ibuffer")
+                                                              (scalpello-sdk-keys-meta "4")
+                                                              nil)
+                                                            "scalpello-harpoon-go-4")
                                                           (cons
                                                             (scalpello-sdk-keys-bind
                                                               (cons
                                                                 (scalpello-sdk-keys-ctrl "x")
                                                                 (cons
-                                                                  (scalpello-sdk-keys-plain "b")
+                                                                  (scalpello-sdk-keys-ctrl "b")
                                                                   nil))
-                                                              "consult-buffer")
+                                                              "ibuffer")
                                                             (cons
                                                               (scalpello-sdk-keys-bind
                                                                 (cons
-                                                                  (scalpello-sdk-keys-meta "y")
-                                                                  nil)
-                                                                "consult-yank-pop")
-                                                              nil)))))))))))))))))))))))))))))
+                                                                  (scalpello-sdk-keys-ctrl "x")
+                                                                  (cons
+                                                                    (scalpello-sdk-keys-plain
+                                                                      "b")
+                                                                    nil))
+                                                                "consult-buffer")
+                                                              (cons
+                                                                (scalpello-sdk-keys-bind
+                                                                  (cons
+                                                                    (scalpello-sdk-keys-meta
+                                                                      "y")
+                                                                    nil)
+                                                                  "consult-yank-pop")
+                                                                nil))))))))))))))))))))))))))))))
     (list 'refl nil)))
 
 (defun scalpello-sdk-keys-Binding.command (a_58)

@@ -21,7 +21,7 @@
 
 (defun scalpello-mestica-plan-worded (a_15)
   (let* ((s_16 a_15))
-    (list 'bind s_16 (lambda (d_17) (scalpello-mestica-plan--worded/match969 s_16 d_17 d_17)))))
+    (list 'bind s_16 (lambda (d_17) (scalpello-mestica-plan--worded/match994 s_16 d_17 d_17)))))
 
 (defun scalpello-mestica-plan-guard (a_18 a_19 a_20 a_21)
   (let* ((s_24 a_18) (s_25 a_19) (s_26 a_20) (s_27 a_21))
@@ -108,7 +108,7 @@
     ((and (consp a_128) (eq (car a_128) 'trace)) (let* ((s_130 (nth 1 a_128))) s_130))
     (t (error "bottega: Trace.outcome has no case for these arguments"))))
 
-(defun scalpello-mestica-plan--worded/match969 (_a_133 _a_134 a_135)
+(defun scalpello-mestica-plan--worded/match994 (_a_133 _a_134 a_135)
   (cond
     ((and (consp a_135) (eq (car a_135) 'text))
       (let* ((s_138 (nth 1 a_135))) (list 'ret s_138)))
