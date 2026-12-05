@@ -25,7 +25,7 @@
         map (m: { module = "sdk/${m}.rkt"; name = "scalpello-sdk-${m}"; })
           [ "position" "command" "fake-buffer" "keys" "app" "session" ]
         ++ map (m: { module = "core/${m}.rkt"; name = "scalpello-${m}-core"; })
-          [ "harpoon" "commands" "jira" "stacks" ];
+          [ "harpoon" "commands" "jira" "stacks" "perimeter" ];
       recompile-all = dest: pkgs.lib.concatMapStrings (c: ''
         ${compile-module c.module c.name} > ${dest}/${c.name}.el
       '') modules;

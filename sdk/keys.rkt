@@ -143,6 +143,7 @@
          (bind (cz "b") "consult-buffer")
          (bind (cz "(") "scalpello-wrap")            ; written on the SDK: core/commands.rkt
          (bind (cz ";") "scalpello-comment-line")
+         (bind (cz "w") "scalpello-perimeter")           ; the watch: core/perimeter.rkt
          (bind (cz "i") "scalpello-jira")               ; an application: core/jira.rkt
          (bind (:: (meta "1") nil) "scalpello-harpoon-go-1")
          (bind (:: (meta "2") nil) "scalpello-harpoon-go-2")

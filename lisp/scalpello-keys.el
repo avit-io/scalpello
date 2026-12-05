@@ -23,6 +23,7 @@
 ;;               parenthesize  C-z (     scalpello-wrap
 ;;               comment line  C-z ;     scalpello-comment-line
 ;;               the issues    C-z i     scalpello-jira
+;;               the watch     C-z w     scalpello-perimeter
 ;;
 ;; This is the only module that touches the global map.  The same map is
 ;; written, and proved free of clashes, in sdk/keys.rkt; a test checks
@@ -71,8 +72,9 @@
   ;; commands written on the SDK, in bottega (core/commands.rkt)
   "(" #'scalpello-wrap
   ";" #'scalpello-comment-line
-  ;; applications written on the SDK (core/jira.rkt)
+  ;; applications written on the SDK (core/jira.rkt, core/perimeter.rkt)
   "i" #'scalpello-jira
+  "w" #'scalpello-perimeter
   ;; look
   "o" #'scalpello-ocra-toggle
   ;; tools

@@ -33,7 +33,8 @@ lavora nella bottega. @secref["cuore"] mostra i pezzi scritti in bottega,
 con i tipi dipendenti, dimostrati e poi compilati in Emacs Lisp, e
 @secref["comando"] insegna a scriverne uno con l'SDK, senza dimostrare
 niente; @secref["applicazione"] sale di un piano, a un programma intero
-con il suo buffer. Gli altri quattro capitoli sono per chi vuole
+con il suo buffer, e @secref["perimetro"] ne scrive un secondo, la pagina
+di chi è di turno. Gli altri quattro capitoli sono per chi vuole
 capire com'è fatto, o cambiarlo: i principi, l'architettura, le decisioni
 e il cammino che resta. Come nel libro, ogni esempio di codice di queste
 pagine è stato valutato da un Emacs vero mentre il sito veniva costruito.
@@ -54,6 +55,7 @@ nix run github:avit-io/scalpello#sessionizer  # scegli un progetto e aprine la s
 @include-section["cuore.scrbl"]
 @include-section["comando.scrbl"]
 @include-section["applicazione.scrbl"]
+@include-section["perimetro.scrbl"]
 @include-section["principi.scrbl"]
 @include-section["architettura.scrbl"]
 @include-section["decisioni.scrbl"]

@@ -21,6 +21,8 @@
 ;;     commands  the commands written on the SDK (core/commands.rkt)
 ;;     app       the shell of the applications: a buffer, keys, requests
 ;;     jira      the issues: the first application (core/jira.rkt)
+;;     stacks    what runs on the clusters: read, and change what git declares
+;;     perimeter the watch: every service from its edge, from Prometheus
 ;;
 ;; The rules between modules are in doc/architettura.scrbl.
 ;;
@@ -49,6 +51,7 @@
 (require 'scalpello-bench)
 (require 'scalpello-commands)   ; the commands written on the SDK, in bottega
 (require 'scalpello-jira)       ; an application written on the SDK
+(require 'scalpello-perimeter)  ; another: is everything well, from Prometheus
 (require 'scalpello-keys)
 
 ;; Libraries do nothing when loaded: they are turned on here.

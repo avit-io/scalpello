@@ -48,6 +48,7 @@ mostra da sé che cosa contiene.
 | `C-z a`, `C-z e`, `M-1`…`M-4` | l'arpione: fissare un file, vedere l'elenco, saltarci |
 | `C-z r`, `C-z q` | il banco: le ricette del progetto, il quaderno di Racket |
 | `C-z o` | Ocra chiara o scura |
+| `C-z i`, `C-z w` | le issue; la ronda: va tutto bene, e se no dove fa male (da Prometheus) |
 | `C-z g`, `C-z u` | magit, l'albero degli annullamenti |
 
 ## Il repository
@@ -110,6 +111,12 @@ emacsclient -e '(scalpello-app-look "*issues*")'              ; lo schermo, come
 emacsclient -e '(scalpello-app-press "s" "AV-1" "*issues*")'  ; un tasto, su una riga
 emacsclient -e '(scalpello-app-answer "in progress" "*issues*")'
 ```
+
+La seconda applicazione è la ronda (`core/perimeter.rkt`, `C-z w`): la pagina di chi è di turno. Ogni
+servizio è guardato dal perimetro con i tre segnali di RED (richieste, errori, durata), presi da
+Prometheus attraverso delle sonde; la prima è Traefik. Il titolo dice subito se va tutto bene, i
+peggiori stanno in cima, e un servizio non può «soffrire» senza la prova di quale segnale ha passato
+il limite.
 
 Il backend è sul ramo `verso-emacs` di bottega.
 
