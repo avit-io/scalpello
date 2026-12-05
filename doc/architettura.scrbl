@@ -1,5 +1,6 @@
 #lang scribble/manual
-@(require "common.rkt")
+@(require "common.rkt" racket/runtime-path)
+@(define-runtime-path strati "strati.svg")
 
 @title[#:tag "architettura"]{Architettura}
 
@@ -13,7 +14,40 @@ pestarsi i piedi.
 Scalpello ha tre parti di questo genere. Ci sono i processi, cioè tmux e i
 daemon di Emacs, che tengono in piedi le sessioni di lavoro; ci sono i
 moduli di Lisp che vivono dentro ogni Emacs; e c'è il pacchetto Nix che
-consegna gli uni e gli altri. Questo capitolo le percorre in quell'ordine.
+consegna gli uni e gli altri. Questo capitolo le percorre in quell'ordine,
+dopo uno sguardo da lontano, a come la casa è pensata.
+
+@section[#:tag "strati"]{Gli strati}
+
+Il muro c'era prima dell'affresco. Emacs sta in fondo, ed è l'unico che
+tocca il mondo: lancia i processi, legge e scrive i file, chiama gli URL,
+sente quando qualcosa cambia. Tutto ciò che sta sopra gli parla, e non
+parla mai con il sistema operativo.
+
+@centered{@image[strati #:scale 1.0]}
+
+Da @tt{sdk/} in su la lingua è bottega. @tt{sdk/} dice con i tipi ciò che
+Emacs offre: i dati di Lisp, le posizioni, i comandi, i tasti. @tt{mestica/}
+è ciò che Emacs non ha e che si lavora da quello, una volta per tutti: il
+confine fra i dati del mondo e i valori di un modello, il modo di dire che
+cosa si sa di ciò che vive altrove, e, da fare, il piano comune, cioè passi
+uniti da «poi», «se fallisce» e «secondo la risposta», su cui si possono
+enunciare teoremi.
+
+In cima stanno le opere. Le pagine (le issue, Limes, le opere sui cluster)
+sono affreschi: un modello, dei messaggi, una pagina (@secref["applicazione"]).
+Banco sarà un affresco anche lui, la shell in cui ogni riga è un termine:
+la riga la legge Emacs, la controlla bottega, e il piano che ne esce lo
+eseguono i processi di Emacs; @tt{cd} cambia soltanto la directory nel suo
+modello. Uno script è un modulo di bottega controllato e compilato prima di
+partire, che Emacs esegue senza schermo. Disegno, la CI/CD fatta di
+container, è un'opera senza pagina: banco e gli script la usano per
+lanciare le pipeline, e passano anch'essi da @tt{mestica/} per tutto il
+resto.
+
+Bottega non sta nel mondo: è la lingua di tutto ciò che sta sopra Emacs.
+Che banco abbia bisogno del suo kernel mentre si scrive, perché una riga si
+controlla quando la si scrive, è un fatto di come gira, non di dove sta.
 
 @section{Processi}
 

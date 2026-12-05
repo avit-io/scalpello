@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 450" width="680" height="450" font-family="sans-serif" role="img">
+<title>Gli strati di Scalpello</title>
+<desc>In cima le pagine, banco e gli script; sotto banco e gli script, disegno; poi mestica, sdk ed Emacs. Tutto, da sdk in su, è scritto in bottega. Il mondo si raggiunge solo da Emacs.</desc>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#594c33" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<g fill="#f7eed6" stroke="#15130f" stroke-width="0.75">
+<rect x="40" y="30" width="140" height="56" rx="6"/>
+<rect x="40" y="182" width="460" height="56" rx="6"/>
+<rect x="40" y="258" width="460" height="56" rx="6"/>
+</g>
+<g fill="#f7eed6" stroke="#15130f" stroke-width="0.75" stroke-dasharray="5 4">
+<rect x="200" y="30" width="140" height="56" rx="6"/>
+<rect x="360" y="30" width="140" height="56" rx="6"/>
+<rect x="260" y="110" width="180" height="48" rx="6"/>
+</g>
+<rect x="40" y="334" width="460" height="56" rx="6" fill="#d5dfe7" stroke="#2b5582" stroke-width="0.75"/>
+<g text-anchor="middle" dominant-baseline="central">
+<text x="110" y="49" font-size="14" font-weight="bold" fill="#15130f">Pagine</text>
+<text x="110" y="69" font-size="12" fill="#594c33">issue, limes, opere</text>
+<text x="270" y="49" font-size="14" font-weight="bold" fill="#15130f">Banco</text>
+<text x="270" y="69" font-size="12" fill="#594c33">la shell</text>
+<text x="430" y="49" font-size="14" font-weight="bold" fill="#15130f">Script</text>
+<text x="430" y="69" font-size="12" fill="#594c33">Emacs senza schermo</text>
+<text x="350" y="125" font-size="14" font-weight="bold" fill="#15130f">Disegno</text>
+<text x="350" y="143" font-size="12" fill="#594c33">pipeline a container</text>
+<text x="270" y="201" font-size="14" font-weight="bold" fill="#15130f">mestica/</text>
+<text x="270" y="221" font-size="12" fill="#594c33">ciò che Emacs non ha: il confine, il piano comune</text>
+<text x="270" y="277" font-size="14" font-weight="bold" fill="#15130f">sdk/</text>
+<text x="270" y="297" font-size="12" fill="#594c33">ciò che Emacs offre, detto con i tipi</text>
+<text x="270" y="353" font-size="14" font-weight="bold" fill="#15130f">Emacs</text>
+<text x="270" y="373" font-size="12" fill="#2b5582">processi, file, URL, buffer: con lo schermo o in batch</text>
+</g>
+<g stroke="#594c33" stroke-width="1" fill="none" marker-end="url(#a)">
+<line x1="110" y1="86" x2="110" y2="180"/>
+<line x1="220" y1="86" x2="220" y2="180"/>
+<line x1="300" y1="86" x2="300" y2="108"/>
+<line x1="400" y1="86" x2="400" y2="108"/>
+<line x1="480" y1="86" x2="480" y2="180"/>
+<line x1="350" y1="158" x2="350" y2="180"/>
+<line x1="270" y1="238" x2="270" y2="256"/>
+<line x1="270" y1="314" x2="270" y2="332"/>
+<line x1="500" y1="362" x2="522" y2="362"/>
+</g>
+<rect x="524" y="258" width="120" height="132" rx="10" fill="none" stroke="#594c33" stroke-width="0.75" stroke-dasharray="4 4"/>
+<g text-anchor="middle" dominant-baseline="central" font-size="12">
+<text x="584" y="272" fill="#594c33">il mondo</text>
+<rect x="534" y="284" width="100" height="28" rx="5" fill="none" stroke="#594c33" stroke-width="0.75"/>
+<text x="584" y="298" fill="#15130f">cluster</text>
+<rect x="534" y="318" width="100" height="28" rx="5" fill="none" stroke="#594c33" stroke-width="0.75"/>
+<text x="584" y="332" fill="#15130f">Prometheus</text>
+<rect x="534" y="352" width="100" height="28" rx="5" fill="none" stroke="#594c33" stroke-width="0.75"/>
+<text x="584" y="366" fill="#15130f">Dagger</text>
+</g>
+<g font-size="12" dominant-baseline="central">
+<rect x="40" y="414" width="12" height="12" rx="2" fill="#f7eed6" stroke="#15130f" stroke-width="0.75"/>
+<text x="60" y="420" fill="#594c33">scritto in bottega</text>
+<rect x="190" y="414" width="12" height="12" rx="2" fill="#f7eed6" stroke="#15130f" stroke-width="0.75" stroke-dasharray="3 2"/>
+<text x="210" y="420" fill="#594c33">da fare</text>
+<rect x="290" y="414" width="12" height="12" rx="2" fill="#d5dfe7" stroke="#2b5582" stroke-width="0.75"/>
+<text x="310" y="420" fill="#594c33">Emacs: l'unico che tocca il mondo</text>
+</g>
+</svg>
