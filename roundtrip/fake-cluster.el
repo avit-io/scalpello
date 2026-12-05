@@ -19,9 +19,38 @@
 (defvar fake-cluster--state (make-hash-table :test 'equal)
   "Context name → hash table from Deployment name to its object.")
 
+(defvar fake-cluster--listeners nil
+  "Alist CONTEXT → the function to tell of each change, for those who listen.")
+
 (defun fake-cluster-reset ()
-  "Forget every cluster."
-  (clrhash fake-cluster--state))
+  "Forget every cluster, and whoever was listening."
+  (clrhash fake-cluster--state)
+  (setq fake-cluster--listeners nil))
+
+(defun fake-cluster-watch (context emit)
+  "Stand in for `scalpello-stacks-watch-function': EMIT is told what is applied to CONTEXT.
+A real cluster tells every step of the way; this one tells where it will
+arrive.  Return the function that stops the listening."
+  (let ((entry (cons context emit)))
+    (push entry fake-cluster--listeners)
+    (lambda () (setq fake-cluster--listeners (delq entry fake-cluster--listeners)))))
+
+(defun fake-cluster-hang-up (context)
+  "End every listening to CONTEXT, as a cluster that stops answering would."
+  (dolist (entry fake-cluster--listeners)
+    (when (equal (car entry) context)
+      (setq fake-cluster--listeners (delq entry fake-cluster--listeners))
+      (funcall (cdr entry) (format "the watch on %s ended" context)))))
+
+(defun fake-cluster--tell (context object)
+  "Tell whoever listens to CONTEXT that OBJECT was applied, and will converge."
+  (let* ((requested (scalpello-stacks--requested object))
+         (ready (if (stringp (nth 1 requested)) 0 (nth 1 requested))))
+    (dolist (entry fake-cluster--listeners)
+      (when (equal (car entry) context)
+        (funcall (cdr entry)
+                 (list (scalpello-stacks--name object) requested
+                       (list ready (car requested))))))))
 
 (defun fake-cluster--deployments (context)
   (or (gethash context fake-cluster--state)
@@ -45,7 +74,8 @@
         (puthash "generation"
                  (+ (if old (fake-cluster--number old "metadata" "generation") 0) (if changed 1 0))
                  (gethash "metadata" new))
-        (puthash name new deployments)))
+        (puthash name new deployments)
+        (when changed (fake-cluster--tell context new))))
     "applied\n"))
 
 (defun fake-cluster--step (object)

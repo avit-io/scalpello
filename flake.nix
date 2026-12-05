@@ -23,7 +23,7 @@
       # Scalpello writes on top of it (core/).
       modules =
         map (m: { module = "sdk/${m}.rkt"; name = "scalpello-sdk-${m}"; })
-          [ "position" "command" "fake-buffer" "keys" "app" "boundary" "layout" "session" ]
+          [ "position" "command" "fake-buffer" "keys" "app" "boundary" "layout" "remote" "session" ]
         ++ map (m: { module = "core/${m}.rkt"; name = "scalpello-${m}-core"; })
           [ "harpoon" "commands" "jira" "stacks" "stacks-view" "limes" ];
       recompile-all = dest: pkgs.lib.concatMapStrings (c: ''

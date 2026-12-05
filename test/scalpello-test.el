@@ -398,7 +398,9 @@ follows), and the matching messages for `session' in the fake world."
       (should (equal (plist-get seen :title) "My issues"))
       (should (equal (mapcar #'car (plist-get seen :rows)) '("AV-1" "AV-2" "AV-3")))
       (should (equal (nth 2 (car (plist-get seen :rows))) '(("RET" . "open") ("s" . "move"))))
-      (should (equal (plist-get seen :anywhere) '(("g" . "reload")))))
+      ;; g is not the application's: it is Emacs's revert-buffer, as in every such buffer
+      (should-not (plist-get seen :anywhere))
+      (should (eq (key-binding (kbd "g")) #'revert-buffer)))
     ;; Emacs's keys remain Emacs's: C-n goes down one row
     (should (equal (plist-get (scalpello-app-press "C-n" "AV-1") :point) "AV-2"))
     ;; a row that is not there, and a key that does not hold there
@@ -415,7 +417,7 @@ follows), and the matching messages for `session' in the fake world."
     (scalpello-app-press "RET" "AV-1")           ; it closes again: the rows below move up
     (should (equal (plist-get (scalpello-app-look) :point) "AV-1"))
     (scalpello-app--go-to-row "AV-3")
-    (scalpello-app-key "g")                      ; reload: the whole screen is rewritten
+    (scalpello-app-press "g")                    ; reverted: the whole page is rewritten
     (should (looking-at "AV-3"))))
 
 (ert-deftest scalpello-app-the-question-is-emacs-s ()
@@ -484,6 +486,89 @@ follows), and the matching messages for `session' in the fake world."
             (should (string-prefix-p "The stacks cannot be read: "
                                      (plist-get (scalpello-app-look) :title)))
           (kill-buffer))))))
+
+;;;; The control loop: nothing is waited for, and what changes is told
+
+(defmacro scalpello-test--with-the-stacks (&rest body)
+  "Run BODY in the page of the stacks, on two pretend clusters already asked to run them.
+Inside BODY, `eu' and `us' are the clusters and `reads' counts how often kubectl was asked."
+  (declare (indent 0))
+  `(let* ((inhibit-message t)
+          (reads 0)
+          (scalpello-stacks-kubectl-function
+           (lambda (&rest arguments)
+             (when (equal (cadr arguments) "get") (setq reads (1+ reads)))
+             (apply #'fake-cluster-kubectl arguments)))
+          (scalpello-stacks-watch-function #'fake-cluster-watch)
+          (roundtrip--repo (progn (require 'fake-cluster) (fake-cluster-reset) (roundtrip--make-repo)))
+          (eu (nth 0 roundtrip-clusters))
+          (us (nth 1 roundtrip-clusters)))
+     (mapc #'roundtrip-sync roundtrip-clusters)
+     (save-window-excursion
+       (with-current-buffer (scalpello-stacks roundtrip--repo)
+         (unwind-protect (progn ,@body)
+           (when (buffer-live-p (current-buffer)) (kill-buffer)))))))
+
+(defun scalpello-test--row (id)
+  "The text of the row ID of the application in the current buffer."
+  (nth 1 (assoc id (plist-get (scalpello-app-look) :rows))))
+
+(ert-deftest scalpello-app-nothing-is-waited-for ()
+  "A request is answered later: until then the page shows that it is waiting."
+  (let* ((inhibit-message t)
+         (scalpello-stacks-watch-function #'fake-cluster-watch)
+         (roundtrip--repo (progn (require 'fake-cluster) (fake-cluster-reset) (roundtrip--make-repo)))
+         answers
+         (scalpello-stacks-kubectl-async-function
+          (lambda (context _arguments callback) (push (cons context callback) answers))))
+    (save-window-excursion
+      (with-current-buffer (scalpello-stacks roundtrip--repo)
+        (unwind-protect
+            (progn
+              ;; both clusters were asked, at once, and Emacs is free
+              (should (= (length answers) 2))
+              (should (equal (plist-get (scalpello-app-look) :title) "Stacks: reading..."))
+              (should (equal (scalpello-test--faces-of "Stacks: reading...") '(shadow bold)))
+              ;; one answers: the page still waits for the other
+              (funcall (cdr (pop answers)) '(t . "{\"items\":[]}"))
+              (should (equal (plist-get (scalpello-app-look) :title) "Stacks: reading..."))
+              (funcall (cdr (pop answers)) '(t . "{\"items\":[]}"))
+              (should (scalpello-test--row "shop/api"))
+              ;; g asks again, and a cluster that cannot be read leaves the page as old
+              (scalpello-app-press "g")
+              (funcall (cdr (pop answers)) '(nil . "connection refused"))
+              (funcall (cdr (pop answers)) '(t . "{\"items\":[]}"))
+              (should (string-match-p "(stale: .*connection refused)\\'"
+                                      (plist-get (scalpello-app-look) :title)))
+              (should (scalpello-test--row "shop/api")))
+          (kill-buffer))))))
+
+(ert-deftest scalpello-stacks-the-page-follows-the-clusters ()
+  "Once read, the page listens: a cluster tells a change, and one row changes.
+Nothing is read again unless the buffer is reverted."
+  (scalpello-test--with-the-stacks
+    (should (= reads 2))
+    (should (= (length fake-cluster--listeners) 2))
+    (should (string-match-p "converging +converging" (scalpello-test--row "shop/api")))
+    ;; eu tells that api is all there
+    (fake-cluster--tell eu (scalpello-stacks--read-file
+                            (scalpello-stacks--file roundtrip--repo eu "api")))
+    (should (string-match-p "aligned +converging" (scalpello-test--row "shop/api")))
+    (should (= reads 2))
+    ;; eu falls silent: what is shown is old, and no cluster is listened to any more
+    (fake-cluster-hang-up eu)
+    (should (string-match-p (format "(stale: the watch on %s ended)\\'" eu)
+                            (plist-get (scalpello-app-look) :title)))
+    (should-not fake-cluster--listeners)
+    (should (= reads 2))
+    ;; listening again is for whoever looks: g, which is Emacs's revert-buffer
+    (scalpello-app-press "g")
+    (should (= reads 4))
+    (should (= (length fake-cluster--listeners) 2))
+    (should-not (string-match-p "stale" (plist-get (scalpello-app-look) :title)))
+    ;; a buffer that is killed listens to nothing
+    (kill-buffer)
+    (should-not fake-cluster--listeners)))
 
 ;;;; The watch (core/limes.rkt): Prometheus, played by a function
 

@@ -16,7 +16,8 @@
 ;;   - checkout is paused on both: the change is allowed, and the stack warns
 ;;     that it no longer undertakes to sell
 ;;   - twice along the way the page of the stacks (core/stacks-view.rkt) is
-;;     opened, and must say the same
+;;     opened, and must say the same; once it stays open while a cluster
+;;     catches up, and must follow with no key pressed, told by the cluster
 ;;
 ;; Nothing here writes to a cluster except `roundtrip-sync', which plays ArgoCD:
 ;; it applies what git declares.  Scalpello itself only reads clusters and
@@ -126,11 +127,37 @@
 
 ;;;; The page
 
+(defun roundtrip--row (row)
+  "The text of ROW in the page of the stacks, the current buffer."
+  (or (nth 1 (assoc row (plist-get (scalpello-app-look) :rows))) ""))
+
+(defun roundtrip--open-page ()
+  "Open the page of the stacks and return its buffer, once the clusters have answered.
+The page does not wait for them: here we do, letting Emacs hear its processes."
+  (let ((buffer (let ((inhibit-message t)) (scalpello-stacks roundtrip--repo)))
+        (tries 0))
+    (with-current-buffer buffer
+      (while (and (equal (plist-get (scalpello-app-look) :title) "Stacks: reading...")
+                  (< tries (* 10 roundtrip-patience)))
+        (setq tries (1+ tries))
+        (accept-process-output nil 0.2)))
+    buffer))
+
+(defun roundtrip--page-follows (what row caption)
+  "With the page open, wait until ROW reads like CAPTION: no key is pressed.
+The clusters tell their changes, and the page must follow.  WHAT names the step."
+  (let ((tries 0))
+    (while (and (not (string-match-p caption (roundtrip--row row)))
+                (< tries (* 10 roundtrip-patience)))
+      (setq tries (1+ tries))
+      (accept-process-output nil 0.2))
+    (roundtrip--check what (string-match-p caption (roundtrip--row row)) (roundtrip--row row))))
+
 (defun roundtrip--page (what title row caption)
   "Open the page of the stacks; check its TITLE and that ROW reads like CAPTION.
 RET on the row must then show its state on every cluster.  WHAT names the step."
   (save-window-excursion
-    (with-current-buffer (let ((inhibit-message t)) (scalpello-stacks roundtrip--repo))
+    (with-current-buffer (roundtrip--open-page)
       (unwind-protect
           (let ((seen (scalpello-app-look)))
             (message "%s" (buffer-substring-no-properties (point-min) (point-max)))
@@ -181,7 +208,18 @@ RET on the row must then show its state on every cluster.  WHAT names the step."
       (roundtrip--check "one commit more" (= (roundtrip--commits) (1+ before)) (roundtrip--commits)))
     (roundtrip--check "git is ahead of the cluster" (equal (roundtrip--health eu "api") "unsynced")
                  (roundtrip--health eu "api"))
-    (roundtrip-sync eu)
+    ;; the page is open while the cluster catches up: it is told, and follows by itself
+    (save-window-excursion
+      (with-current-buffer (roundtrip--open-page)
+        (unwind-protect
+            (progn
+              (roundtrip--check "the page: api on eu is unsynced"
+                                (string-match-p "\\`api +unsynced +aligned\\'" (roundtrip--row "shop/api"))
+                                (roundtrip--row "shop/api"))
+              (roundtrip-sync eu)
+              (roundtrip--page-follows "the page follows the cluster, with no key pressed"
+                                       "shop/api" "\\`api +aligned +aligned\\'"))
+          (kill-buffer))))
     (roundtrip--wait "three replicas of api on eu, aligned"
                 (lambda () (equal (roundtrip--health eu "api") "aligned")))
     (roundtrip--check "us was not touched" (equal (roundtrip--health us "api") "aligned") (roundtrip--health us "api"))
@@ -227,6 +265,7 @@ RET on the row must then show its state on every cluster.  WHAT names the step."
   (require 'fake-cluster)
   (fake-cluster-reset)
   (let ((scalpello-stacks-kubectl-function #'fake-cluster-kubectl)
+        (scalpello-stacks-watch-function #'fake-cluster-watch)
         (roundtrip-rest 0)
         (roundtrip-patience 10))
     (roundtrip-run)))

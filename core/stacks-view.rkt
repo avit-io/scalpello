@@ -1,6 +1,6 @@
 #lang bottega
 (require bottega/lib/text "../sdk/position.rkt" "../sdk/app.rkt" "../sdk/boundary.rkt"
-         "../sdk/layout.rkt" "../sdk/session.rkt" "pledge.rkt" "stacks.rkt")
+         "../sdk/layout.rkt" "../sdk/remote.rkt" "../sdk/session.rkt" "pledge.rkt" "stacks.rkt")
 ; The stacks, on every cluster at once: the federated view.
 ;
 ; The model of what runs on the clusters is in stacks.rkt. This is the page that shows it: for
@@ -10,6 +10,10 @@
 ;
 ; It only looks. What is declared is changed in git, and that road is in the shell
 ; (scalpello-stacks-change); the page will get its keys for it.
+;
+; It does not ask again to know what changed. Once read, it listens: each cluster reports its own
+; changes as they happen, and the page follows one component at a time. If a cluster stops
+; reporting, what is shown is old, and the page says so.
 
 ; --- the stacks, and how they arrive from the world ---
 ; The shell hands over what it read (git and the clusters) in the shapes stacks.rkt already reads
@@ -74,42 +78,97 @@
 
 ; §model
 (record Model
-  (stacks (Maybe (List Stack)))         ; nothing: not read yet
-  (trouble (Maybe String))              ; why the last reading failed, if it did
+  (stacks (Remote (List Stack)))        ; what is known of them, at this moment
+  (watching Bool)                       ; the clusters are being listened to
   (opened (Maybe String)))              ; the component whose states are shown
 
 (data Message
   (arrived (List Stack))                ; git and the clusters were read
   (failed-to-read String)               ; they could not be: why
+  (changed String String Datum Datum)   ; a cluster reports: the component, what it is asked, what is observed
+  (watch-ended String)                  ; a cluster stopped reporting: why
   (open String)                         ; RET on a component
-  (reload))                             ; g
+  (reload))                             ; the buffer is reverted: g
 ; §
 
-; The shell answers a text when it could not read: the reason.
 (claim from-stacks (→ (Read (List Stack)) Message))
 (define (from-stacks r)
   (match r
     ((read ss) (arrived ss))
     ((unreadable why) (failed-to-read why))))
 
-(claim from-world (→ String Datum Message))
-(define (from-world _label d)
+; What a cluster reports: a change to one component, or, as a text, why it reports no more.
+(claim from-change (→ Datum Message))
+(define (from-change d)
   (match d
-    ((text why) (failed-to-read why))
-    (_ (from-stacks (all-read stack-from d)))))
+    ((text why) (watch-ended why))
+    ((cell (text cluster) (cell (text name) (cell asked (cell observed none))))
+     (changed cluster name asked observed))
+    (_ (watch-ended "a change that cannot be understood"))))
+
+; The shell answers a text when it could not read: the reason.
+(claim from-world (→ String Datum Message))
+(define (from-world label d)
+  (if (same? label "reload")
+      reload
+      (if (same? label "changes")
+          (from-change d)
+          (match d
+            ((text why) (failed-to-read why))
+            (_ (from-stacks (all-read stack-from d)))))))
 
 (claim read-again Request)
 (define read-again (call "stacks" "stacks/read" nil))
+
+; §changes
+; A component with what its cluster now reports. What git declares for it does not change here.
+; ponytail: a report that cannot be read leaves the component as it was; say so, when it bites.
+(claim renewed (→ Datum Datum Component Component))
+(define (renewed asked observed c)
+  (match (component-read (Component.name c) (Component.kind c)
+                         (read (Component.declared c))
+                         (declared-from (Component.kind c) asked)
+                         (observed-from (Component.kind c) observed))
+    ((read x) x)
+    ((unreadable _) c)))
+
+(claim renew-named (→ String Datum Datum Component Component))
+(define (renew-named name asked observed c)
+  (if (same? name (Component.name c)) (renewed asked observed c) c))
+
+(claim renew-on (→ String String Datum Datum Placement Placement))
+(define (renew-on cluster name asked observed d)
+  (if (same? cluster (Placement.cluster d))
+      (placement (Placement.cluster d) (Placement.environment d)
+                 (map (renew-named name asked observed) (Placement.components d)))
+      d))
+
+(claim renew-in (→ String String Datum Datum Stack Stack))
+(define (renew-in cluster name asked observed s)
+  (stack (Stack.name s) (Stack.pledges s)
+         (map (renew-on cluster name asked observed) (Stack.placements s))))
+
+(claim renew-all (→ String String Datum Datum (List Stack) (List Stack)))
+(define (renew-all cluster name asked observed ss)
+  (map (renew-in cluster name asked observed) ss))
+; §
 
 ; §update
 (claim update (→ Model Message (Step Model)))
 (define (update m msg)
   (match msg
-    ((arrived ss) (step (model (just ss) nothing (Model.opened m)) nil))
+    ((arrived ss) (step (model (now ss (Model.stacks m)) true (Model.opened m)) nil))
     ((failed-to-read why)
-     (step (model (Model.stacks m) (just why) (Model.opened m))
+     (step (model (lost why (Model.stacks m)) (Model.watching m) (Model.opened m))
            (list (say (concat "the stacks cannot be read: " why)))))
-    ((open k) (step (model (Model.stacks m) (Model.trouble m) (toggle k (Model.opened m))) nil))
+    ((changed cluster name asked observed)
+     (step (model (amend (renew-all cluster name asked observed) (Model.stacks m))
+                  (Model.watching m) (Model.opened m))
+           nil))
+    ((watch-ended why)
+     (step (model (lost why (Model.stacks m)) false (Model.opened m))
+           (list (say (concat "no longer listening: " why)))))
+    ((open k) (step (model (Model.stacks m) (Model.watching m) (toggle k (Model.opened m))) nil))
     (reload (step m (list read-again)))))
 ; §
 
@@ -323,11 +382,11 @@
 
 (claim headline (→ Model Span))
 (define (headline m)
-  (match* ((Model.stacks m) (Model.trouble m))
-    ((nothing nothing) (toned muted "Stacks: reading..."))
-    ((nothing (just why)) (toned bad (concat "The stacks cannot be read: " why)))
-    (((just ss) nothing) (headline-of (length ss) (all-warnings ss)))
-    (((just ss) (just why))
+  (match (Model.stacks m)
+    (waiting (toned muted "Stacks: reading..."))
+    ((unread why) (toned bad (concat "The stacks cannot be read: " why)))
+    ((fresh ss) (headline-of (length ss) (all-warnings ss)))
+    ((stale ss why)
      (toned caution (concat (Span.text (headline-of (length ss) (all-warnings ss)))
                             (concat " (stale: " (concat why ")")))))))
 ; §
@@ -342,18 +401,50 @@
 (claim view (→ Model (Layout Message)))
 (define (view m)
   (layout (:: (heading (headline m))
-              (all-blocks (Model.opened m) (stacks-or-none (Model.stacks m))))
-          (list (action "g" "reload" reload))))
+              (all-blocks (Model.opened m) (stacks-or-none (known (Model.stacks m)))))
+          nil))
 
 (claim render (→ Model (Page Message)))
 (define (render m) (lay-out (view m)))
 
+; §listening
+(claim clusters-in (→ (List Placement) (List String) (List String)))
+(define (clusters-in ds so-far)
+  (match ds
+    (nil so-far)
+    ((:: d rest) (clusters-in rest (add-new (Placement.cluster d) so-far)))))
+
+(claim clusters-of (→ (List Stack) (List String) (List String)))
+(define (clusters-of ss so-far)
+  (match ss
+    (nil so-far)
+    ((:: s rest) (clusters-of rest (clusters-in (Stack.placements s) so-far)))))
+
+(claim watch-of (→ String Subscription))
+(define (watch-of cluster) (listen "changes" "stacks/watch" (list cluster)))
+
+(claim watches (→ Bool (List Stack) (List Subscription)))
+(define (watches on ss)
+  (match on
+    (true (map watch-of (clusters-of ss nil)))
+    (false nil)))
+
+; What the page listens to, as the model stands: the buffer being reverted, always; and, once the
+; stacks are read, every cluster they run on. When a cluster stops reporting the page no longer
+; listens to any, until it is read again: asking again is the user's, with g.
+(claim listening (→ Model (List Subscription)))
+(define (listening m)
+  (:: (on-revert "reload")
+      (watches (Model.watching m) (stacks-or-none (known (Model.stacks m))))))
+; §
+
 (claim fleet (App Model Message))
 (define fleet
-  (app (step (model nothing nothing nothing) (list read-again))
+  (app (step (model waiting false nothing) (list read-again))
        update
        render
-       from-world))
+       from-world
+       listening))
 ; §
 
 ; --- fake worlds, and sessions as examples ---
@@ -459,4 +550,32 @@
   (≡ (session fleet a-latest nil)
      "The stacks cannot be read: shop, eu: api, in git: «api:latest» cannot be declared: an image needs a real version, not «latest»\n» the stacks cannot be read: shop, eu: api, in git: «api:latest» cannot be declared: an image needs a real version, not «latest»"))
 (define unreadable-says-where auto)
+
+; A cluster reports that the queue is now ready: the page follows, without reading again.
+(claim the-page-follows
+  (≡ (session fleet a-good-day
+              (list (changed "us" "queue"
+                             (items-datum (list (text "queue:0.9") (number 1)))
+                             (items-datum (list (number 1) (text "queue:0.9"))))))
+     "1 stack: every pledge holds\n\nshop\n          eu       us\napi       aligned  aligned\ncheckout  aligned  aligned\nqueue     aligned  aligned"))
+(define the-page-follows auto)
+
+; A cluster stops reporting: what is shown is old, and the page says so.
+(claim old-is-said-old
+  (≡ (session fleet a-good-day (list (watch-ended "the watch on us ended")))
+     "1 stack: every pledge holds (stale: the watch on us ended)\n\nshop\n          eu       us\napi       aligned  aligned\ncheckout  aligned  aligned\nqueue     aligned  converging\n» no longer listening: the watch on us ended"))
+(define old-is-said-old auto)
+
+; Once read it listens to the clusters, and no longer when one of them falls silent.
+(claim listens-once-read
+  (≡ (listening (model (fresh (list (stack-of "shop" nil (list (on-cluster "eu" "production" nil)
+                                                               (on-cluster "us" "production" nil)))))
+                       true nothing))
+     (list (on-revert "reload")
+           (listen "changes" "stacks/watch" (list "eu"))
+           (listen "changes" "stacks/watch" (list "us")))))
+(define listens-once-read auto)
+
+(claim not-before-reading (≡ (listening (model waiting false nothing)) (list (on-revert "reload"))))
+(define not-before-reading auto)
 ; §

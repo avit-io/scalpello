@@ -310,3 +310,29 @@ alla luce degli attriti annotati nel frattempo.
    dello schermo: con caratteri larghi il doppio l'allineamento salta.
    Quale voce è aperta resta nel modello; cederlo a Emacs, come fa con
    il punto, è una scelta ancora da fare.}]
+
+@decision[#:number 18
+ #:title "Il giro è di Emacs: si chiede senza aspettare, e si ascolta ciò che Emacs offre"
+ #:status "presa"
+ #:context @elem{Le applicazioni erano bloccanti: una richiesta era
+   eseguita dentro il passo che la emetteva, Emacs restava fermo finché
+   kubectl o la rete non rispondevano, e lo stato «sto leggendo» non si
+   vedeva mai. Per sapere che cosa era cambiato si poteva solo richiedere
+   tutto.}
+ #:choice @elem{Due cose, in due piani. Nel piano dell'applicazione: una
+   richiesta risponde dopo, con un messaggio; ciò che vive altrove ha un
+   tipo che dice a che punto si è; e ciò che si ascolta è un dato,
+   funzione del modello. Nel tramite: ogni sorgente è una cosa di Emacs
+   (@tt{revert-buffer}, un processo con il suo filtro e la sua sentinella,
+   una notifica), e ogni messaggio entra da una porta sola. Scalpello non
+   parla con il sistema operativo: passa sempre da Emacs.}
+ #:alternatives @elem{@bold{Un timer che rilegge}: è un meccanismo
+   costruito sopra, e chiede tutto per sapere poco. @bold{Riconnettersi
+   da soli} quando un ascolto cade: un ciclo di tentativi è di nuovo un
+   meccanismo; la pagina dice che ciò che mostra è vecchio, e riascoltare
+   è di chi guarda, con @key{g}.}
+ #:consequences @elem{La pagina delle opere segue i cluster un componente
+   alla volta, con un @tt{kubectl} che resta in ascolto. Limes non ha
+   niente da ascoltare, perché Prometheus risponde e basta, e per ora
+   aspetta ancora la sua risposta. Ciò che è dichiarato in git cambia
+   senza che la pagina lo sappia: è un file, e si ascolterà come tale.}]

@@ -172,26 +172,51 @@ in `scalpello-app-look' and is answered with `scalpello-app-answer'.")
           (scalpello-app--go-to-row first-id))
         (goto-char (point-min)))))
 
-;;;; The loop: a step, its requests, the answers
+;;;; One door: every message enters here, one at a time
 
-(defun scalpello-app--step (step)
-  "Take STEP from the core: the new model and the requests to carry out."
-  (pcase-let ((`(step ,model ,requests) step))
-    (setq scalpello-app--model model)
-    (scalpello-app--redraw)
-    (dolist (r requests)
-      (scalpello-app--request r))))
+;; A key, an answer, an event: whatever happens becomes a step of the
+;; core, and waits its turn.  There is no loop of ours: the turns are
+;; given by Emacs, which calls us from a command, from the sentinel or
+;; the filter of a process, from a callback.  When nothing is left to
+;; take in, the page is painted once and the subscriptions are settled.
 
-(defun scalpello-app--deliver (buffer label data)
-  "Bring the answer DATA, with its LABEL, back to the core of BUFFER."
+(defvar-local scalpello-app--pending nil
+  "The steps waiting to be taken in, oldest first: functions returning a step.")
+
+(defvar-local scalpello-app--taking-in nil
+  "Non-nil while the pending steps are being taken in.")
+
+(defun scalpello-app--enter (buffer make-step)
+  "Hand BUFFER a step to take in: MAKE-STEP computes it from the model of that moment."
   (when (buffer-live-p buffer)
     (with-current-buffer buffer
-      (scalpello-app--step
-       (scalpello-sdk-app-app-answer scalpello-app--app scalpello-app--model
-                                     label (scalpello-app--datum data))))))
+      (setq scalpello-app--pending (nconc scalpello-app--pending (list make-step)))
+      (unless scalpello-app--taking-in
+        (setq scalpello-app--taking-in t)
+        (unwind-protect
+            (progn
+              (while scalpello-app--pending
+                (pcase-let ((`(step ,model ,requests) (funcall (pop scalpello-app--pending))))
+                  (setq scalpello-app--model model)
+                  (dolist (r requests)
+                    (scalpello-app--request r))))
+              (scalpello-app--redraw)
+              (scalpello-app--settle))
+          (setq scalpello-app--taking-in nil
+                scalpello-app--pending nil))))))
+
+(defun scalpello-app--deliver (buffer label data)
+  "Bring DATA, an answer or an event with its LABEL, to the core of BUFFER."
+  (scalpello-app--enter
+   buffer
+   (lambda ()
+     (scalpello-sdk-app-app-answer scalpello-app--app scalpello-app--model
+                                   label (scalpello-app--datum data)))))
 
 (defun scalpello-app--request (r)
-  "Carry out the request R with what Emacs already has."
+  "Carry out the request R with what Emacs already has.
+A service answers when it is ready, by calling the function it is
+given: the answer enters by the same door as everything else."
   (let ((buffer (current-buffer)))
     (pcase r
       (`(say ,s)
@@ -200,7 +225,9 @@ in `scalpello-app-look' and is answered with `scalpello-app-answer'.")
       (`(ask ,label ,what ,choices)
        (if scalpello-app--driven
            (setq scalpello-app--question (list label what choices))
-         ;; Emacs does the asking: the minibuffer, with completion and only the allowed choices
+         ;; Emacs does the asking: the minibuffer, with completion and only the allowed
+         ;; choices; the page behind it shows the model as it now is
+         (scalpello-app--redraw)
          (scalpello-app--deliver
           buffer label (completing-read (concat what ": ") choices nil t))))
       (`(call ,label ,service ,arguments)
@@ -211,29 +238,89 @@ in `scalpello-app-look' and is answered with `scalpello-app-answer'.")
                   (lambda (data) (scalpello-app--deliver buffer label data)))))
       (_ (error "The shell does not know this request: %S" r)))))
 
+;;;; Listening: what the application subscribes to, offered by Emacs
+
+;; A source is a function (ARGUMENTS EMIT): it arranges for EMIT to be
+;; called with data each time something happens, and returns the
+;; function that stops it.  Every source is something Emacs offers; this
+;; file offers one itself, and an application's shell adds its own (a
+;; process that talks, a file that changes).
+
+(defvar-local scalpello-app--sources nil "Alist NAME → source function.")
+
+(defvar-local scalpello-app--listening nil
+  "Alist SUBSCRIPTION → the function that stops it.
+A subscription is the datum the core declared: (listen LABEL SOURCE ARGUMENTS).")
+
+(defun scalpello-app--on-revert (_arguments emit)
+  "The source \"emacs/revert\": EMIT is called when the buffer is reverted.
+In `special-mode' that is the key g; `revert-buffer' is Emacs's."
+  (setq-local revert-buffer-function (lambda (&rest _) (funcall emit nil)))
+  (let ((buffer (current-buffer)))
+    (lambda ()
+      (when (buffer-live-p buffer)
+        (with-current-buffer buffer (kill-local-variable 'revert-buffer-function))))))
+
+(defun scalpello-app--settle ()
+  "Listen to what the core now declares, and to nothing else.
+What it no longer declares is stopped; what is new is started.  A
+source that ended by itself is not started again while it is still
+declared: whether to listen again is for the core to say."
+  (let ((wanted (scalpello-sdk-app-app-listening scalpello-app--app scalpello-app--model))
+        (buffer (current-buffer))
+        kept)
+    (dolist (entry scalpello-app--listening)
+      (if (member (car entry) wanted)
+          (push entry kept)
+        (funcall (cdr entry))))
+    (dolist (subscription wanted)
+      (unless (assoc subscription kept)
+        (pcase-let ((`(listen ,label ,source ,arguments) subscription))
+          (let ((start (or (alist-get source scalpello-app--sources nil nil #'equal)
+                           (user-error "Nobody offers «%s» to listen to" source))))
+            (push (cons subscription
+                        (funcall start arguments
+                                 (lambda (data) (scalpello-app--deliver buffer label data))))
+                  kept)))))
+    (setq scalpello-app--listening kept)))
+
+(defun scalpello-app--stop-listening ()
+  "Stop every source of this buffer: it is being killed."
+  (dolist (entry scalpello-app--listening)
+    (funcall (cdr entry)))
+  (setq scalpello-app--listening nil))
+
 ;;;; Commands
 
 (defun scalpello-app-key (key)
-  "Send the core the message the screen binds to KEY, where point is."
+  "Send the core the message the page binds to KEY, where point is."
   (interactive (list (key-description (this-command-keys-vector))))
   (let ((action (cl-find key (scalpello-app--actions-here) :key #'cadr :test #'equal)))
     (unless action
       (user-error "Here %s does nothing" key))
-    (scalpello-app--step
-     (scalpello-sdk-app-app-pressed scalpello-app--app scalpello-app--model (nth 3 action)))))
+    (scalpello-app--enter
+     (current-buffer)
+     (lambda ()
+       (scalpello-sdk-app-app-pressed scalpello-app--app scalpello-app--model (nth 3 action))))))
 
-(defun scalpello-app-start (name app services)
+(defun scalpello-app-start (name app services &optional sources)
   "Open the application APP in a buffer called NAME.
 SERVICES is an alist from service name to a function of two arguments:
-the list of arguments, and the function to call with the answer."
+the list of arguments, and the function to call with the answer, when
+it is ready.  SOURCES is an alist from source name to a function of two
+arguments: the list of arguments, and the function to call with each
+event; it returns the function that stops it."
   (let ((buffer (get-buffer-create name)))
     (with-current-buffer buffer
+      (scalpello-app--stop-listening)
       (scalpello-app-mode)
       (setq scalpello-app--app app
             scalpello-app--services services
+            scalpello-app--sources (cons '("emacs/revert" . scalpello-app--on-revert) sources)
             scalpello-app--said nil
             scalpello-app--question nil)
-      (scalpello-app--step (scalpello-sdk-app-app-start app)))
+      (add-hook 'kill-buffer-hook #'scalpello-app--stop-listening nil t)
+      (scalpello-app--enter buffer (lambda () (scalpello-sdk-app-app-start app))))
     (pop-to-buffer-same-window buffer)
     buffer))
 

@@ -56,6 +56,30 @@ l'applicazione scrive come si riconosce una issue, e @tt{all-of} ne fa il
 lettore di un elenco, che o ha la forma giusta per intero o non è un
 elenco.
 
+@section{Chiedere e ascoltare}
+
+Un'applicazione non aspetta nessuno. Quando chiede qualcosa al mondo la
+risposta arriva dopo, come un messaggio, e nel frattempo la pagina mostra
+il modello com'è: per questo ciò che vive altrove sta nel modello con un
+tipo che dice a che punto si è, e non con un valore che finge di esserci
+sempre (@tt{sdk/remote.rkt}: in attesa, non letto, letto, letto ma
+vecchio).
+
+E un'applicazione non torna a chiedere per sapere che cosa è cambiato:
+@emph{ascolta}. Dichiara, come dato e secondo il modello, ciò che le
+interessa, e gli eventi le arrivano come messaggi dalla stessa porta
+delle risposte. Si ascolta soltanto ciò che Emacs offre. Il tasto
+@key{g}, in ogni buffer che si guarda, è @tt{revert-buffer}: una pagina
+che si può rileggere ascolta quello, e non ha un tasto suo. Un processo
+che resta vivo e parla, un file che cambia: sono le altre sorgenti, e il
+guscio di ogni applicazione dice quali usa.
+
+Il giro non è di Scalpello. È quello di Emacs, che chiama quando un tasto
+è premuto, quando un processo parla o finisce, quando una risposta
+arriva; tutto ciò che accade entra da una porta sola, una cosa alla
+volta. Scalpello non parla mai con il sistema operativo: passa sempre da
+Emacs.
+
 @section{Che cosa resta a Emacs}
 
 L'SDK non rifà Emacs: gli passa le cose. Le richieste sono tre, e ognuna

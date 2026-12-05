@@ -129,13 +129,20 @@ It is (IMAGE REPLICAS), or (IMAGE REASON) if it is paused."
 
 ;;;; The cluster reader
 
+(defconst scalpello-stacks--get
+  '("get" "deployments" "--all-namespaces" "-l" "app.kubernetes.io/part-of" "-o" "json")
+  "What is asked of kubectl to read the Deployments that belong to a stack.")
+
+(defun scalpello-stacks--live-from (output)
+  "The Deployments in OUTPUT, what kubectl printed: alist NAME → object."
+  (mapcar (lambda (o) (cons (scalpello-stacks--name o) o))
+          (scalpello-stacks--in (scalpello-stacks--json output) "items")))
+
 (defun scalpello-stacks--live (cluster)
-  "The Deployments of CLUSTER that belong to a stack: alist NAME → object."
-  (let ((output (funcall scalpello-stacks-kubectl-function cluster
-                         "get" "deployments" "--all-namespaces"
-                         "-l" "app.kubernetes.io/part-of" "-o" "json")))
-    (mapcar (lambda (o) (cons (scalpello-stacks--name o) o))
-            (scalpello-stacks--in (scalpello-stacks--json output) "items"))))
+  "The Deployments of CLUSTER that belong to a stack: alist NAME → object.
+It waits for kubectl: for the page, see `scalpello-stacks-read-all'."
+  (scalpello-stacks--live-from
+   (apply scalpello-stacks-kubectl-function cluster scalpello-stacks--get)))
 
 ;;;; The repository adapter: a directory per cluster, a JSON file per component
 
@@ -194,11 +201,12 @@ It names the clusters, each with its environment, and what the stacks pledge."
 
 ;;;; Reading: git and cluster together, in the model
 
-(defun scalpello-stacks--raw-components (repo cluster)
+(defun scalpello-stacks--raw-components (repo cluster live)
   "What was read of CLUSTER, not yet in the model.
 A list of (STACK NAME KIND DECLARED REQUESTED OBSERVED): what REPO
-declares, what the cluster was asked for, and what is observed."
-  (let ((live (scalpello-stacks--live cluster)))
+declares, what the cluster was asked for, and what is observed.  LIVE
+is what the cluster has, as `scalpello-stacks--live-from' gives it."
+  (progn
     (mapcar
      (lambda (manifest)
        (let* ((name (scalpello-stacks--name manifest))
@@ -227,7 +235,7 @@ asked for, and what is observed."
                (scalpello-app--datum observed))
          (`(read ,component) (cons stack component))
          (`(unreadable ,why) (user-error "%s: %s" cluster why)))))
-   (scalpello-stacks--raw-components repo cluster)))
+   (scalpello-stacks--raw-components repo cluster (scalpello-stacks--live cluster))))
 
 (defun scalpello-stacks-health (repo cluster)
   "The health of every component of CLUSTER in REPO: alist NAME → word."
@@ -307,16 +315,54 @@ nil to be asked each time."
   :type '(choice directory (const nil))
   :group 'tools)
 
-(defun scalpello-stacks-read-all (repo)
-  "Everything REPO declares and its clusters show, as data for the page.
-A list of (STACK PLEDGES PLACEMENTS): the pledges as the charter writes
+(defvar scalpello-stacks-kubectl-async-function #'scalpello-stacks--kubectl-async
+  "Function (CONTEXT ARGUMENTS CALLBACK) that calls kubectl without waiting.
+CALLBACK gets (t . OUTPUT) when kubectl is done, or (nil . REASON).")
+
+(defun scalpello-stacks--kubectl-async (context arguments callback)
+  "Call kubectl on CONTEXT with ARGUMENTS; CALLBACK gets the outcome when it ends.
+Emacs runs it as a process of its own and goes on; the sentinel calls
+back.  A kubectl replaced in `scalpello-stacks-kubectl-function' (the
+tests do) is asked directly, and answers at once."
+  (if (not (eq scalpello-stacks-kubectl-function #'scalpello-stacks--kubectl))
+      (funcall callback
+               (condition-case err
+                   (cons t (apply scalpello-stacks-kubectl-function context arguments))
+                 (error (cons nil (error-message-string err)))))
+    (let* ((output (generate-new-buffer " *kubectl*"))
+           (errors (generate-new-buffer " *kubectl-errors*"))
+           ;; a pipe of its own for what kubectl complains of, and nothing written in it but that
+           (complaints (make-pipe-process :name "kubectl-errors" :buffer errors
+                                          :noquery t :sentinel #'ignore)))
+      (condition-case err
+          (make-process
+           :name "kubectl" :buffer output :stderr complaints :noquery t :connection-type 'pipe
+           :command `("kubectl" "--context" ,context ,@arguments)
+           :sentinel
+           (lambda (process _event)
+             (unless (process-live-p process)
+               (let ((ok (eql (process-exit-status process) 0))
+                     (text (with-current-buffer output (buffer-string)))
+                     (complaint (with-current-buffer errors (string-trim (buffer-string)))))
+                 (kill-buffer output)
+                 (kill-buffer errors)
+                 (funcall callback (if ok (cons t text) (cons nil complaint)))))))
+        (error (kill-buffer output)
+               (kill-buffer errors)
+               (funcall callback (cons nil (error-message-string err))))))))
+
+(defun scalpello-stacks--assemble (repo charter lives)
+  "The data for the page: what REPO declares by CHARTER, and what is live.
+LIVES is an alist CLUSTER → the Deployments read there.  The result is a
+list of (STACK PLEDGES PLACEMENTS): the pledges as the charter writes
 them, and for each cluster its name, its environment and the components
 of the stack there, each as `scalpello-stacks--raw-components' gives it."
-  (let* ((charter (scalpello-stacks--charter repo))
-         (per-cluster (mapcar (lambda (c)
-                                (list (car c) (cdr c)
-                                      (scalpello-stacks--raw-components repo (car c))))
-                              (plist-get charter :clusters))))
+  (let ((per-cluster
+         (mapcar (lambda (c)
+                   (list (car c) (cdr c)
+                         (scalpello-stacks--raw-components
+                          repo (car c) (cdr (assoc (car c) lives)))))
+                 (plist-get charter :clusters))))
     (mapcar
      (lambda (stack)
        (pcase-let ((`(,name . ,pledges) stack))
@@ -331,21 +377,122 @@ of the stack there, each as `scalpello-stacks--raw-components' gives it."
                        per-cluster))))
      (plist-get charter :stacks))))
 
+(defun scalpello-stacks-read-all (repo reply)
+  "Read what REPO declares and what its clusters have; give it to REPLY when ready.
+Every cluster is asked at once and none is waited for: REPLY is called
+when the last has answered, with the data for the page, or with the
+reason, a string, if something could not be read."
+  (condition-case err
+      (let* ((charter (scalpello-stacks--charter repo))
+             (clusters (mapcar #'car (plist-get charter :clusters)))
+             (awaited (length clusters))
+             lives failure)
+        (if (null clusters)
+            (funcall reply (scalpello-stacks--assemble repo charter nil))
+          (dolist (cluster clusters)
+            (funcall
+             scalpello-stacks-kubectl-async-function cluster scalpello-stacks--get
+             (lambda (outcome)
+               (condition-case err
+                   (if (car outcome)
+                       (push (cons cluster (scalpello-stacks--live-from (cdr outcome))) lives)
+                     (setq failure (or failure (format "%s: %s" cluster (cdr outcome)))))
+                 (error (setq failure (or failure (format "%s: %s" cluster
+                                                          (error-message-string err))))))
+               (setq awaited (1- awaited))
+               (when (zerop awaited)
+                 (funcall reply
+                          (or failure
+                              (condition-case err
+                                  (scalpello-stacks--assemble repo charter lives)
+                                (error (error-message-string err)))))))))))
+    (error (funcall reply (error-message-string err)))))
+
+;;;; Listening to a cluster: a kubectl that stays, and tells
+
+(defun scalpello-stacks--event (event)
+  "What EVENT, one line of a watch, says: (NAME REQUESTED OBSERVED).
+A Deployment that was deleted reads as asked for nothing and absent."
+  (let ((object (gethash "object" event)))
+    (if (equal (gethash "type" event) "DELETED")
+        (list (scalpello-stacks--name object)
+              (list (car (scalpello-stacks--requested object)) 0)
+              (list 0 "(absent)"))
+      (list (scalpello-stacks--name object)
+            (scalpello-stacks--requested object)
+            (scalpello-stacks--observed object)))))
+
+(defun scalpello-stacks--take-events (emit)
+  "Give EMIT every whole event at the start of the current buffer, and remove it.
+What is left is the beginning of an event still arriving."
+  (goto-char (point-min))
+  (while (condition-case nil
+             (let ((event (json-parse-buffer :object-type 'hash-table :array-type 'array
+                                             :null-object :null :false-object :false)))
+               (delete-region (point-min) (point))
+               (funcall emit (scalpello-stacks--event event))
+               t)
+           (json-end-of-file nil)
+           (json-parse-error nil)))
+  (goto-char (point-max)))
+
+(defvar scalpello-stacks-watch-function #'scalpello-stacks--watch
+  "Function (CONTEXT EMIT) that listens to a cluster; it returns what stops it.
+EMIT gets (NAME REQUESTED OBSERVED) each time a Deployment of a stack
+changes, and a string, the reason, if the listening ends by itself.")
+
+(defun scalpello-stacks--watch (context emit)
+  "Listen to CONTEXT with a kubectl that stays; EMIT gets each change as it is told.
+Emacs keeps the process and calls the filter when it speaks: nothing is
+asked again.  Return the function that stops it."
+  (let* ((buffer (generate-new-buffer " *kubectl-watch*"))
+         (stopped nil)
+         (process
+          (make-process
+           :name "kubectl-watch" :buffer buffer :noquery t :connection-type 'pipe
+           :command `("kubectl" "--context" ,context
+                      "get" "deployments" "--all-namespaces" "-l" "app.kubernetes.io/part-of"
+                      "--watch" "--output-watch-events" "-o" "json")
+           :filter (lambda (process text)
+                     (when (buffer-live-p (process-buffer process))
+                       (with-current-buffer (process-buffer process)
+                         (goto-char (point-max))
+                         (insert text)
+                         (scalpello-stacks--take-events emit))))
+           :sentinel (lambda (process _event)
+                       (unless (process-live-p process)
+                         (let ((last-words (when (buffer-live-p buffer)
+                                             (with-current-buffer buffer
+                                               (string-trim (buffer-string))))))
+                           (when (buffer-live-p buffer) (kill-buffer buffer))
+                           (unless stopped
+                             (funcall emit
+                                      (if (or (null last-words) (string-empty-p last-words))
+                                          (format "the watch on %s ended" context)
+                                        (format "the watch on %s ended: %s"
+                                                context last-words))))))))))
+    (lambda ()
+      (setq stopped t)
+      (when (process-live-p process) (delete-process process)))))
+
 ;;;###autoload
 (defun scalpello-stacks (repo)
-  "Open the page of the stacks REPO declares, on every cluster at once."
+  "Open the page of the stacks REPO declares, on every cluster at once.
+The page is read once, without waiting; then each cluster tells its own
+changes, and the page follows.  g reads everything again."
   (interactive
    (list (or scalpello-stacks-repository
              (read-directory-name "Repository that declares the stacks: "))))
   (scalpello-app-start
    "*stacks*"
    (scalpello-stacks-view-core-fleet)
-   `(("stacks/read"
-      . ,(lambda (_arguments reply)
-           (funcall reply
-                    (condition-case err
-                        (scalpello-stacks-read-all repo)
-                      (error (error-message-string err)))))))))
+   `(("stacks/read" . ,(lambda (_arguments reply) (scalpello-stacks-read-all repo reply))))
+   `(("stacks/watch"
+      . ,(lambda (arguments emit)
+           (let ((cluster (car arguments)))
+             (funcall scalpello-stacks-watch-function cluster
+                      (lambda (told)
+                        (funcall emit (if (stringp told) told (cons cluster told)))))))))))
 
 (provide 'scalpello-stacks)
 ;;; scalpello-stacks.el ends here

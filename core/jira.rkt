@@ -127,13 +127,15 @@
 
 (claim from-world (→ String Datum Message))
 (define (from-world label d)
+  (if (same? label "reload")
+      reload
   (if (same? label "list")
       (from-list d)
       (if (same? label "choice")
           (from-choice d)
           (if (same? label "moved")
               (from-moved d)
-              (not-understood label)))))
+              (not-understood label))))))
 
 ; --- updating ---
 
@@ -253,7 +255,11 @@
 (define (view m)
   (layout (list (heading (plain "My issues"))
                 (table nil (map issue-entry (Model.items m)) (Model.opened m)))
-          (list (action "g" "reload" reload))))
+          nil))
+
+; g is Emacs's: the page is read again when its buffer is reverted.
+(claim listening (→ Model (List Subscription)))
+(define (listening _m) (list (on-revert "reload")))
 
 (claim render (→ Model (Page Message)))
 (define (render m) (lay-out (view m)))
@@ -263,7 +269,8 @@
   (app (step (model nil nothing nothing) (list (call "list" "jira/list" nil)))
        update
        render
-       from-world))
+       from-world
+       listening))
 ; §
 
 ; --- a fake world, and sessions as examples ---

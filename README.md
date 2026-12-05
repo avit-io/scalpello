@@ -126,6 +126,12 @@ pittura, cioè una tabella da tono a faccia. Così sono fatte le issue, Limes e 
 promettono è scritto una volta, nella carta del repository, e Limes lo guarda dal confine: dice quale
 promessa è a rischio, non solo quale servizio soffre.
 
+Nessuna applicazione aspetta: una richiesta risponde dopo, con un messaggio, e ciò che si vuole sapere
+del mondo si ascolta invece di richiederlo. Si ascolta solo ciò che Emacs offre (il `revert-buffer` del
+tasto `g`, un processo che parla, un file che cambia): la pagina delle opere, una volta letta, segue i
+cluster con un `kubectl` che resta in ascolto. Scalpello non parla mai con il sistema operativo: passa
+sempre da Emacs.
+
 Il backend è sul ramo `verso-emacs` di bottega.
 
 Il codice è in inglese: nomi, commenti, messaggi. Il sito e questa pagina restano, per ora, in italiano.

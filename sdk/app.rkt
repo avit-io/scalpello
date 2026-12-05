@@ -81,11 +81,22 @@
   (lines (List (Laid Msg)))
   (anywhere (List (Action Msg))))            ; the keys that hold on every line
 
+; --- what is listened to ---
+
+; A request is answered once, and later: the answer arrives as a message when it is ready, and
+; in between the page shows the model as it is. A subscription is answered every time something
+; happens, for as long as the application declares it: the label its events come back with, the
+; source, its arguments. The sources are what Emacs offers (a buffer being reverted, a process
+; that talks, a file that changes): the application names what it cares about, and never how.
+(data Subscription
+  (listen String String (List String)))
+
 (record (App M Msg)
   (start (Step M))
   (update (→ M Msg (Step M)))
   (render (→ M (Page Msg)))
-  (from-world (→ String Datum Msg)))          ; an answer, with its label, becomes a message
+  (from-world (→ String Datum Msg))           ; an answer or an event, with its label, becomes a message
+  (listening (→ M (List Subscription))))      ; what it listens to, as the model stands
 
 (claim app-start (∀ ((M Type) (Msg Type)) (→ (App M Msg) (Step M))))
 (define (app-start a) (App.start a))
@@ -95,6 +106,14 @@
 
 (claim app-answer (∀ ((M Type) (Msg Type)) (→ (App M Msg) M String Datum (Step M))))
 (define (app-answer a m label d) ((App.update a) m ((App.from-world a) label d)))
+
+(claim app-listening (∀ ((M Type) (Msg Type)) (→ (App M Msg) M (List Subscription))))
+(define (app-listening a m) ((App.listening a) m))
+
+; g, in a buffer one only looks at, is Emacs's revert-buffer: an application that can be read
+; again listens to it, and gets its events with this label.
+(claim on-revert (→ String Subscription))
+(define (on-revert label) (listen label "emacs/revert" nil))
 
 (claim app-page (∀ ((M Type) (Msg Type)) (→ (App M Msg) M (Page Msg))))
 (define (app-page a m) ((App.render a) m))

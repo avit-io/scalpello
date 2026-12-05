@@ -206,10 +206,16 @@
 
 ; The shell answers a text when it could not read: the reason.
 (claim from-world (→ String Datum Message))
-(define (from-world _label d)
-  (match d
-    ((text why) (unreachable why))
-    (_ (from-readings d))))
+(define (from-world label d)
+  (if (same? label "reload")
+      reload
+      (match d
+        ((text why) (unreachable why))
+        (_ (from-readings d)))))
+
+; g is Emacs's: the edge is read again when the buffer is reverted.
+(claim listening (→ Model (List Subscription)))
+(define (listening _m) (list (on-revert "reload")))
 
 (claim read-again Request)
 (define read-again (call "readings" "limes/read" nil))
@@ -574,7 +580,7 @@
                                    (worst-first (Model.objective m)
                                                 (readings-or-none (Model.readings m))))
                        (Model.opened m)))))
-          (list (action "g" "reload" reload))))
+          nil))
 
 (claim render (→ Model (Page Message)))
 (define (render m) (lay-out (view m)))
@@ -587,7 +593,8 @@
              (list read-again))
        update
        render
-       from-world))
+       from-world
+       listening))
 ; §
 
 ; --- fake worlds, and sessions as examples ---
