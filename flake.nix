@@ -120,10 +120,10 @@
             pkgs.gnumake
           ];
         };
-        # The loop on real clusters (roundtrip/roundtrip.sh): kind, kubectl, and an Emacs to run
-        # the steps.
+        # The loops on real clusters (roundtrip/roundtrip.sh, roundtrip/limes.sh): kind, kubectl,
+        # and an Emacs to run the steps.
         roundtrip = pkgs.mkShell {
-          packages = [ pkgs.kind pkgs.kubectl pkgs.emacs-nox pkgs.git ];
+          packages = [ pkgs.kind pkgs.kubectl pkgs.emacs-nox pkgs.git pkgs.curl ];
         };
       };
 

@@ -1,5 +1,8 @@
-# The whole loop on real clusters: two kind clusters, a git repository that declares a stack, and
-# Scalpello reading the clusters and changing what git declares (roundtrip/roundtrip.el).
+# On real clusters, made by kind.
+#   roundtrip  two clusters, a git repository that declares a stack, and Scalpello reading the
+#              clusters and changing what git declares (roundtrip/roundtrip.el)
+#   limes      a cluster with Traefik, two services and Prometheus, and Limes reading the edge
+#              (roundtrip/limes-roundtrip.el)
 # The tools come from Nix (nix develop .#roundtrip); docker is the runner's.
 name: roundtrip
 
@@ -21,3 +24,12 @@ jobs:
       - uses: cachix/install-nix-action@v31
       - name: the loop, on two kind clusters
         run: nix develop .#roundtrip --command sh roundtrip/roundtrip.sh
+
+  limes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - name: Limes, at a real edge
+        run: nix develop .#roundtrip --command sh roundtrip/limes.sh

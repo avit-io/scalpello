@@ -60,9 +60,11 @@ core:
 	  $(BOTTEGA_RACKET) core/$$m.rkt scalpello-$$m-core > lisp/scalpello-$$m-core.el || exit 1; \
 	done
 
-# The whole loop on two kind clusters (needs docker). On pretend clusters it runs in make test.
+# On real clusters, made by kind (needs docker): the stacks loop, and Limes at a real edge.
+# On pretend clusters and with a pretend Prometheus they run in make test.
 roundtrip:
 	sh roundtrip/roundtrip.sh
+	sh roundtrip/limes.sh
 
 clean:
 	rm -rf _build lisp/*.elc result
