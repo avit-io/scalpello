@@ -144,7 +144,29 @@ in `scalpello-app-look' and is answered with `scalpello-app-answer'.")
                                    role-face))))
         (insert (if faces (propertize (nth 2 span) 'face faces) (nth 2 span)))))
     (when-let ((id (scalpello-app--line-id line)))
-      (put-text-property start (point) 'scalpello-key id))))
+      (put-text-property start (point) 'scalpello-key id))
+    ;; the keys of this line are the line's: Emacs looks them up where point is
+    (when (nth 4 line)
+      (put-text-property start (point) 'keymap
+                         (scalpello-app--keymap (nth 4 line))))))
+
+(defun scalpello-app--sender (message)
+  "A command that sends MESSAGE to the core of the buffer it is called in."
+  (lambda ()
+    (interactive)
+    (scalpello-app--enter
+     (current-buffer)
+     (lambda ()
+       (scalpello-affresco-app-app-pressed scalpello-app--app scalpello-app--model message)))))
+
+(defun scalpello-app--keymap (actions &optional parent)
+  "A keymap binding the key of each of ACTIONS to a command sending its message.
+PARENT, if given, is the keymap it falls back on."
+  (let ((map (make-sparse-keymap)))
+    (when parent (set-keymap-parent map parent))
+    (dolist (a actions)
+      (keymap-set map (nth 1 a) (scalpello-app--sender (nth 3 a))))
+    map))
 
 (defun scalpello-app--redraw ()
   "Repaint the buffer from the model, and put point back on its line."
@@ -159,13 +181,8 @@ in `scalpello-app-look' and is answered with `scalpello-app-answer'.")
       (unless first (insert "\n"))
       (setq first nil)
       (scalpello-app--paint line))
-    ;; every key the page names leads to the same command, which looks where point is
-    (let ((map (make-sparse-keymap)))
-      (set-keymap-parent map scalpello-app-mode-map)
-      (dolist (a (append (cl-mapcan (lambda (l) (copy-sequence (nth 4 l))) lines)
-                         (nth 2 page)))
-        (keymap-set map (nth 1 a) #'scalpello-app-key))
-      (use-local-map map))
+    ;; the keys that hold everywhere are the buffer's; those of a line are on its text
+    (use-local-map (scalpello-app--keymap (nth 2 page) scalpello-app-mode-map))
     ;; back where it was; the first time, on the first line it can rest on
     (or (and key (scalpello-app--go-to-row key))
         (when-let ((first-id (cl-some #'scalpello-app--line-id lines)))
@@ -293,17 +310,6 @@ declared: whether to listen again is for the core to say."
 
 ;;;; Commands
 
-(defun scalpello-app-key (key)
-  "Send the core the message the page binds to KEY, where point is."
-  (interactive (list (key-description (this-command-keys-vector))))
-  (let ((action (cl-find key (scalpello-app--actions-here) :key #'cadr :test #'equal)))
-    (unless action
-      (user-error "Here %s does nothing" key))
-    (scalpello-app--enter
-     (current-buffer)
-     (lambda ()
-       (scalpello-affresco-app-app-pressed scalpello-app--app scalpello-app--model (nth 3 action))))))
-
 (defun scalpello-app-start (name app services &optional sources)
   "Open the application APP in a buffer called NAME.
 SERVICES is an alist from service name to a function of two arguments:
@@ -363,8 +369,8 @@ included.  Return what is seen afterwards."
           (user-error "There is no row «%s»" row)))
     (let ((command (key-binding (kbd key)))
           (scalpello-app--driven t))
-      (cond ((eq command #'scalpello-app-key) (scalpello-app-key key))
-            ((commandp command) (call-interactively command))
+      ;; in a buffer one only looks at, a key with nothing to do is bound to `undefined'
+      (cond ((and (commandp command) (not (eq command 'undefined))) (call-interactively command))
             (t (user-error "Here %s does nothing" key))))
     (scalpello-app-look)))
 

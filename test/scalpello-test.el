@@ -429,7 +429,8 @@ follows), and the matching messages for `session' in the fake world."
                    (setq asked (list question choices))
                    "in review")))
         (scalpello-app--go-to-row "AV-2")
-        (scalpello-app-key "s"))                 ; as from the keyboard
+        ;; as from the keyboard: the key is looked up where point is, by Emacs
+        (call-interactively (key-binding (kbd "s"))))
       (should (equal asked '("Move AV-2 to: " ("to do" "in review"))))
       (should (equal (nth 2 (assoc "AV-2" scalpello-jira-fake)) "in review")))))
 

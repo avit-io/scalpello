@@ -82,6 +82,11 @@ Emacs.
 
 @section{Che cosa resta a Emacs}
 
+I tasti di una riga stanno sulla riga: ogni riga porta la sua mappa come
+proprietà del testo, ed è Emacs a cercare il tasto dov'è il punto, come
+fa con i link e i bottoni. I tasti che valgono ovunque sono la mappa del
+buffer.
+
 L'SDK non rifà Emacs: gli passa le cose. Le richieste sono tre, e ognuna
 è un modo di chiedere a Emacs qualcosa che sa già fare.
 
