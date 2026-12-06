@@ -1169,10 +1169,12 @@ Inside BODY, (call METHOD PARAMS) sends a request and returns its answer."
                       (call "tools/call" '((name . "press")
                                            (arguments (buffer . "*issues*") (key . "RET")))))
                      '(:refused "A question is pending: Move AV-1 to (answer it, or press C-g)")))
-      (should (equal (alist-get 'said (scalpello-test--tool
-                                       (call "tools/call" '((name . "answer")
-                                                            (arguments (buffer . "*issues*")
-                                                                       (answer . "in progress"))))))
+      ;; a refusal is shown whole, a page by what it says
+      (should (equal (let ((seen (scalpello-test--tool
+                                  (call "tools/call" '((name . "answer")
+                                                       (arguments (buffer . "*issues*")
+                                                                  (answer . "in progress")))))))
+                       (if (eq (car-safe seen) :refused) seen (alist-get 'said seen)))
                      "AV-1: now «in progress»"))
       (should (equal (nth 2 (assoc "AV-1" scalpello-jira-fake)) "in progress")))))
 
