@@ -1,0 +1,17 @@
+name: debug
+on:
+  push:
+    branches: [debug-emacs30]
+permissions:
+  contents: read
+jobs:
+  debug:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
+      - run: nix develop .#roundtrip --command sh -c 'emacs --version | head -1; HOME=$RUNNER_TEMP emacs --batch -Q -L lisp -L roundtrip -l test/debug30.el 2>&1 | grep -E "^(OPEN|PRESS|ANSWER|SAID|MODEL)|rror" | cut -c1-3000'
+      - run: nix develop .#roundtrip --command sh -c 'HOME=$RUNNER_TEMP emacs --batch -Q -L lisp -L roundtrip -l test/scalpello-test.el --eval "(ert-run-tests-batch-and-exit \"scalpello-mcp-an-agent\")" 2>&1 | tail -5'
+        continue-on-error: true
+      - run: nix develop .#roundtrip --command sh -c 'HOME=$RUNNER_TEMP emacs --batch -Q -L lisp -L roundtrip -l test/scalpello-test.el -f ert-run-tests-batch-and-exit 2>&1 | grep -E "FAILED|^Ran"'
+        continue-on-error: true
