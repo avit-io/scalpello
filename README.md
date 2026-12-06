@@ -56,8 +56,7 @@ mostra da sé che cosa contiene.
 | `C-z a`, `C-z e`, `M-1`…`M-4` | l'arpione: fissare un file, vedere l'elenco, saltarci |
 | `C-z r`, `C-z q` | il banco: le ricette del progetto, il quaderno (Racket per garzoncello, un modulo `.bot` per bottega) |
 | `C-z o` | Ocra chiara o scura |
-| `C-z SPC i`, `C-z SPC w`, `C-z SPC m` | le tavole: le issue; Limes, va tutto bene e se no dove fa male (da Prometheus); la posta |
-| `C-z k` | le opere su tutti i cluster: che cosa è dichiarato in git, che cosa si osserva |
+| `C-z SPC i`, `C-z SPC w`, `C-z SPC m`, `C-z SPC k` | le tavole: le issue; Limes, va tutto bene e se no dove fa male (da Prometheus); la posta; le opere su tutti i cluster, che cosa è dichiarato in git e che cosa si osserva |
 | `C-z g`, `C-z u` | magit, l'albero degli annullamenti |
 
 ## Il repository
@@ -65,7 +64,7 @@ mostra da sé che cosa contiene.
 | | |
 |---|---|
 | `early-init.el`, `init.el` | l'avvio: che cosa si carica e in che ordine |
-| `lisp/` | i moduli: configurazione (`base`, `look`, `search`, `code`, `keys`) e librerie di casa (`ocra`, `harpoon`, `tmux`, `bench`), i gusci dell'SDK (`sdk`, `commands`, `app`, `jira`, `stacks`) |
+| `lisp/` | i moduli: configurazione (`base`, `look`, `search`, `code`, `keys`) e librerie di casa (`ocra`, `harpoon`, `tmux`, `bench`), i gusci dell'SDK (`sdk`, `commands`, `asking`, `plan`, `app`), le tavole (`tavole`, `mcp`) |
 | `test/` | i test delle librerie di casa, con ERT |
 | `cmd/scalpello-sessionizer/` | il sessionizer, in Go |
 | `cmd/scalpello-mcp/` | il ponte fra un agente e un Emacs, in Go |
@@ -141,7 +140,7 @@ il limite.
 Le pagine sono scritte con il layout dell'affresco (`affresco/layout.bot`): l'applicazione scrive componenti
 fatti di celle con un tono, la geometria la calcola bottega una volta per tutte, e a Emacs resta la
 pittura, cioè una tabella da tono a faccia. Così sono fatte le issue, Limes e la pagina delle opere
-(`core/stacks-view.bot`, `C-z k`): una riga per componente, una colonna per cluster. Ciò che le opere
+(`core/stacks-view.bot`, `C-z SPC k`): una riga per componente, una colonna per cluster. Ciò che le opere
 promettono è scritto una volta, nella carta del repository, e Limes lo guarda dal confine: dice quale
 promessa è a rischio, non solo quale servizio soffre.
 

@@ -98,8 +98,11 @@ non viene chiesto, e se lo è viene chiesto per ultimo.
 
 Ciò che resta fuori va detto con la stessa precisione (@secref["dimostrare"]):
 che git scriva davvero il file, che la rilettura legga il disco e non una
-copia, che il commit riesca. Sono i servizi del guscio, poche righe
-ciascuno, e i test li provano.
+copia, che il commit riesca. Ogni nome del piano è una chiamata della
+tavola delle opere (@tt{core/stacks-git.bot}): un piano di richieste
+dell'SDK, file dentro la radice, il JSON letto e scritto da Emacs, @tt{git}
+e @tt{kubectl} come programmi. Le leggi parlano dei nomi; che cosa i nomi
+fanno lo provano i test, sul giro intero (@tt{roundtrip/}).
 
 @section{Processi}
 
@@ -181,7 +184,6 @@ init.el         ordina i moduli
  (list @tt{plan} @elem{il guscio del piano: lo segue in Emacs, e chiede ciò che il piano chiede} @elem{@tt{asking}})
  (list @tt{app} @elem{il guscio delle applicazioni: un buffer, i tasti, i piani; guardare e premere (@secref["applicazione"])} @elem{@tt{affresco-app}, @tt{plan}})
  (list @tt{jira} @elem{le issue: i due servizi che l'applicazione chiama (@tt{core/jira.bot})} @elem{@tt{app}, @tt{jira-core}})
- (list @tt{stacks} @elem{le opere sui cluster: il lettore (kubectl), i servizi del cambio sul repository che ArgoCD legge (@tt{core/stacks.bot}) e la pagina con tutte le opere su tutti i cluster (@tt{core/stacks-view.bot})} @elem{@tt{app}, @tt{plan}, @tt{stacks-core}, @tt{stacks-view-core}})
  (list @tt{mail} @elem{la posta: dove sta la Maildir, e nient'altro (@secref["posta"])} @elem{@tt{app}, @tt{mail-core}})
  (list @tt{mcp} @elem{le applicazioni offerte a un agente, con il Model Context Protocol: la gabbia e nient'altro (@secref["agente"])} @elem{@tt{app}})
  (list @tt{limes} @elem{Limes, la guardia al confine: le sonde che interrogano Prometheus (@secref["limes"])} @elem{@tt{app}, @tt{limes-core}})

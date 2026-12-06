@@ -30,4 +30,4 @@ background="$background $!"
   done ) &
 background="$background $!"
 
-emacs --batch -Q -L lisp -L roundtrip -l limes-roundtrip -f limes-roundtrip-run-and-exit < /dev/null
+emacs --batch -Q -L lisp -L "${BOTTEGA:-../bottega}/lisp" -L roundtrip -l limes-roundtrip -f limes-roundtrip-run-and-exit < /dev/null

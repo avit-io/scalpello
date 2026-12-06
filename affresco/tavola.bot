@@ -41,8 +41,15 @@
 ; --- the tavola ---
 
 ; Its name (one word: it names its buffer and its command), what it is for, the key that opens it
-; after C-z SPC, its needs, and the application, made from what the person chose. The types of
-; its model and of its messages are its own: a tavola keeps them inside.
+; after C-z SPC, its needs, the application, made from what the person chose, and its calls. The
+; types of its model and of its messages are its own: a tavola keeps them inside.
+;
+; A call, (call NAME ARGUMENTS), is a request a tavola names itself: what it means is a plan of
+; the tavola's, made of requests of the SDK. An application can then speak of «read the stacks»
+; or «commit this change», and its laws and its sessions on fake worlds speak of those, while
+; what they are made of is written once, beside them. The shell follows the plan in the place of
+; the call, and every request of the plan is permitted or refused as any other: a call is not a
+; way around the needs.
 (record Tavola : (Type 1)
   (name String)
   (says String)
@@ -50,16 +57,35 @@
   (needs (List Need))
   (M Type)
   (Msg Type)
-  (app (→ Given (App M Msg))))
+  (app (→ Given (App M Msg)))
+  (calls (→ String (List Datum) (Maybe (Cmd Datum)))))
 
 ; §tavola-of
+; No calls of its own.
+(claim no-calls (→ String (List Datum) (Maybe (Cmd Datum))))
+(define (no-calls _ _) nothing)
+
 ; An application that is the same for everybody.
 (claim tavola-of (∀ ((M Type) (Msg Type)) (→ String String String (List Need) (App M Msg) Tavola)))
-(define (tavola-of name says key needs a) (tavola name says key needs M Msg (λ (_) a)))
+(define (tavola-of name says key needs a) (tavola name says key needs M Msg (λ (_) a) no-calls))
 
 ; An application made from what the person chose.
 (claim tavola-with (∀ ((M Type) (Msg Type)) (→ String String String (List Need) (→ Given (App M Msg)) Tavola)))
-(define (tavola-with name says key needs a) (tavola name says key needs M Msg a))
+(define (tavola-with name says key needs a) (tavola name says key needs M Msg a no-calls))
+
+; The same, with calls of its own.
+(claim tavola-calling (∀ ((M Type) (Msg Type))
+                        (→ String String String (List Need) (→ Given (App M Msg))
+                           (→ String (List Datum) (Maybe (Cmd Datum))) Tavola)))
+(define (tavola-calling name says key needs a calls) (tavola name says key needs M Msg a calls))
+
+; What the shell follows in the place of a request: the plan of a call the tavola knows, or
+; nothing, and the request is asked as it is.
+(claim expanded (→ Tavola Request (Maybe (Cmd Datum))))
+(define (expanded t r)
+  (match r
+    ((call n as) ((Tavola.calls t) n as))
+    (_ nothing)))
 ; §
 
 ; What was chosen, as a text: a site's URL, a command line. Anything else is no text.
@@ -126,7 +152,7 @@
 
 ; Whether a request touches the world: a file, a program, a letter, the network, a service.
 ; Questions to the person, and what Emacs only computes (a fresh name, the clock, reading a
-; letter, a JSON text or Lisp data, a regexp, sorting), do not.
+; letter, reading or writing a JSON text, Lisp data, a regexp, sorting), do not.
 (claim touches? (→ Request Bool))
 (define (touches? r)
   (match r
@@ -136,6 +162,7 @@
     ((move-file _ _ _) true)
     ((edit-file _) true)
     ((run-process _ _) true)
+    ((run-in _ _ _) true)
     ((compose-letter _ _ _ _ _) true)
     ((send-letter _) true)
     ((get-url _ _) true)
@@ -153,14 +180,15 @@
     ((move-file x _ _) (declared-root? ns x))
     ((edit-file p) (declared-root? ns (Place.root p)))
     ((run-process p _) (declared-program? ns g p))
+    ((run-in p x _) (and (declared-root? ns (Place.root p)) (declared-program? ns g x)))
     ((compose-letter _ _ _ _ _) (declared-letters? ns))
     ((send-letter _) (declared-letters? ns))
     ((get-url u _) (declared-site? ns g (host-of u)))
     ((call _ _) false)
     (_ true)))
 
-; What it may listen to: Emacs's g always; a directory only inside a root it declared; the lines
-; of a program only of a program it may run.
+; What it may listen to: Emacs's g always; a directory only inside a root it declared; what a
+; program writes, line by line or JSON value by JSON value, only of a program it may run.
 (claim may-listen? (→ (List Need) Given Subscription Bool))
 (define (may-listen? ns g s)
   (match s
@@ -171,7 +199,7 @@
              (match args
                ((:: r _) (declared-root? ns r))
                (nil false))
-             (if (same? source "process/lines")
+             (if (or (same? source "process/lines") (same? source "process/json"))
                  (match args
                    ((:: p _) (declared-program? ns g p))
                    (nil false))
@@ -181,7 +209,8 @@
 ; --- what is proved of it ---
 
 ; §proved
-; A tavola never reaches a service: those are Emacs Lisp, and a tavola has none.
+; A tavola never reaches a service: those are Emacs Lisp, and a tavola has none. A call it names
+; itself is followed as its plan (expanded, above), request by request.
 (claim no-services (Π ((ns (List Need)) (g Given) (s String) (as (List Datum)))
                      (≡ (permitted? ns g (call s as)) false)))
 (define (no-services ns g s as) refl)
@@ -196,6 +225,7 @@
     (((move-file _ _ _) _) refl)
     (((edit-file _) _) refl)
     (((run-process _ _) _) refl)
+    (((run-in _ _ _) _) refl)
     (((compose-letter _ _ _ _ _) _) refl)
     (((send-letter _) _) refl)
     (((get-url _ _) _) refl)
@@ -207,6 +237,7 @@
     (((parse-letter _) ()))
     ((clock ()))
     (((parse-json _) ()))
+    (((json-text _) ()))
     (((parse-data _) ()))
     (((match-regexp _ _) ()))
     (((sort-texts _) ()))))
@@ -222,6 +253,7 @@
     (((move-file _ _ _) ()))
     (((edit-file _) ()))
     (((run-process _ _) ()))
+    (((run-in _ _ _) ()))
     (((compose-letter _ _ _ _ _) ()))
     (((send-letter _) ()))
     (((get-url _ _) ()))
@@ -233,6 +265,7 @@
     (((parse-letter _) _) refl)
     ((clock _) refl)
     (((parse-json _) _) refl)
+    (((json-text _) _) refl)
     (((parse-data _) _) refl)
     (((match-regexp _ _) _) refl)
     (((sort-texts _) _) refl)))
@@ -286,4 +319,20 @@
 
 (claim not-another-program (≡ (permitted? sync-needs (defaults sync-needs) (run-process "rm" (list "-rf" "/"))) false))
 (define not-another-program auto)
+
+; A program in a directory: both must be declared, the root and the program.
+(claim git-needs (List Need))
+(define git-needs (list (root "repository" "where the declarations are") (program "git")))
+
+(claim git-in-its-root
+  (≡ (permitted? git-needs (defaults git-needs) (run-in (place "repository" nil) "git" (list "status"))) true))
+(define git-in-its-root auto)
+
+(claim not-git-elsewhere
+  (≡ (permitted? git-needs (defaults git-needs) (run-in (place "home" nil) "git" (list "status"))) false))
+(define not-git-elsewhere auto)
+
+(claim not-another-in-its-root
+  (≡ (permitted? git-needs (defaults git-needs) (run-in (place "repository" nil) "rm" (list "-rf" "."))) false))
+(define not-another-in-its-root auto)
 ; §

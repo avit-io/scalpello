@@ -37,7 +37,8 @@
     (message "  FAIL  %s%s" what (if found (format "  — found: %S" found) ""))))
 
 (defun limes-roundtrip--listen-until (done)
-  "Let Emacs hear its connections until DONE answers non-nil, or fifteen seconds pass."
+  "Let Emacs hear its connections until DONE answers non-nil.
+At most fifteen seconds."
   (let ((deadline (time-add (current-time) 15)))
     (while (and (not (funcall done)) (time-less-p (current-time) deadline))
       (accept-process-output nil 0.1))

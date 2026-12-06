@@ -322,12 +322,37 @@ On C-g, REFUSE instead."
         (funcall give (scalpello-app--datum (cdr answer)))
       (funcall refuse (cdr answer)))))
 
-(defun scalpello-app--ask (buffer r give refuse)
+(defconst scalpello-app--deepest-call 32
+  "How many calls of a tavola may be followed one inside the other.")
+
+(defun scalpello-app--ask (buffer r give refuse &optional depth)
   "Ask Emacs the request R for BUFFER; GIVE the answer as a Datum, or REFUSE.
 A service answers when it is ready, by calling one of the two functions
 it is given; a question is answered in the minibuffer, and C-g there
 refuses it.  While the application is driven, the question waits for
-`scalpello-app-answer' instead."
+`scalpello-app-answer' instead.  A call the tavola of BUFFER names
+itself is followed as its plan, each request of which is asked here in
+turn; DEPTH is how many calls R is inside of."
+  (with-current-buffer buffer
+    (let ((expansion (and scalpello-app--tavola
+                          (scalpello-affresco-tavola-expanded scalpello-app--tavola r)))
+          (depth (or depth 0)))
+      (cond
+       ((null expansion) (scalpello-app--ask-emacs buffer r give refuse))
+       ((>= depth scalpello-app--deepest-call)
+        (funcall refuse (format "calls inside calls, %d deep: %S" depth r)))
+       (t
+        (let ((driven scalpello-app--driven)
+              (agent scalpello-app--agent))
+          (scalpello-plan-follow (car expansion)
+                                 (lambda (r give refuse)
+                                   (let ((scalpello-app--driven driven)
+                                         (scalpello-app--agent agent))
+                                     (scalpello-app--ask buffer r give refuse (1+ depth))))
+                                 give refuse)))))))
+
+(defun scalpello-app--ask-emacs (buffer r give refuse)
+  "Ask Emacs R for BUFFER, as it is, if it is permitted; GIVE or REFUSE."
   (with-current-buffer buffer
     (if (not (scalpello-app--permitted r))
         (funcall refuse (format "%s did not declare what this asks: %S"
@@ -446,7 +471,8 @@ what the person chose (a function from a name to a datum)."
             scalpello-app--given given
             scalpello-app--sources (append `(("emacs/revert" . scalpello-app--on-revert)
                                              ("files/watch" . ,(scalpello-asking-watch roots))
-                                             ("process/lines" . scalpello-asking-lines))
+                                             ("process/lines" . scalpello-asking-lines)
+                                             ("process/json" . scalpello-asking-json))
                                            sources)
             scalpello-app--said nil
             scalpello-app--question nil)

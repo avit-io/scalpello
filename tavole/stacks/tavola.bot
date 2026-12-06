@@ -1,0 +1,16 @@
+;;; tavola.bot --- the stacks, on every cluster at once  -*- mode: bottega -*-
+(require scalpello/core/stacks-view scalpello/core/stacks-git scalpello/affresco/tavola)
+; The stacks a git repository declares, on every cluster at once: the page of core/stacks-view.bot,
+; hung on C-z SPC k. What it reads and writes is the repository, a root the person chooses; the
+; clusters are read with kubectl, the commits made with git. Its calls (core/stacks-git.bot) are
+; what the page and the model name: read, what is declared now, write, read back, commit, undo.
+
+; §tavola
+(claim tavola Tavola)
+(define tavola
+  (tavola-calling "stacks" "The stacks git declares, and what runs of them on every cluster" "k"
+                  (list (root "repository" "the repository that declares the stacks, the one ArgoCD reads")
+                        (program "kubectl") (program "git") agent)
+                  (λ (_) (fleet-for a-file-per-component))
+                  stacks-calls))
+; §

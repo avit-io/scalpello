@@ -20,7 +20,7 @@
         map (m: "lisp/scalpello-sdk-${m}.el") [ "datum" "position" "command" "fake-buffer" "keys" "request" ]
         ++ map (m: "lisp/scalpello-mestica-${m}.el") [ "boundary" "remote" "plan" "emacs" "maildir" "json" "decimal" ]
         ++ map (m: "lisp/scalpello-affresco-${m}.el") [ "app" "layout" "session" "tavola" "parete" ]
-        ++ map (m: "lisp/scalpello-${m}-core.el") [ "harpoon" "commands" "jira" "stacks" "stacks-view" "limes" "mail" ];
+        ++ map (m: "lisp/scalpello-${m}-core.el") [ "harpoon" "commands" "jira" "stacks" "stacks-git" "stacks-view" "limes" "mail" ];
       modules = [ ./sdk ./mestica ./affresco ./core ];
     in
     {
@@ -116,6 +116,8 @@
         # and an Emacs to run the steps.
         roundtrip = pkgs.mkShell {
           packages = [ pkgs.kind pkgs.kubectl pkgs.emacs-nox pkgs.git pkgs.curl ];
+          # the tavole the loops open are checked by bottega's kernel
+          BOTTEGA = "${pkgs.scalpello-bottega}";
         };
       };
 

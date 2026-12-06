@@ -15,7 +15,6 @@
 (require 'scalpello-sdk)
 (require 'scalpello-sdk-fake-buffer)
 (require 'scalpello-commands)
-(require 'scalpello-stacks)
 (require 'roundtrip)
 (require 'scalpello-affresco-session)
 (require 'scalpello-sdk-keys)
@@ -509,75 +508,96 @@ follows), and the matching messages for `session' in the fake world."
     (should (equal (scalpello-test--status "AV-1") "to do"))
     (should (equal (plist-get (scalpello-app-look) :said) "The disk is full"))))
 
-;;;; Stacks on clusters (core/stacks.bot): the loop, on pretend clusters
+;;;; Stacks on clusters: the tavola stacks (core/stacks.bot, stacks-git.bot, stacks-view.bot)
+
+(defmacro scalpello-test--with-the-stacks (&rest body)
+  "Run BODY on the page of the tavola stacks, on two pretend clusters already synced.
+Inside BODY, `eu' and `us' are the clusters, and `fake-cluster-gets' counts how
+often a cluster was read."
+  (declare (indent 0))
+  `(let* ((inhibit-message t)
+          (scalpello-asking-run-function #'fake-cluster-run)
+          (scalpello-asking-json-function #'fake-cluster-json)
+          (roundtrip-kubectl-function #'fake-cluster-kubectl)
+          (roundtrip--repo (progn (require 'fake-cluster) (fake-cluster-reset) (roundtrip--make-repo)))
+          (eu (nth 0 roundtrip-clusters))
+          (us (nth 1 roundtrip-clusters)))
+     (ignore eu us)
+     (mapc #'roundtrip-sync roundtrip-clusters)
+     (let ((page (roundtrip--open-page)))
+       (save-window-excursion
+         (with-current-buffer page
+           (unwind-protect (progn ,@body)
+             (when (buffer-live-p page) (kill-buffer page))))))))
+
+(defun scalpello-test--file-text (file)
+  (with-temp-buffer (insert-file-contents file) (buffer-string)))
 
 (ert-deftest scalpello-stacks-the-loop-closes ()
   "Declare in git, sync, observe, change, refuse: every step of roundtrip/roundtrip.el."
   (let ((inhibit-message t))
     (should (zerop (roundtrip-run-fake)))))
 
+(defun scalpello-test--one-replica-less (value)
+  "VALUE, JSON as parse-json gives it, with one replica less wherever replicas are."
+  (cond ((and (consp value) (equal (car value) "replicas") (natnump (cdr value)))
+         (cons "replicas" (1- (cdr value))))
+        ((consp value) (cons (scalpello-test--one-replica-less (car value))
+                             (scalpello-test--one-replica-less (cdr value))))
+        (t value)))
+
 (ert-deftest scalpello-stacks-an-adapter-is-not-believed ()
-  "What was written is read back: an adapter that writes something else is caught."
-  (require 'fake-cluster)
-  (fake-cluster-reset)
-  (let* ((inhibit-message t)
-         (scalpello-stacks-kubectl-function #'fake-cluster-kubectl)
-         (repo (roundtrip--make-repo))
-         (cluster (car roundtrip-clusters))
-         (file (scalpello-stacks--file repo cluster "api"))
-         (before (with-temp-buffer (insert-file-contents file) (buffer-string)))
-         (honest (symbol-function 'scalpello-stacks--write)))
-    ;; an adapter that always writes one replica less than it was asked
-    (cl-letf (((symbol-function 'scalpello-stacks--write)
-               (lambda (file new) (funcall honest file (list (nth 0 new) (1- (nth 1 new)))))))
-      (should-error (scalpello-stacks-change repo cluster "api" (list roundtrip-image 4)) :type 'error))
-    ;; nothing was committed, and the file is as it was
-    (should (equal (scalpello-stacks--git repo "rev-list" "--count" "HEAD") "1"))
-    (should (equal (with-temp-buffer (insert-file-contents file) (buffer-string)) before))))
+  "What was written is read back: a writing that is not what was wanted is caught, and undone."
+  (scalpello-test--with-the-stacks
+    (let* ((file (roundtrip--file roundtrip--repo eu "api"))
+           (before (scalpello-test--file-text file))
+           (honest (symbol-function 'scalpello-asking--json-text)))
+      ;; a JSON writer that always writes one replica less than it was asked
+      (cl-letf (((symbol-function 'scalpello-asking--json-text)
+                 (lambda (value) (funcall honest (scalpello-test--one-replica-less value)))))
+        (should (equal (roundtrip--change eu "api" "replicas" "4")
+                       "what was written does not read back as what was wanted")))
+      ;; nothing was committed, and the file is as it was
+      (should (= (roundtrip--commits) 1))
+      (should (equal (scalpello-test--file-text file) before)))))
 
 (ert-deftest scalpello-stacks-a-failed-commit-is-undone ()
   "Whatever fails once the writing has begun, the writing is undone: here git refuses to commit."
-  (let* ((inhibit-message t)
-         (repo (roundtrip--make-repo))
-         (cluster (car roundtrip-clusters))
-         (file (scalpello-stacks--file repo cluster "api"))
-         (before (with-temp-buffer (insert-file-contents file) (buffer-string)))
-         (git (symbol-function 'scalpello-stacks--git)))
-    (cl-letf (((symbol-function 'scalpello-stacks--git)
-               (lambda (repo &rest arguments)
-                 (if (equal (car arguments) "commit")
-                     (error "Git: the index is locked")
-                   (apply git repo arguments)))))
-      (should (equal (cadr (should-error (scalpello-stacks-change repo cluster "api"
-                                                                   (list roundtrip-image 4))
-                                         :type 'user-error))
-                     "Git: the index is locked")))
-    (should (equal (scalpello-stacks--git repo "rev-list" "--count" "HEAD") "1"))
-    (should (equal (with-temp-buffer (insert-file-contents file) (buffer-string)) before))))
+  (scalpello-test--with-the-stacks
+    (let* ((file (roundtrip--file roundtrip--repo eu "api"))
+           (before (scalpello-test--file-text file))
+           (scalpello-asking-run-function
+            (lambda (program arguments directory give refuse)
+              (if (and (equal program "git") (equal (car arguments) "commit"))
+                  (funcall give (list 128 "fatal: the index is locked\n"))
+                (fake-cluster-run program arguments directory give refuse)))))
+      (should (equal (roundtrip--change eu "api" "replicas" "4")
+                     (format "git commit -q -m %s/api: 4 replicas of %s: fatal: the index is locked"
+                             eu roundtrip-image)))
+      (should (= (roundtrip--commits) 1))
+      (should (equal (scalpello-test--file-text file) before)))))
 
-(ert-deftest scalpello-stacks-reads-what-kubectl-says ()
-  "A Deployment as a real cluster prints it, mid-rollout and settled."
-  (let* ((deployment
-          (lambda (ready updated observed)
-            (scalpello-stacks--json
-             (format "{\"metadata\":{\"name\":\"api\",\"generation\":4},
-                       \"spec\":{\"replicas\":3,\"template\":{\"spec\":{\"containers\":[{\"image\":\"api:1.4.2\"}]}}},
-                       \"status\":{\"observedGeneration\":%d,\"updatedReplicas\":%d%s}}"
-                     observed updated (if ready (format ",\"readyReplicas\":%d" ready) ""))))))
-    (should (equal (scalpello-stacks--requested (funcall deployment 3 3 4)) '("api:1.4.2" 3)))
-    (should (equal (scalpello-stacks--observed (funcall deployment 3 3 4)) '(3 "api:1.4.2")))
-    ;; no readyReplicas at all means none; an old generation or a rollout under way hides the image
-    (should (equal (scalpello-stacks--observed (funcall deployment nil 3 4)) '(0 "api:1.4.2")))
-    (should (equal (scalpello-stacks--observed (funcall deployment 3 3 3)) '(3 "(updating)")))
-    (should (equal (scalpello-stacks--observed (funcall deployment 2 1 4)) '(2 "(updating)")))))
+(ert-deftest scalpello-asking-json-both-ways ()
+  "A JSON text read and written back has the same members, in the same order, one a line."
+  (let* ((text "{\"b\":1,\"a\":[\"x\",{\"c\":null,\"d\":false,\"e\":true,\"f\":-3,\"g\":0.25}],\"é\":\"ü\"}")
+         (datum (scalpello-asking--json (json-parse-string text :object-type 'hash-table :array-type 'array
+                                                             :null-object nil :false-object :false)))
+         (written (scalpello-asking--json-text datum)))
+    (should (equal (scalpello-asking--json (json-parse-string written :object-type 'hash-table :array-type 'array
+                                                             :null-object nil :false-object :false))
+                   datum))
+    (should (string-prefix-p "{\n  \"b\": 1,\n  \"a\": [" written))
+    (should (string-suffix-p "}\n" written))
+    (should (string-search "\"é\": \"ü\"" written))))
 
 ;;;; The page of the stacks (core/stacks-view.bot)
 
 (ert-deftest scalpello-stacks-the-page-says-why-it-cannot-read ()
   "A repository that cannot be read is not shown as if it were fine."
-  (let ((inhibit-message t))
+  (let ((inhibit-message t)
+        (roundtrip--repo "/nowhere/at/all"))
     (save-window-excursion
-      (with-current-buffer (scalpello-stacks "/nowhere/at/all")
+      (with-current-buffer (roundtrip--open-page)
         (unwind-protect
             (should (string-prefix-p "The stacks cannot be read: "
                                      (plist-get (scalpello-app-look) :title)))
@@ -585,40 +605,27 @@ follows), and the matching messages for `session' in the fake world."
 
 ;;;; The control loop: nothing is waited for, and what changes is told
 
-(defmacro scalpello-test--with-the-stacks (&rest body)
-  "Run BODY in the page of the stacks, on two pretend clusters already asked to run them.
-Inside BODY, `eu' and `us' are the clusters and `reads' counts how often kubectl was asked."
-  (declare (indent 0))
-  `(let* ((inhibit-message t)
-          (reads 0)
-          (scalpello-stacks-kubectl-function
-           (lambda (&rest arguments)
-             (when (equal (cadr arguments) "get") (setq reads (1+ reads)))
-             (apply #'fake-cluster-kubectl arguments)))
-          (scalpello-stacks-watch-function #'fake-cluster-watch)
-          (roundtrip--repo (progn (require 'fake-cluster) (fake-cluster-reset) (roundtrip--make-repo)))
-          (eu (nth 0 roundtrip-clusters))
-          (us (nth 1 roundtrip-clusters)))
-     (mapc #'roundtrip-sync roundtrip-clusters)
-     (save-window-excursion
-       (with-current-buffer (scalpello-stacks roundtrip--repo)
-         (unwind-protect (progn ,@body)
-           (when (buffer-live-p (current-buffer)) (kill-buffer)))))))
-
 (defun scalpello-test--row (id)
   "The text of the row ID of the application in the current buffer."
   (nth 1 (assoc id (plist-get (scalpello-app-look) :rows))))
 
 (ert-deftest scalpello-app-nothing-is-waited-for ()
   "A request is answered later: until then the page shows that it is waiting."
+  (require 'fake-cluster)
+  (fake-cluster-reset)
   (let* ((inhibit-message t)
-         (scalpello-stacks-watch-function #'fake-cluster-watch)
-         (roundtrip--repo (progn (require 'fake-cluster) (fake-cluster-reset) (roundtrip--make-repo)))
+         (scalpello-asking-json-function #'fake-cluster-json)
+         (roundtrip--repo (roundtrip--make-repo))
          answers
-         (scalpello-stacks-kubectl-async-function
-          (lambda (context _arguments callback) (push (cons context callback) answers))))
+         (scalpello-asking-run-function
+          (lambda (program arguments directory give refuse)
+            (if (equal program "kubectl")
+                (push give answers)
+              (fake-cluster-run program arguments directory give refuse)))))
+    (roundtrip--hang)
     (save-window-excursion
-      (with-current-buffer (scalpello-stacks roundtrip--repo)
+      (with-current-buffer (let ((scalpello-tavole-roots `(("stacks" ("repository" . ,roundtrip--repo)))))
+                             (scalpello-tavola-open "stacks"))
         (unwind-protect
             (progn
               ;; both clusters were asked, at once, and Emacs is free
@@ -626,14 +633,14 @@ Inside BODY, `eu' and `us' are the clusters and `reads' counts how often kubectl
               (should (equal (plist-get (scalpello-app-look) :title) "Stacks: reading..."))
               (should (equal (scalpello-test--faces-of "Stacks: reading...") '(shadow bold)))
               ;; one answers: the page still waits for the other
-              (funcall (cdr (pop answers)) '(t . "{\"items\":[]}"))
+              (funcall (pop answers) '(0 "{\"items\":[]}"))
               (should (equal (plist-get (scalpello-app-look) :title) "Stacks: reading..."))
-              (funcall (cdr (pop answers)) '(t . "{\"items\":[]}"))
+              (funcall (pop answers) '(0 "{\"items\":[]}"))
               (should (scalpello-test--row "shop/api"))
               ;; g asks again, and a cluster that cannot be read leaves the page as old
               (scalpello-app-press "g")
-              (funcall (cdr (pop answers)) '(nil . "connection refused"))
-              (funcall (cdr (pop answers)) '(t . "{\"items\":[]}"))
+              (funcall (pop answers) '(1 "connection refused\n"))
+              (funcall (pop answers) '(0 "{\"items\":[]}"))
               (should (string-match-p "(stale: .*connection refused)\\'"
                                       (plist-get (scalpello-app-look) :title)))
               (should (scalpello-test--row "shop/api")))
@@ -643,15 +650,16 @@ Inside BODY, `eu' and `us' are the clusters and `reads' counts how often kubectl
   "What git declares is files: when one changes, Emacs says so, and the page reads again."
   (skip-unless (and (require 'filenotify nil t) file-notify--library))
   (scalpello-test--with-the-stacks
-    (should (= reads 2))
-    (should-not (string-match-p "unsynced" (scalpello-test--row "shop/api")))
-    ;; a change is declared, as `scalpello-stacks-change' does it: a file is written, and committed
-    (scalpello-stacks-change roundtrip--repo eu "api" (list roundtrip-image 3))
-    (let ((deadline (time-add (current-time) 10)))
-      (while (and (= reads 2) (time-less-p (current-time) deadline))
-        (read-event nil nil 0.1)))
-    (should (> reads 2))
-    (should (string-match-p "\\`api +unsynced " (scalpello-test--row "shop/api")))))
+    (should (= fake-cluster-gets 2))
+    (should (string-match-p "\\`api +aligned +aligned\\'" (scalpello-test--row "shop/api")))
+    ;; a manifest is written by someone else, as an editor or a pull would
+    (let ((file (roundtrip--file roundtrip--repo eu "api")))
+      (with-temp-file file
+        (insert (replace-regexp-in-string "\"replicas\": 2" "\"replicas\": 3"
+                                          (scalpello-test--file-text file)))))
+    (should (roundtrip--listen-until
+             (lambda () (string-match-p "\\`api +unsynced +aligned\\'" (scalpello-test--row "shop/api")))))
+    (should (> fake-cluster-gets 2))))
 
 (ert-deftest scalpello-stacks-change-from-the-page ()
   "c on a component, from the cage: where, what, how many, yes; then git has the commit."
@@ -666,9 +674,12 @@ Inside BODY, `eu' and `us' are the clusters and `reads' counts how often kubectl
     (scalpello-app-answer "4")
     (should (equal (car (plist-get (scalpello-app-look) :question))
                    (format "Declare %s/api: 4 replicas of %s?" eu roundtrip-image)))
-    (should (equal (plist-get (scalpello-app-answer "yes") :said)
+    (scalpello-app-answer "yes")
+    ;; git runs as a process: the word comes when it has committed
+    (should (roundtrip--listen-until (lambda () (plist-get (scalpello-app-look) :said))))
+    (should (equal (plist-get (scalpello-app-look) :said)
                    (format "declared in git: %s/api: 4 replicas of %s" eu roundtrip-image)))
-    (should (equal (scalpello-stacks--git roundtrip--repo "log" "-1" "--format=%s")
+    (should (equal (roundtrip--git roundtrip--repo "log" "-1" "--format=%s")
                    (format "%s/api: 4 replicas of %s" eu roundtrip-image)))
     ;; a pause wants words: any text is an answer, and the rules still judge it
     (scalpello-app-press "c" "shop/api")
@@ -683,23 +694,25 @@ Inside BODY, `eu' and `us' are the clusters and `reads' counts how often kubectl
   "Once read, the page listens: a cluster tells a change, and one row changes.
 Nothing is read again unless the buffer is reverted."
   (scalpello-test--with-the-stacks
-    (should (= reads 2))
+    (should (= fake-cluster-gets 2))
     (should (= (length fake-cluster--listeners) 2))
-    (should (string-match-p "converging +converging" (scalpello-test--row "shop/api")))
-    ;; eu tells that api is all there
-    (fake-cluster--tell eu (scalpello-stacks--read-file
-                            (scalpello-stacks--file roundtrip--repo eu "api")))
-    (should (string-match-p "aligned +converging" (scalpello-test--row "shop/api")))
-    (should (= reads 2))
+    (should (string-match-p "aligned +aligned" (scalpello-test--row "shop/api")))
+    ;; eu tells that api has lost a replica: it is coming back
+    (let ((api (json-parse-string (json-serialize (gethash "api" (fake-cluster--deployments eu)))
+                                  :object-type 'hash-table :array-type 'array)))
+      (puthash "readyReplicas" 1 (gethash "status" api))
+      (fake-cluster--tell eu api))
+    (should (string-match-p "converging +aligned" (scalpello-test--row "shop/api")))
+    (should (= fake-cluster-gets 2))
     ;; eu falls silent: what is shown is old, and no cluster is listened to any more
     (fake-cluster-hang-up eu)
     (should (string-match-p (format "(stale: the watch on %s ended)\\'" eu)
                             (plist-get (scalpello-app-look) :title)))
     (should-not fake-cluster--listeners)
-    (should (= reads 2))
+    (should (= fake-cluster-gets 2))
     ;; listening again is for whoever looks: g, which is Emacs's revert-buffer
     (scalpello-app-press "g")
-    (should (= reads 4))
+    (should (= fake-cluster-gets 4))
     (should (= (length fake-cluster--listeners) 2))
     (should-not (string-match-p "stale" (plist-get (scalpello-app-look) :title)))
     ;; a buffer that is killed listens to nothing

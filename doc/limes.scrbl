@@ -117,7 +117,7 @@ parola, mai soltanto un colore.
 Questo non tocca il modo in cui il modello cambia. Un componente è una
 funzione da dati a un pezzo di pagina: non ha uno stato suo, né un giro
 suo. Con gli stessi componenti sono scritte ora le issue e la pagina
-delle opere su più cluster (@key{C-z k}), che ha chiesto al vocabolario
+delle opere su più cluster (@key{C-z SPC k}), che ha chiesto al vocabolario
 una cosa sola in più: una riga con i nomi delle colonne.
 
 @section{Le promesse, dal confine}
@@ -220,8 +220,7 @@ solo quando una pagina vera lo chiede. L'obiettivo è uno per tutti i
 servizi. La pagina si rilegge quando lo si
 chiede, con @key{g}: Prometheus non avvisa nessuno, risponde e basta. Da una riga non si arriva
 ancora alla domanda che l'ha prodotta, né a un intervallo di tempo
-diverso. La pagina delle opere per ora guarda soltanto: cambiare ciò che
-è dichiarato si fa ancora chiamando una funzione.
+diverso.
 
 @section{Esercizi}
 

@@ -1,0 +1,462 @@
+;;; stacks-git.bot  -*- mode: bottega -*-
+(require bottega/lib/text "../sdk/datum.bot" "../sdk/request.bot" "../mestica/plan.bot" "../mestica/json.bot"
+         "stacks.bot")
+; Where the stacks are read and written: a git repository, and the clusters through kubectl.
+;
+; The model (stacks.bot) and the page (stacks-view.bot) speak of a few things by name: read the
+; stacks, what is declared now, write, read back, commit, undo. Their laws and their sessions are
+; about those names. Here each name becomes a plan of requests of the SDK, the calls of the tavola
+; (tavole/stacks): files inside the root «repository», JSON read and written by Emacs, git and
+; kubectl run as programs. Nothing here is Emacs Lisp.
+;
+; The repository is the first adapter, and the simplest: a directory per cluster, a JSON file per
+; component, the manifest as ArgoCD reads it; and stacks.eld, the charter, which names the
+; clusters with their environment and what the stacks pledge:
+;
+;   (:clusters (("prod-eu" . "production") …) :stacks (("shop" ("sell" "api" "checkout")) …))
+;
+; The conventions on the manifests:
+;   app.kubernetes.io/part-of     the stack
+;   app.kubernetes.io/component   the kind: service or worker
+;   scalpello.avit.io/pause       the reason of the pause (with zero replicas)
+;
+; A cluster is only read, never written: bringing a commit to the clusters is ArgoCD's job.
+
+; §adapter
+; What this repository can write, kind by kind: image, replicas and pause for services and
+; workers; nothing for jobs.
+(claim a-file-per-component Capabilities)
+(define a-file-per-component (capabilities-of (list "image" "replicas" "pause") (list "image" "replicas" "pause") nil))
+; §
+
+; --- a Deployment, read: what is asked of it, what is observed ---
+
+(claim pause-annotation String)
+(define pause-annotation "scalpello.avit.io/pause")
+
+(claim text-or-none (→ (Maybe Datum) Datum))
+(define (text-or-none m)
+  (match m
+    ((just (text s)) (text s))
+    (_ none)))
+
+(claim number-or (→ Nat (Maybe Datum) Nat))
+(define (number-or n m)
+  (match m
+    ((just (number k)) k)
+    (_ n)))
+
+(claim containers (List String))
+(define containers (list "spec" "template" "spec" "containers"))
+
+(claim image-in (→ Datum Datum))
+(define (image-in d)
+  (match (path containers d)
+    ((just cs) (match (first-item cs)
+                 ((just c) (text-or-none (field "image" c)))
+                 (nothing none)))
+    (nothing none)))
+
+(claim state-of (→ Datum Datum Datum))
+(define (state-of image x) (cell image (cell x none)))
+
+; §requested
+; What a manifest asks for: (IMAGE REPLICAS), or (IMAGE REASON) when it is paused.
+(claim requested (→ Datum Datum))
+(define (requested d)
+  (match* ((path (list "metadata" "annotations" pause-annotation) d)
+           (number-or 1 (path (list "spec" "replicas") d)))
+    (((just (text why)) zero) (state-of (image-in d) (text why)))
+    ((_ n) (state-of (image-in d) (number n)))))
+
+; What is observed of a live Deployment: (READY IMAGE). The image is told only once the rollout
+; has settled: until then, «(updating)».
+(claim observed (→ Datum Datum))
+(define (observed d)
+  (cell (number (number-or 0 (path (list "status" "readyReplicas") d)))
+        (cell (if (and (nat=? (number-or 0 (path (list "status" "updatedReplicas") d))
+                              (number-or 0 (path (list "spec" "replicas") d)))
+                       (nat=? (number-or 0 (path (list "status" "observedGeneration") d))
+                              (number-or 0 (path (list "metadata" "generation") d))))
+                  (image-in d)
+                  (text "(updating)"))
+              none)))
+; §
+
+(claim words-at (→ (List String) Datum String))
+(define (words-at keys d)
+  (match (path keys d)
+    ((just (text s)) s)
+    (_ "")))
+
+(claim name-of (→ Datum String))
+(define (name-of d) (words-at (list "metadata" "name") d))
+
+(claim label-of (→ String Datum String))
+(define (label-of which d) (words-at (list "metadata" "labels" (concat "app.kubernetes.io/" which)) d))
+
+; Asked for nothing, and not there: a component not yet on its cluster, or one deleted.
+(claim nothing-asked (→ Datum Datum))
+(define (nothing-asked declared)
+  (match declared
+    ((cell image _) (state-of image (number 0)))
+    (_ (state-of none (number 0)))))
+
+(claim absent Datum)
+(define absent (state-of (number 0) (text "(absent)")))
+
+; --- the charter ---
+
+(claim plist-get (→ String Datum Datum))
+(define (plist-get key d)
+  (match d
+    ((cell (text k) (cell v rest)) (if (same? k key) v (plist-get key rest)))
+    (_ none)))
+
+(record Cluster
+  (name String)
+  (environment String))
+
+(claim clusters-in (→ Datum (List Cluster)))
+(define (clusters-in d)
+  (match d
+    ((cell (cell (text c) (text e)) rest) (:: (cluster c e) (clusters-in rest)))
+    ((cell _ rest) (clusters-in rest))
+    (_ nil)))
+
+(claim environment-in (→ String (List Cluster) String))
+(define (environment-in c cs)
+  (match cs
+    (nil "staging")
+    ((:: x rest) (if (same? c (Cluster.name x)) (Cluster.environment x) (environment-in c rest)))))
+
+(claim repository (→ (List String) Place))
+(define (repository steps) (place "repository" steps))
+
+(claim the-charter (Cmd Datum))
+(define the-charter
+  (bind (worded (ask (read-file (repository (list "stacks.eld")))))
+        (λ (t) (ask (parse-data t)))))
+
+; --- the manifests of a cluster ---
+
+(claim file-of (→ String String))
+(define (file-of name) (concat name ".json"))
+
+(claim json-file? (→ String Bool))
+(define (json-file? n)
+  (and (≤? 6 (string-length n))
+       (same? (substring n (∸ (string-length n) 5) (string-length n)) ".json")))
+
+(claim manifest-at (→ String String (Cmd Datum)))
+(define (manifest-at cluster file)
+  (bind (worded (ask (read-file (repository (list cluster file)))))
+        (λ (t) (ask (parse-json t)))))
+
+; The manifests a cluster's directory declares, in the order of their names.
+(claim manifests (→ String (Cmd (List Datum))))
+(define (manifests cluster)
+  (bind (read-as texts-of "a list of names" (ask (list-files (repository (list cluster)))))
+        (λ (names) (each (map (manifest-at cluster) (filter json-file? names))))))
+
+; --- kubectl ---
+
+(claim kubectl-get (→ String (List String)))
+(define (kubectl-get cluster)
+  (list "--context" cluster "get" "deployments" "--all-namespaces" "-l" "app.kubernetes.io/part-of" "-o" "json"))
+
+; What a program said, without the newline it ends with.
+(claim last-line-off (→ String String))
+(define (last-line-off s)
+  (if (and (≤? 1 (string-length s))
+           (same? (substring s (∸ (string-length s) 1) (string-length s)) "\n"))
+      (substring s 0 (∸ (string-length s) 1))
+      s))
+
+; A program run to the end: what it said if it exited with 0; otherwise the plan stops with it.
+(claim succeeded (→ String (Cmd Datum) (Cmd String)))
+(define (succeeded what c)
+  (bind (read-as ran-from "a process that ended" c)
+        (λ (r) (match (Ran.code r)
+                 (zero (ret (Ran.output r)))
+                 (_ (fail (concat what (concat ": " (last-line-off (Ran.output r))))))))))
+
+(claim item-list (→ (Maybe Datum) (Maybe (List Datum))))
+(define (item-list m)
+  (match m
+    ((just d) (items d))
+    (nothing nothing)))
+
+; The Deployments of a cluster that belong to a stack.
+(claim live (→ String (Cmd (List Datum))))
+(define (live cluster)
+  (bind (succeeded "kubectl get deployments" (ask (run-process "kubectl" (kubectl-get cluster))))
+        (λ (out) (read-as (λ (d) (item-list (field "items" d))) "a list of Deployments" (ask (parse-json out))))))
+
+; --- reading everything: git and the clusters together ---
+
+(record Seen
+  (cluster Cluster)
+  (manifests (List Datum))
+  (live (List Datum)))
+
+; A cluster is read: its manifests, then what kubectl says. What fails says which cluster.
+(claim look-at (→ Cluster (Cmd Seen)))
+(define (look-at c)
+  (recover (bind (manifests (Cluster.name c))
+                 (λ (ms) (as (λ (ls) (seen c ms ls)) (live (Cluster.name c)))))
+           (λ (why) (fail (concat (Cluster.name c) (concat ": " why))))))
+
+(claim live-named (→ String (List Datum) (Maybe Datum)))
+(define (live-named n ls)
+  (match ls
+    (nil nothing)
+    ((:: l rest) (if (same? n (name-of l)) (just l) (live-named n rest)))))
+
+; §component
+; A component as the page reads it (stacks-view.bot): name, kind, what git declares, what the
+; cluster was asked for, what is observed.
+(claim component-datum (→ (List Datum) Datum Datum))
+(define (component-datum ls m)
+  (items-datum
+   (list (text (name-of m)) (text (label-of "component" m)) (requested m)
+         (match (live-named (name-of m) ls)
+           ((just l) (requested l))
+           (nothing (nothing-asked (requested m))))
+         (match (live-named (name-of m) ls)
+           ((just l) (observed l))
+           (nothing absent)))))
+; §
+
+(claim of-stack? (→ String Datum Bool))
+(define (of-stack? s m) (same? s (label-of "part-of" m)))
+
+(claim placement-datum (→ String Seen Datum))
+(define (placement-datum stack x)
+  (items-datum
+   (list (text (Cluster.name (Seen.cluster x))) (text (Cluster.environment (Seen.cluster x)))
+         (items-datum (map (component-datum (Seen.live x)) (filter (of-stack? stack) (Seen.manifests x)))))))
+
+; A stack of the charter, (NAME PLEDGE …), on every cluster: (NAME PLEDGES PLACEMENTS).
+(claim stack-datum (→ (List Seen) Datum Datum))
+(define (stack-datum xs s)
+  (match s
+    ((cell (text name) pledges)
+     (items-datum (list (text name) pledges (items-datum (map (placement-datum name) xs)))))
+    (_ s)))
+
+(claim stacks-datum (→ (List Seen) Datum Datum))
+(define (stacks-datum xs ss)
+  (match ss
+    ((cell s rest) (cell (stack-datum xs s) (stacks-datum xs rest)))
+    (_ none)))
+
+; §read
+; Every cluster at once; the stacks when the last has answered.
+(claim read-everything (Cmd Datum))
+(define read-everything
+  (bind the-charter
+        (λ (charter)
+          (as (λ (xs) (stacks-datum xs (plist-get ":stacks" charter)))
+              (at-once (map look-at (clusters-in (plist-get ":clusters" charter))))))))
+; §
+
+; --- changing: what is declared now, write, read back, commit, undo ---
+
+(claim declared-now (→ String String (Cmd Datum)))
+(define (declared-now cluster name)
+  (bind the-charter
+        (λ (charter)
+          (as (λ (m) (items-datum (list (text (environment-in cluster (clusters-in (plist-get ":clusters" charter))))
+                                        (text (label-of "component" m))
+                                        (requested m))))
+              (manifest-at cluster (file-of name))))))
+
+; §written
+; The manifest with a new declared state: the image, and the replicas or the pause with its
+; reason. An annotation that is no more takes its object with it, if it was the last.
+(claim annotations (List String))
+(define annotations (list "metadata" "annotations"))
+
+(claim without-pause (→ Datum Datum))
+(define (without-pause d)
+  (match (path annotations d)
+    ((just a) (match (without-field pause-annotation a)
+                ((cell (text _) none) (with-path (list "metadata") (λ (m) (without-field "annotations" (or-object m))) d))
+                (b (with-path annotations (always b) d))))
+    (nothing d)))
+
+(claim with-image (→ Datum Datum Datum))
+(define (with-image image d)
+  (with-path containers (λ (m) (with-first-item (λ (c) (with-field "image" (always image) c)) (or-object m))) d))
+
+(claim written (→ Datum Datum Datum))
+(define (written new d)
+  (match new
+    ((cell image (cell (text why) none))
+     (with-path (list "metadata" "annotations" pause-annotation) (always (text why))
+                (with-path (list "spec" "replicas") (always (number 0)) (with-image image d))))
+    ((cell image (cell (number n) none))
+     (without-pause (with-path (list "spec" "replicas") (always (number n)) (with-image image d))))
+    (_ d)))
+; §
+
+(claim write (→ Datum String String (Cmd Datum)))
+(define (write new cluster name)
+  (bind (manifest-at cluster (file-of name))
+        (λ (m) (bind (worded (ask (json-text (written new m))))
+                     (λ (t) (ask (write-file (repository (list cluster (file-of name))) t)))))))
+
+(claim read-back (→ String String (Cmd Datum)))
+(define (read-back cluster name) (as requested (manifest-at cluster (file-of name))))
+
+(claim git (→ (List String) (Cmd Datum)))
+(define (git arguments)
+  (as (λ (_) none)
+      (succeeded (concat "git " (joined arguments " ")) (ask (run-in (repository nil) "git" arguments)))))
+
+(claim path-of (→ String String String))
+(define (path-of cluster name) (concat cluster (concat "/" (file-of name))))
+
+(claim commit (→ String String String (Cmd Datum)))
+(define (commit message cluster name)
+  (then (git (list "add" "--" (path-of cluster name)))
+        (git (list "commit" "-q" "-m" message))))
+
+; The file as the last commit has it, in the index too.
+(claim undo (→ String String (Cmd Datum)))
+(define (undo cluster name) (git (list "checkout" "HEAD" "--" (path-of cluster name))))
+
+; §calls
+; The names the model and the page speak of, and what each one is.
+(claim stacks-calls (→ String (List Datum) (Maybe (Cmd Datum))))
+(define (stacks-calls n as)
+  (match as
+    (nil (if (same? n "stacks/read") (just read-everything) nothing))
+    ((:: (text c) (:: (text x) nil))
+     (if (same? n "stacks/declared-now") (just (declared-now c x))
+         (if (same? n "stacks/read-back") (just (read-back c x))
+             (if (same? n "stacks/undo") (just (undo c x)) nothing))))
+    ((:: new (:: (text c) (:: (text x) nil)))
+     (if (same? n "stacks/write") (just (write new c x))
+         (match new
+           ((text message) (if (same? n "stacks/commit") (just (commit message c x)) nothing))
+           (_ nothing))))
+    (_ nothing)))
+; §
+
+; --- listening to a cluster: a kubectl that stays, and tells ---
+
+(claim kubectl-watch (→ String (List String)))
+(define (kubectl-watch cluster)
+  (list "kubectl" "--context" cluster "get" "deployments" "--all-namespaces" "-l" "app.kubernetes.io/part-of"
+        "--watch" "--output-watch-events" "-o" "json"))
+
+(data Told
+  (component-changed String Datum Datum)  ; a component: what it is asked, what is observed
+  (no-more String))                       ; the listening ended: why
+
+; §told
+; What a cluster tells (process/json): an event of kubectl's watch, or its end. A Deployment that
+; was deleted is asked for nothing, and is absent.
+(claim ended-words (→ String String String))
+(define (ended-words cluster words)
+  (concat "the watch on " (concat cluster (if (same? words "") " ended" (concat " ended: " words)))))
+
+(claim event-told (→ Datum Datum Told))
+(define (event-told kind object)
+  (if (same-datum? kind (text "DELETED"))
+      (component-changed (name-of object) (nothing-asked (requested object)) absent)
+      (component-changed (name-of object) (requested object) (observed object))))
+
+(claim told-by (→ String Datum Told))
+(define (told-by cluster d)
+  (match d
+    ((cell (text tag) (text words))
+     (if (same? tag "end") (no-more (ended-words cluster words)) (no-more "a change that cannot be understood")))
+    (_ (match* ((field "type" d) (field "object" d))
+         (((just kind) (just object)) (event-told kind object))
+         ((_ _) (no-more "a change that cannot be understood"))))))
+; §
+
+; --- facts ---
+
+; JSON, written as parse-json gives it.
+(claim object (→ (List Datum) Datum))
+(define (object ms) (cell (text "{") (items-datum ms)))
+
+(claim member (→ String Datum Datum))
+(define (member k v) (cell (text k) v))
+
+(claim array (→ (List Datum) Datum))
+(define (array xs) (cell (text "[") (items-datum xs)))
+
+(claim a-deployment (→ Nat Nat Nat Datum))
+(define (a-deployment ready updated generation)
+  (object
+   (list (member "metadata" (object (list (member "name" (text "api")) (member "generation" (number 4)))))
+         (member "spec"
+                 (object (list (member "replicas" (number 3))
+                               (member "template"
+                                       (object (list (member "spec"
+                                                             (object (list (member "containers"
+                                                                                   (array (list (object (list (member "image" (text "api:1.4.2"))))))))))))))))
+         (member "status"
+                 (object (list (member "readyReplicas" (number ready))
+                               (member "updatedReplicas" (number updated))
+                               (member "observedGeneration" (number generation))))))))
+
+; §facts
+; As a real cluster prints a Deployment, settled and mid-rollout.
+(claim asked-for (≡ (requested (a-deployment 3 3 4)) (state-of (text "api:1.4.2") (number 3))))
+(define asked-for auto)
+
+(claim settled (≡ (observed (a-deployment 3 3 4)) (state-of (number 3) (text "api:1.4.2"))))
+(define settled auto)
+
+; an old generation, or a rollout under way, hides the image
+(claim an-old-generation (≡ (observed (a-deployment 3 3 3)) (state-of (number 3) (text "(updating)"))))
+(define an-old-generation auto)
+
+(claim under-way (≡ (observed (a-deployment 2 1 4)) (state-of (number 2) (text "(updating)"))))
+(define under-way auto)
+
+; Paused with a reason: zero replicas, the annotation, and the reading says why.
+(claim paused-and-read
+  (≡ (requested (written (state-of (text "api:1.4.2") (text "maintenance")) (a-deployment 3 3 4)))
+     (state-of (text "api:1.4.2") (text "maintenance"))))
+(define paused-and-read auto)
+
+; And back to work: the annotation goes, and with it the object that held only that.
+(claim back-to-work
+  (≡ (written (state-of (text "api:1.4.2") (number 3))
+              (written (state-of (text "api:1.4.2") (text "maintenance")) (a-deployment 3 3 4)))
+     (a-deployment 3 3 4)))
+(define back-to-work auto)
+
+; A new image: what is asked changes, the rest of the manifest does not.
+(claim a-newer-image
+  (≡ (requested (written (state-of (text "api:1.5.0") (number 3)) (a-deployment 3 3 4)))
+     (state-of (text "api:1.5.0") (number 3))))
+(define a-newer-image auto)
+
+; The watch: a change, a deletion, the end.
+(claim a-change-told
+  (≡ (told-by "eu" (object (list (member "type" (text "MODIFIED")) (member "object" (a-deployment 3 3 4)))))
+     (component-changed "api" (state-of (text "api:1.4.2") (number 3)) (state-of (number 3) (text "api:1.4.2")))))
+(define a-change-told auto)
+
+(claim a-deletion-told
+  (≡ (told-by "eu" (object (list (member "type" (text "DELETED")) (member "object" (a-deployment 3 3 4)))))
+     (component-changed "api" (state-of (text "api:1.4.2") (number 0)) absent)))
+(define a-deletion-told auto)
+
+(claim the-end-told
+  (≡ (told-by "eu" (cell (text "end") (text "error: context not found")))
+     (no-more "the watch on eu ended: error: context not found")))
+(define the-end-told auto)
+
+; The calls: each name with its arguments, and nothing else.
+(claim no-such-call (≡ (stacks-calls "stacks/delete" nil) nothing))
+(define no-such-call auto)
+; §

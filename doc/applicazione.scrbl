@@ -4,6 +4,8 @@
 @(define-runtime-path mail "../core/mail.bot")
 @(define-runtime-path tavola "../affresco/tavola.bot")
 @(define-runtime-path note "../tavole/notes/tavola.bot")
+@(define-runtime-path opere "../tavole/stacks/tavola.bot")
+@(define-runtime-path stacks-git "../core/stacks-git.bot")
 
 @title[#:tag "applicazione"]{La prima applicazione}
 
@@ -326,6 +328,26 @@ dimostra la mappa dei tasti. Le sue necessità si leggono prima di
 aprirla, come i permessi di un'applicazione sul telefono: una radice la
 sceglie la persona, la prima volta. Emacs esegue ciò che è deciso qui;
 non decide niente.
+
+Una tavola può anche dare un nome a ciò che fa: una @emph{chiamata},
+@tt{(call NOME ARGOMENTI)}, il cui significato è un piano della tavola,
+fatto di richieste dell'SDK. La pagina delle opere su tutti i cluster
+parla di «leggere le opere», «che cosa è dichiarato ora», «scrivere»,
+«rileggere», «il commit», «disfare»: le sue leggi e le sue sessioni nel
+mondo finto parlano di questi nomi, e che cosa sono sta scritto una volta,
+accanto, in @tt{core/stacks-git.bot}:
+
+@(excerpt opere "tavola")
+@(excerpt stacks-git "calls")
+
+Il guscio segue il piano al posto della chiamata, e ogni richiesta del
+piano passa dalla stessa @tt{permitted?}: una chiamata non è una strada
+intorno alle necessità. Le opere leggono e scrivono la loro radice, e
+fanno girare @tt{git} dentro di essa (@tt{run-in}) e @tt{kubectl}; il JSON
+dei manifest lo legge e lo riscrive Emacs (@tt{parse-json},
+@tt{json-text}), una riga per membro, nello stesso ordine; un cluster si
+ascolta con un @tt{kubectl} che resta e racconta, un valore JSON alla
+volta (@tt{process/json}).
 
 Per scriverne una, @tt{M-x scalpello-tavola-new} la comincia intera,
 come quella delle note sotto un altro nome: si controlla e funziona

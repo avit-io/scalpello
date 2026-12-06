@@ -1,6 +1,7 @@
 ;;; stacks-view.bot  -*- mode: bottega -*-
 (require bottega/lib/text "../sdk/position.bot" "../sdk/datum.bot" "../sdk/request.bot" "../mestica/plan.bot" "../affresco/app.bot" "../mestica/boundary.bot"
-         "../affresco/layout.bot" "../mestica/remote.bot" "../affresco/session.bot" "pledge.bot" "stacks.bot")
+         "../affresco/layout.bot" "../mestica/remote.bot" "../affresco/session.bot" "pledge.bot" "stacks.bot"
+         "stacks-git.bot")
 ; The stacks, on every cluster at once: the federated view.
 ;
 ; The model of what runs on the clusters is in stacks.bot. This is the page that shows it: for
@@ -13,9 +14,9 @@
 ; The page does not repaint itself after it: it hears git, as for any other change.
 ;
 ; It does not ask again to know what changed. Once read, it listens: each cluster reports its own
-; changes as they happen, and the page follows one component at a time. If a cluster stops
-; reporting, what is shown is old, and the page says so. What git declares is files: when they
-; change the page hears it, and reads again.
+; changes as they happen (a kubectl that stays, stacks-git.bot), and the page follows one
+; component at a time. If a cluster stops reporting, what is shown is old, and the page says so.
+; What git declares is files: when they change the page hears it, and reads again.
 
 ; --- the stacks, and how they arrive from the world ---
 ; The shell hands over what it read (git and the clusters) in the shapes stacks.bot already reads
@@ -111,14 +112,23 @@
     ((read ss) (arrived ss))
     ((unreadable why) (failed-to-read why))))
 
-; What a cluster reports: a change to one component, or, as a text, why it reports no more.
-(claim from-change (→ Datum Message))
-(define (from-change d)
-  (match d
-    ((text why) (watch-ended why))
-    ((cell (text cluster) (cell (text name) (cell asked (cell observed none))))
-     (changed cluster name asked observed))
-    (_ (watch-ended "a change that cannot be understood"))))
+; What a cluster reports: a change to one component, or why it reports no more.
+(claim from-told (→ String Told Message))
+(define (from-told cluster t)
+  (match t
+    ((component-changed name asked observed) (changed cluster name asked observed))
+    ((no-more why) (watch-ended why))))
+
+; A cluster is listened to under the label «cluster NAME».
+(claim cluster-label (→ String String))
+(define (cluster-label c) (concat "cluster " c))
+
+(claim cluster-labelled? (→ String Bool))
+(define (cluster-labelled? label)
+  (and (≤? 8 (string-length label)) (same? (substring label 0 8) "cluster ")))
+
+(claim cluster-of-label (→ String String))
+(define (cluster-of-label label) (substring label 8 (string-length label)))
 
 ; What is heard: the buffer reverted, the repository changed, a cluster reporting.
 (claim heard (→ String Datum Message))
@@ -127,7 +137,9 @@
       reload
       (if (same? label "declared")
           declared-changed
-          (from-change d))))
+          (if (cluster-labelled? label)
+              (from-told (cluster-of-label label) (told-by (cluster-of-label label) d))
+              (watch-ended (concat "heard what nobody listens to: " label))))))
 
 ; Reading the stacks is one plan: one request, its answer understood, or the reason it failed.
 (claim read-again (Order Message))
@@ -551,13 +563,17 @@
     ((:: s rest) (clusters-of rest (clusters-in (Stack.placements s) so-far)))))
 
 (claim watch-of (→ String Subscription))
-(define (watch-of cluster) (listen "changes" "stacks/watch" (list cluster)))
+(define (watch-of cluster) (listen (cluster-label cluster) "process/json" (kubectl-watch cluster)))
 
 (claim watches (→ Bool (List Stack) (List Subscription)))
 (define (watches on ss)
   (match on
     (true (map watch-of (clusters-of ss nil)))
     (false nil)))
+
+; What git declares: the charter, in the repository, and a directory per cluster.
+(claim declared-of (→ String Subscription))
+(define (declared-of cluster) (listen "declared" "files/watch" (list "repository" cluster)))
 
 ; What the page listens to, as the model stands: the buffer being reverted and the files of what
 ; git declares, always; and, once the stacks are read, every cluster they run on. When a cluster
@@ -566,8 +582,9 @@
 (claim listening (→ Model (List Subscription)))
 (define (listening m)
   (:: (on-revert "reload")
-      (:: (listen "declared" "stacks/declared" nil)
-          (watches (Model.watching m) (stacks-or-none (known (Model.stacks m)))))))
+      (:: (listen "declared" "files/watch" (list "repository"))
+          (++ (map declared-of (clusters-of (stacks-or-none (known (Model.stacks m))) nil))
+              (watches (Model.watching m) (stacks-or-none (known (Model.stacks m))))))))
 ; §
 
 ; The page, with what the adapter of the repository can write.
@@ -722,15 +739,23 @@
                                                                (on-cluster "us" "production" nil)))))
                        at-rest true nothing))
      (list (on-revert "reload")
-           (listen "declared" "stacks/declared" nil)
-           (listen "changes" "stacks/watch" (list "eu"))
-           (listen "changes" "stacks/watch" (list "us")))))
+           (listen "declared" "files/watch" (list "repository"))
+           (listen "declared" "files/watch" (list "repository" "eu"))
+           (listen "declared" "files/watch" (list "repository" "us"))
+           (listen "cluster eu" "process/json" (kubectl-watch "eu"))
+           (listen "cluster us" "process/json" (kubectl-watch "us")))))
 (define listens-once-read auto)
 
 (claim not-before-reading
   (≡ (listening (model waiting asked false nothing))
-     (list (on-revert "reload") (listen "declared" "stacks/declared" nil))))
+     (list (on-revert "reload") (listen "declared" "files/watch" (list "repository")))))
 (define not-before-reading auto)
+
+; What a cluster tells reaches the component it is about.
+(claim told-and-heard
+  (≡ (heard "cluster eu" (cell (text "end") (text "")))
+     (watch-ended "the watch on eu ended")))
+(define told-and-heard auto)
 
 ; Told twice that git changed while a reading is on its way, it does not ask twice: it waits for
 ; the answer, and then reads once more.

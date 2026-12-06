@@ -32,6 +32,7 @@
   (fresh-name)                         ; a name no file has had: time, a random number, the host
   ; processes
   (run-process String (List String))   ; a program and its arguments, no shell: its code and output
+  (run-in Place String (List String))  ; the same, in the directory of a place: its code and output
   ; letters, as Emacs reads and writes them (mail-utils, rfc2047, mm-decode, message)
   (parse-letter String)                ; the text of a letter: its headers and its plain text
   (compose-letter String (List String) String String String)  ; from, to, subject, answering, text
@@ -40,6 +41,7 @@
   (get-url String (List Datum))        ; a URL and its query, (key . value) texts: the body it answers
   (clock)                              ; the seconds since the epoch, now
   (parse-json String)                  ; a JSON text, as a datum (see below)
+  (json-text Datum)                    ; a datum of that shape as JSON text, one member a line
   (parse-data String)                  ; a text of Lisp data, as Emacs reads it: a datum
   (match-regexp String String)         ; a regexp with one group, a text: the group, or none
   (sort-texts (List String))           ; in the order Emacs sorts strings

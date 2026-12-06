@@ -4,7 +4,8 @@
 ;; sdk/request.bot says what can be asked of Emacs; this file does it,
 ;; once, for every application.  Each request is a few lines of what
 ;; Emacs already has: `directory-files', `insert-file-contents',
-;; `write-region', `rename-file', `make-process', mail-utils and rfc2047
+;; `write-region', `rename-file', `make-process', `json-parse-string' and
+;; `json-serialize', mail-utils and rfc2047
 ;; and mm-decode to read a letter, `send-mail-function' to send one,
 ;; `file-notify-add-watch' to hear a directory.
 ;;
@@ -21,6 +22,7 @@
 (require 'cl-lib)
 (require 'subr-x)
 (require 'filenotify)
+(require 'json)
 (require 'mail-utils)
 (require 'rfc2047)
 (require 'mm-decode)
@@ -170,11 +172,60 @@ members of an object keep their order."
         ((eq value :false) (cons "#" "false"))
         (t (cons "#" (format "%s" value)))))
 
+;;;; JSON, written back
+
+(defun scalpello-asking--lisp (d)
+  "D, a Datum of bottega in a request, as the Lisp value it stands for."
+  (pcase d
+    (`(none) nil)
+    (`(text ,s) s)
+    (`(number ,n) n)
+    (`(cell ,a ,b) (cons (scalpello-asking--lisp a) (scalpello-asking--lisp b)))
+    (_ (error "Not a datum: %S" d))))
+
+(defun scalpello-asking--unjson (value)
+  "VALUE, in the shape of `scalpello-asking--json', for `json-serialize'."
+  (pcase value
+    ((pred stringp) value)
+    ((pred natnump) value)
+    ('nil :null)
+    (`("[" . ,items) (vconcat (mapcar #'scalpello-asking--unjson items)))
+    (`("{" . ,members)
+     ;; a hash table keeps its keys in the order they were put: the members' own
+     (let ((table (make-hash-table :test 'equal)))
+       (dolist (m members table)
+         (puthash (car m) (scalpello-asking--unjson (cdr m)) table))))
+    (`("#" . "true") t)
+    (`("#" . "false") :false)
+    (`("#" . ,written) (let ((n (string-to-number written)))
+                         (if (equal (number-to-string n) written) n
+                           (error "«%s» is not a JSON number" written))))
+    (_ (error "Not a JSON datum: %S" value))))
+
+(defun scalpello-asking--json-text (value)
+  "VALUE, a JSON datum, as JSON text: one member a line, a newline at the end."
+  (with-temp-buffer
+    ;; json-serialize gives UTF-8 bytes: decoded, the buffer holds characters
+    (insert (decode-coding-string
+             (json-serialize (scalpello-asking--unjson value) :null-object :null :false-object :false)
+             'utf-8))
+    (json-pretty-print-buffer)
+    (goto-char (point-max))
+    (insert "\n")
+    (buffer-string)))
+
 ;;;; A process
 
-(defun scalpello-asking--run (program arguments give refuse)
-  "Run PROGRAM with ARGUMENTS, no shell; GIVE its code and output when it ends."
-  (let ((output (generate-new-buffer " *scalpello-run*")))
+(defvar scalpello-asking-run-function #'scalpello-asking--run
+  "Function (PROGRAM ARGUMENTS DIRECTORY GIVE REFUSE) that runs a program.
+GIVE gets (CODE OUTPUT) when it ends.  The tests put a pretend kubectl
+here (roundtrip/fake-cluster.el).")
+
+(defun scalpello-asking--run (program arguments directory give refuse)
+  "Run PROGRAM with ARGUMENTS in DIRECTORY, no shell.
+GIVE its code and output when it ends; REFUSE if it cannot start."
+  (let ((output (generate-new-buffer " *scalpello-run*"))
+        (default-directory (file-name-as-directory (expand-file-name directory))))
     (condition-case err
         (make-process
          :name program :buffer output :command (cons program arguments) :noquery t
@@ -223,7 +274,11 @@ Return nil if R is not one of the requests carried out here."
        (funcall give (format "%d.M%dP%dQ%d.%s" (time-convert nil 'integer) (random 1000000)
                              (emacs-pid) (cl-incf scalpello-asking--counter) (system-name))))
       (`(run-process ,program ,arguments)
-       (scalpello-asking--run program arguments give refuse))
+       (funcall scalpello-asking-run-function program arguments default-directory give refuse))
+      (`(run-in ,p ,program ,arguments)
+       (let ((dir (funcall file p)))
+         (unless (file-directory-p dir) (error "No directory %s" dir))
+         (funcall scalpello-asking-run-function program arguments dir give refuse)))
       (`(parse-letter ,text) (funcall give (scalpello-asking--parse text)))
       (`(compose-letter ,from ,to ,subject ,answering ,body)
        (funcall give (scalpello-asking--compose from to subject answering body)))
@@ -239,6 +294,7 @@ Return nil if R is not one of the requests carried out here."
        (funcall give (scalpello-asking--json
                       (json-parse-string text :object-type 'hash-table :array-type 'array
                                          :null-object nil :false-object :false))))
+      (`(json-text ,value) (funcall give (scalpello-asking--json-text (scalpello-asking--lisp value))))
       (`(match-regexp ,regexp ,text)
        (funcall give (and (string-match regexp text) (match-string 1 text))))
       (`(parse-data ,text)
@@ -275,6 +331,55 @@ stops it."
                                (dolist (line (butlast lines)) (funcall emit line))))
                    :sentinel #'ignore)))
     (lambda () (when (process-live-p process) (delete-process process)))))
+
+(defvar scalpello-asking-json-function #'scalpello-asking--json-values
+  "Function (ARGUMENTS EMIT) behind the source \"process/json\".
+The tests put a pretend kubectl here (roundtrip/fake-cluster.el).")
+
+(defun scalpello-asking-json (arguments emit)
+  "The source \"process/json\": ARGUMENTS are a program and its arguments.
+It runs the program, no shell, and emits each JSON value it writes, as
+parse-json gives it, however many lines it takes.  When the program
+ends it emits (\"end\" . LAST-WORDS): what it wrote that was not JSON,
+an error usually, or \"\".  Return the function that stops it."
+  (funcall scalpello-asking-json-function arguments emit))
+
+(defun scalpello-asking--json-values (arguments emit)
+  "Run ARGUMENTS, a program and its arguments; EMIT each JSON value, and the end."
+  (let* ((buffer (generate-new-buffer " *scalpello-json*"))
+         (stopped nil)
+         (take (lambda ()
+                 ;; every whole value at the start of the buffer, removed; what is left is the
+                 ;; beginning of one still arriving, or words that are not JSON
+                 (goto-char (point-min))
+                 (while (condition-case nil
+                            (let ((value (json-parse-buffer :object-type 'hash-table :array-type 'array
+                                                            :null-object nil :false-object :false)))
+                              (delete-region (point-min) (point))
+                              (funcall emit (scalpello-asking--json value))
+                              t)
+                          (json-end-of-file nil)
+                          (json-parse-error nil)))
+                 (goto-char (point-max))))
+         (process
+          (make-process
+           :name (car arguments) :buffer buffer :command arguments :noquery t :connection-type 'pipe
+           :filter (lambda (process text)
+                     (when (buffer-live-p (process-buffer process))
+                       (with-current-buffer (process-buffer process)
+                         (goto-char (point-max))
+                         (insert text)
+                         (funcall take))))
+           :sentinel (lambda (process _event)
+                       (unless (process-live-p process)
+                         (let ((last-words (if (buffer-live-p buffer)
+                                               (with-current-buffer buffer (string-trim (buffer-string)))
+                                             "")))
+                           (when (buffer-live-p buffer) (kill-buffer buffer))
+                           (unless stopped (funcall emit (cons "end" last-words)))))))))
+    (lambda ()
+      (setq stopped t)
+      (when (process-live-p process) (delete-process process)))))
 
 (provide 'scalpello-asking)
 ;;; scalpello-asking.el ends here

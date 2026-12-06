@@ -50,7 +50,6 @@
 (require 'scalpello-tmux)
 (require 'scalpello-bench)
 (require 'scalpello-commands)   ; the commands written on the SDK, in bottega
-(require 'scalpello-stacks)     ; the stacks on every cluster, from git and kubectl
 (require 'scalpello-mcp)    ; the applications, offered to an agent
 (require 'scalpello-keys)
 ;; The tavole: applications that are modules of bottega, each checked as it hangs, on C-z SPC.

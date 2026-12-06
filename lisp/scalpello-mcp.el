@@ -39,11 +39,10 @@
   "The applications of Scalpello, offered to an agent."
   :group 'tools)
 
-(defcustom scalpello-mcp-apps
-  '(("stacks" "Every stack on every cluster; c on a component changes it in git"
-     . scalpello-mcp--open-stacks))
-  "The applications an agent may open: NAME, what it is, and the command.
-The command is called with no arguments and returns the buffer."
+(defcustom scalpello-mcp-apps nil
+  "The applications an agent may open besides the tavole that let it.
+Each is NAME, what it is, and the command, called with no arguments,
+that returns the buffer.  Scalpello's own are all tavole now."
   :type '(alist :key-type string :value-type (cons string function)))
 
 (declare-function scalpello-tavole-for-agents "scalpello-tavole" ())
@@ -51,16 +50,6 @@ The command is called with no arguments and returns the buffer."
 (defun scalpello-mcp--apps ()
   "The applications an agent may open: those listed, and the tavole that let it."
   (append scalpello-mcp-apps (and (fboundp 'scalpello-tavole-for-agents) (scalpello-tavole-for-agents))))
-
-(defvar scalpello-stacks-repository)
-(declare-function scalpello-stacks "scalpello-stacks" (repo))
-
-(defun scalpello-mcp--open-stacks ()
-  "Open the page of the stacks of `scalpello-stacks-repository'."
-  (require 'scalpello-stacks)
-  (unless scalpello-stacks-repository
-    (user-error "No repository: set `scalpello-stacks-repository'"))
-  (scalpello-stacks scalpello-stacks-repository))
 
 (defun scalpello-mcp-socket (&optional name)
   "The socket of the Emacs called NAME (default: this one)."

@@ -572,12 +572,18 @@ alla luce degli attriti annotati nel frattempo.
    tipi dei piani}, un @tt{Cmd} indicizzato da ciò che è permesso: ogni
    piano sarebbe permesso per costruzione, ma va rifatto tutto il piano, e
    un URL calcolato chiede una prova a ogni passo.}
- #:consequences @elem{Le applicazioni di oggi diventano tavole quando i
-   loro servizi passano a richieste con un tipo (D24): @tt{jira} e
-   @tt{limes} con @tt{call}, @tt{mail} e @tt{stacks} con i loro gusci. La
-   prima tavola, @tt{tavole/notes}, è scritta come la scriverebbe chiunque.
-   Una tavola nuova si controlla la prima volta che si appende, e poi non
-   più finché non cambia.}]
+ #:consequences @elem{Le applicazioni di Scalpello sono tutte tavole: le
+   issue, Limes e la posta con le richieste con un tipo (D24), le opere con
+   le loro @emph{chiamate}, nomi che la tavola dà ai suoi piani
+   (@tt{core/stacks-git.bot}): le leggi e le sessioni parlano dei nomi, e
+   il guscio segue il piano al posto della chiamata, richiesta per
+   richiesta, ciascuna permessa o rifiutata come le altre. Per le opere
+   l'SDK ha avuto tre cose: un programma dentro una radice (@tt{run-in}),
+   il JSON riscritto (@tt{json-text}), un programma che resta e racconta
+   un valore JSON alla volta (@tt{process/json}). La prima tavola,
+   @tt{tavole/notes}, è scritta come la scriverebbe chiunque. Una tavola
+   nuova si controlla la prima volta che si appende, e poi non più finché
+   non cambia.}]
 
 @decision[#:number 28
  #:title "Fuori da Racket, tranne Scribble"

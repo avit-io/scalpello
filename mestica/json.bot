@@ -55,6 +55,82 @@
 (claim path (→ (List String) Datum (Maybe Datum)))
 (define (path keys d) (path-from keys (just d)))
 
+; The first item of an array.
+(claim first-item (→ Datum (Maybe Datum)))
+(define (first-item d)
+  (match (items d)
+    ((just (:: x _)) (just x))
+    (_ nothing)))
+
+; A natural number.
+(claim natural-of (→ Datum (Maybe Nat)))
+(define (natural-of d)
+  (match d
+    ((number n) (just n))
+    (_ nothing)))
+
+; --- changing JSON: a new datum, the same members in the same order, and the change ---
+; What is written back (json-text) is what was read, with the change: a member that was there
+; keeps its place, a new one comes last.
+
+(claim members-with (→ String (→ (Maybe Datum) Datum) Datum Datum))
+(define (members-with key f ms)
+  (match ms
+    ((cell (cell (text k) v) rest)
+     (if (same? k key)
+         (cell (cell (text k) (f (just v))) rest)
+         (cell (cell (text k) v) (members-with key f rest))))
+    (_ (cell (cell (text key) (f nothing)) none))))
+
+(claim members-without (→ String Datum Datum))
+(define (members-without key ms)
+  (match ms
+    ((cell (cell (text k) v) rest)
+     (if (same? k key) rest (cell (cell (text k) v) (members-without key rest))))
+    (_ ms)))
+
+(claim empty-object Datum)
+(define empty-object (cell (text "{") none))
+
+; The member KEY of an object, made by F from what it was (nothing, if it was not there).
+(claim with-field (→ String (→ (Maybe Datum) Datum) Datum Datum))
+(define (with-field key f d)
+  (match d
+    ((cell (text tag) ms) (if (same? tag "{") (cell (text tag) (members-with key f ms)) d))
+    (_ d)))
+
+; The object without the member KEY.
+(claim without-field (→ String Datum Datum))
+(define (without-field key d)
+  (match d
+    ((cell (text tag) ms) (if (same? tag "{") (cell (text tag) (members-without key ms)) d))
+    (_ d)))
+
+; What is there, or an empty object to go down into.
+(claim or-object (→ (Maybe Datum) Datum))
+(define (or-object m)
+  (match m
+    (nothing empty-object)
+    ((just d) d)))
+
+; Down a path of keys, F on what is at its end; the objects missing along the way are made.
+(claim with-path (→ (List String) (→ (Maybe Datum) Datum) Datum Datum))
+(define (with-path keys f d)
+  (match keys
+    (nil (f (just d)))
+    ((:: k nil) (with-field k f d))
+    ((:: k rest) (with-field k (λ (m) (with-path rest f (or-object m))) d))))
+
+; The first item of an array, made by F from what it was.
+(claim with-first-item (→ (→ Datum Datum) Datum Datum))
+(define (with-first-item f d)
+  (match d
+    ((cell (text tag) (cell x rest)) (if (same? tag "[") (cell (text tag) (cell (f x) rest)) d))
+    (_ d)))
+
+(claim always (→ Datum (→ (Maybe Datum) Datum)))
+(define (always x _) x)
+
 ; --- facts ---
 
 (claim an-answer Datum)
@@ -71,3 +147,26 @@
 
 (claim not-an-object (≡ (field "status" (text "success")) nothing))
 (define not-an-object auto)
+
+; A member changed keeps its place; a new one comes last; the rest is untouched.
+(claim kept-in-place
+  (≡ (with-field "status" (always (text "error")) an-answer)
+     (cell (text "{") (cell (cell (text "status") (text "error"))
+                            (cell (cell (text "data") (cell (text "[") (cell (number 1) (cell (text "x") none))))
+                                  none)))))
+(define kept-in-place auto)
+
+(claim a-new-one-last
+  (≡ (with-path (list "meta" "page") (always (number 2)) (cell (text "{") none))
+     (cell (text "{") (cell (cell (text "meta") (cell (text "{") (cell (cell (text "page") (number 2)) none)))
+                            none))))
+(define a-new-one-last auto)
+
+(claim the-first-of-an-array
+  (≡ (path (list "data") (with-path (list "data") (λ (m) (with-first-item (λ (_) (number 7)) (or-object m))) an-answer))
+     (just (cell (text "[") (cell (number 7) (cell (text "x") none))))))
+(define the-first-of-an-array auto)
+
+(claim taken-away
+  (≡ (without-field "data" an-answer) (cell (text "{") (cell (cell (text "status") (text "success")) none))))
+(define taken-away auto)

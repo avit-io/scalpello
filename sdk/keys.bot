@@ -143,7 +143,6 @@
          (bind (cz "b") "consult-buffer")
          (bind (cz "(") "scalpello-wrap")            ; written on the SDK: core/commands.bot
          (bind (cz ";") "scalpello-comment-line")
-         (bind (cz "k") "scalpello-stacks")              ; the stacks on every cluster
          (bind (:: (meta "1") nil) "scalpello-harpoon-go-1")
          (bind (:: (meta "2") nil) "scalpello-harpoon-go-2")
          (bind (:: (meta "3") nil) "scalpello-harpoon-go-3")
