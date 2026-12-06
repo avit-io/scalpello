@@ -12,7 +12,6 @@
       },
       "original": {
         "owner": "avit-io",
-        "ref": "banco",
         "repo": "bottega",
         "type": "github"
       }

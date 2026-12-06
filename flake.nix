@@ -6,7 +6,7 @@
   # bottega-require runs on the modules of sdk/, mestica/, affresco/, core/ and tavole/), and Ocra
   # (lisp/bottega-ocra.el: the colours of the theme, of tmux and of the site). As source, without
   # evaluating its flake.
-  inputs.bottega = { url = "github:avit-io/bottega/banco"; flake = false; };
+  inputs.bottega = { url = "github:avit-io/bottega"; flake = false; };
 
   outputs = { self, nixpkgs, bottega }:
     let
