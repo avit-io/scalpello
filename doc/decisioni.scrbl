@@ -607,3 +607,33 @@ alla luce degli attriti annotati nel frattempo.
  #:consequences @elem{Il pacchetto non ha più bisogno di Racket per
    costruirsi; lo mette nel @tt{PATH} solo per racket-mode, per chi scrive
    in Racket. Il devShell lo tiene, per il sito.}]
+
+@decision[#:number 29
+ #:title "Il disegno, un'applicazione come le altre"
+ #:status "provvisoria"
+ #:context @elem{Il vecchio disegno costruiva con Dagger, un motore fuori,
+   con il suo modo di vedere le cose; e il banco doveva poterlo chiamare.
+   Da lì erano nati due mondi, e il problema di comporre l'uno con l'altro.}
+ #:choice @elem{Un mondo solo, l'affresco: il disegno è una tavola,
+   @tt{core/disegno.bot} e @tt{tavole/disegno}. Un disegno è una lista di
+   lavori con un tipo; ogni lavoro è una derivazione di Nix, fatta da
+   un'unica espressione sempre uguale a partire dal JSON del lavoro;
+   l'applicazione fa partire i lavori quando i loro ingressi sono fatti.
+   Non ha Emacs Lisp suo né richieste nuove: @tt{json-text} e @tt{run-in}
+   con @tt{nix}, l'unico programma che dichiara. Da dove viene il disegno è
+   un piano, e @tt{outcome} dice com'è finito: ciò che servirà al banco per
+   aprirlo e averne il risultato.}
+ #:alternatives @elem{@bold{Un proxy verso Dagger}, sempre da Emacs: un
+   motore fuori, con un modello suo accanto al nostro. @bold{Nix e un
+   motore di contenitori insieme}: due modi di costruire da tenere
+   d'accordo. @bold{Scrivere tutto il disegno come una sola espressione di
+   Nix}: Nix farebbe l'ordine, ma la pagina non saprebbe fin dove è
+   arrivato ogni lavoro, né perché uno è fallito.}
+ #:consequences @elem{I programmi girano su una pipe e non su un
+   terminale (@tt{scalpello-asking--run}): scrivono per chi li legge,
+   senza colori né barre di avanzamento. @tt{object}, @tt{member} e
+   @tt{array} stanno in @tt{mestica/json.bot}, una volta sola. Che un
+   pacchetto di nixpkgs si risolva dal @tt{flake.lock} del repository non
+   è provato qui, dove la rete non c'è; lo è un lavoro fatto con ciò che è
+   già nello store. Comporre un'applicazione con un'altra, aprirla e
+   averne il risultato, è il passo che manca al modello.}]

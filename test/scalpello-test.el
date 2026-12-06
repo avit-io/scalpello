@@ -17,6 +17,7 @@
 (require 'scalpello-commands)
 (require 'roundtrip)
 (require 'scalpello-affresco-session)
+(require 'scalpello-disegno-core)
 (require 'scalpello-sdk-keys)
 (require 'scalpello-mcp)
 (require 'scalpello-tavole)
@@ -1338,6 +1339,58 @@ The notes are in a new directory, NOTES, with two of them."
     (should (assoc "notes" (scalpello-tavole-for-agents)))
     (should-not (assoc "peek" (scalpello-tavole-for-agents)))
     (should (assoc "notes" (scalpello-mcp--apps)))))
+
+;;;; Disegno: a tavola that builds with the real nix
+
+(defconst scalpello-test--busybox "/nix/store/l34zf9300cgydgsimmnxvjl9ivjn2yjc-busybox-1.36.1"
+  "The busybox of core/disegno.bot's examples: it must be in the store already.")
+
+(defconst scalpello-test--disegno
+  (format "((job \"greeting\"
+      (program (store %S) \"bin/busybox\")
+      (tools)
+      (inputs (\"src\" repository))
+      (args \"ash\" \"-c\" \"read l < $0/greeting.txt; echo \\\"$l mondo\\\" > $1\" (path-of \"src\") (output)))
+ (job \"shout\"
+      (program (store %S) \"bin/busybox\")
+      (tools)
+      (inputs (\"greeting\" (output-of \"greeting\")))
+      (args \"ash\" \"-c\" \"read l < $0; echo \\\"$l!\\\" > $1\" (path-of \"greeting\") (output))))
+" scalpello-test--busybox scalpello-test--busybox)
+  "The disegno of core/disegno.bot's examples, as disegno.eld writes it.")
+
+(ert-deftest scalpello-disegno-builds-with-nix ()
+  "C-z SPC d builds a repository's disegno.eld with nix: one job after the other, in the store."
+  (skip-unless (and (executable-find "nix") (file-exists-p scalpello-test--busybox)))
+  (scalpello-test--with-tavole nil
+    (let* ((repo (make-temp-file "disegno" t))
+           (scalpello-tavole-roots `(("disegno" ("repository" . ,repo))))
+           ;; no network here: nix must not wait for a cache
+           (process-environment (cons "NIX_CONFIG=substituters =" process-environment)))
+      (write-region "ciao\n" nil (expand-file-name "greeting.txt" repo))
+      (write-region scalpello-test--disegno nil (expand-file-name "disegno.eld" repo))
+      (should (eq (keymap-lookup scalpello-tavole-map "d") 'scalpello-tavola-disegno))
+      (save-window-excursion
+        (with-current-buffer (scalpello-tavola-open "disegno")
+          (unwind-protect
+              (let ((deadline (+ (float-time) 120)))
+                (while (and (not (member "Drawn: 2 made" scalpello-app--said))
+                            (not (cl-find-if (lambda (s) (string-prefix-p "Stopped" s)) scalpello-app--said))
+                            (< (float-time) deadline))
+                  (accept-process-output nil 0.05))
+                ;; what bottega proves with a pretend nix (all-made-in-order), the hashes aside
+                (should (equal (replace-regexp-in-string "/nix/store/[a-z0-9]+-" "/nix/store/0000-"
+                                                         (scalpello-test--account))
+                               (scalpello-affresco-session-session
+                                (scalpello-disegno-core-disegno (list 'ret (scalpello-disegno-core-example)))
+                                (scalpello-disegno-core-nix) nil)))
+                ;; and what the real one made: the second job read what the first wrote
+                (let ((rows (plist-get (scalpello-app-look) :rows)))
+                  (should (string-match "\\`shout  made \\(/nix/store/[^ ]+-shout\\)\\'" (nth 1 (nth 1 rows))))
+                  (should (equal (scalpello-test--file-text (match-string 1 (nth 1 (nth 1 rows))))
+                                 "ciao mondo!\n"))))
+            (kill-buffer)
+            (delete-directory repo t)))))))
 
 (ert-deftest scalpello-tavole-a-new-one ()
   "A new tavola starts whole: it checks, and hangs on its own key."

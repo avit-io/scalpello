@@ -1,0 +1,13 @@
+;;; tavola.bot --- what a repository builds, with Nix  -*- mode: bottega -*-
+(require scalpello/core/disegno scalpello/affresco/tavola)
+; The disegno of a repository: the page of core/disegno.bot, hung on C-z SPC d. It reads the
+; file disegno.eld of the repository, a root the person chooses, and builds its jobs with nix:
+; the only program it may run. Whatever a job does, it does inside Nix's sandbox.
+
+; §tavola
+(claim tavola Tavola)
+(define tavola
+  (tavola-of "disegno" "What a repository's disegno.eld draws, built with Nix" "d"
+             (list (root "repository" "the repository whose disegno.eld is built") (program "nix") agent)
+             (disegno from-the-repository)))
+; §

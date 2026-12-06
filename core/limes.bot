@@ -839,15 +839,6 @@
         (list (probe "traefik" "service" "rate" "errors" "duration" "")
               (probe "queue" "queue" "queue" "" "" ""))))
 
-(claim member (→ String Datum Datum))
-(define (member k v) (cell (text k) v))
-
-(claim object (→ (List Datum) Datum))
-(define (object ms) (cell (text "{") (items-datum ms)))
-
-(claim array (→ (List Datum) Datum))
-(define (array xs) (cell (text "[") (items-datum xs)))
-
 ; One sample: the value of the label, and the value as Prometheus writes it.
 (claim a-sample (→ String (List String) Datum))
 (define (a-sample label s)

@@ -42,10 +42,11 @@ Banco sarà un affresco anche lui, la shell in cui ogni riga è un termine:
 la riga la legge Emacs, la controlla bottega, e il piano che ne esce lo
 eseguono i processi di Emacs; @tt{cd} cambia soltanto la directory nel suo
 modello. Uno script è un modulo di bottega controllato e compilato prima di
-partire, che Emacs esegue senza schermo. Disegno, la CI/CD fatta di
-container, è un'opera senza pagina: banco e gli script la usano per
-lanciare le pipeline, e passano anch'essi da @tt{mestica/} per tutto il
-resto.
+partire, che Emacs esegue senza schermo. Il disegno, ciò che un
+repository costruisce, è un affresco come gli altri: i suoi lavori sono
+derivazioni di Nix, e ciò con cui finisce lo dice il suo modello
+(@secref["disegno"]); il banco lo aprirà come apre ogni altra
+applicazione, per averne il risultato.
 
 Bottega non sta nel mondo: è la lingua di tutto ciò che sta sopra Emacs.
 Che banco abbia bisogno del suo kernel mentre si scrive, perché una riga si

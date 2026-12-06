@@ -6,6 +6,8 @@
 @(define-runtime-path note "../tavole/notes/tavola.bot")
 @(define-runtime-path opere "../tavole/stacks/tavola.bot")
 @(define-runtime-path stacks-git "../core/stacks-git.bot")
+@(define-runtime-path disegno "../core/disegno.bot")
+@(define-runtime-path disegno-tavola "../tavole/disegno/tavola.bot")
 
 @title[#:tag "applicazione"]{La prima applicazione}
 
@@ -353,6 +355,65 @@ Per scriverne una, @tt{M-x scalpello-tavola-new} la comincia intera,
 come quella delle note sotto un altro nome: si controlla e funziona
 subito, e si cambia da lì. Nel suo buffer gli errori e i @tt{TODO}
 arrivano mentre si scrive; @key{C-c C-c} la riappende e la apre.
+
+@section[#:tag "disegno"]{Il disegno}
+
+Il disegno viene prima del dipinto: sul disegno si decide tutto, e
+l'affresco lo segue. Qui il disegno è ciò che un repository costruisce,
+scritto come una lista di @emph{lavori}, e costruito con Nix. È
+un'applicazione come le altre, appesa su @key{C-z SPC d}: non ha Emacs
+Lisp suo e non ha richieste sue. Chiede soltanto ciò che l'SDK offre già,
+il testo JSON e un processo, @tt{nix build}.
+
+@(excerpt disegno "disegno")
+
+Un lavoro è un programma con i suoi argomenti, degli strumenti nel
+@tt{PATH} e degli ingressi: il repository com'è, o ciò che ha fatto un
+lavoro prima di lui. Ogni lavoro diventa una derivazione di Nix, e quindi
+gira nella sandbox, senza rete; ciò che fa è un percorso nello store, e lo
+stesso lavoro con gli stessi ingressi non si costruisce due volte. Che
+cosa un lavoro può usare si sa prima che giri qualcosa: uno strumento è un
+percorso già nello store, o un pacchetto di nixpkgs come lo fissa il
+@tt{flake.lock} del repository. Non si scarica nient'altro.
+
+Un ingresso viene dal repository o da un lavoro @emph{prima}: così non ci
+sono cicli per come è scritto, e l'ordine della lista è un ordine in cui
+costruire. Che cosa non va in un disegno lo dice una funzione, e i casi
+sono fatti che il kernel controlla:
+
+@(excerpt disegno "well-formed")
+
+Una sola espressione di Nix, sempre la stessa, fa la derivazione di
+qualsiasi lavoro dal suo JSON; il lavoro e dove stanno i suoi ingressi
+arrivano come argomento, @tt{--argstr}, e nessun testo si cuce dentro il
+codice di Nix:
+
+@(excerpt disegno "expression")
+@(excerpt disegno "building")
+
+Il modello è fin dove è arrivato ogni lavoro. Dopo ogni risposta un solo
+passaggio, nell'ordine del disegno, fa partire ciò che ha pronti i suoi
+ingressi, tutto insieme, e fa fallire ciò che aspettava un lavoro fallito:
+
+@(excerpt disegno "settling")
+
+Da dove viene il disegno è anch'esso un piano, @tt{Cmd (List Job)}. La
+tavola lo legge dal file @tt{disegno.eld} del repository, che scrive i
+valori di sopra come dati di Lisp; chi un disegno ce l'ha già, come
+valore, apre la stessa applicazione con @tt{(ret ...)}. E ciò con cui è
+finita la dice @tt{outcome}: è ciò che un'altra applicazione, il banco,
+leggerà quando aprirà il disegno per averne il risultato.
+
+@(excerpt disegno "app")
+@(excerpt disegno "outcome")
+@(excerpt disegno-tavola "tavola")
+
+Le sessioni, con un Nix finto scritto in bottega:
+
+@(excerpt disegno "sessions")
+
+E in Emacs, con il Nix vero e un busybox già nello store, la stessa
+pagina, a parte gli hash: un test lo verifica.
 
 @section{Esercizi}
 

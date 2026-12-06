@@ -229,6 +229,9 @@ GIVE its code and output when it ends; REFUSE if it cannot start."
     (condition-case err
         (make-process
          :name program :buffer output :command (cons program arguments) :noquery t
+         ;; a pipe, not a terminal: the program writes for whoever reads it, without
+         ;; colours or progress bars (nix, git)
+         :connection-type 'pipe
          :sentinel (lambda (process _event)
                      (unless (process-live-p process)
                        (let ((said (with-current-buffer output (buffer-string))))

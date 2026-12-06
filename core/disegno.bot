@@ -1,0 +1,699 @@
+;;; disegno.bot  -*- mode: bottega -*-
+(require bottega/lib/text "../sdk/datum.bot" "../sdk/request.bot" "../mestica/plan.bot"
+         "../mestica/boundary.bot" "../mestica/json.bot" "../affresco/app.bot" "../affresco/session.bot")
+; Disegno: what a repository builds, drawn as jobs, and built with Nix.
+;
+; (The disegno is the drawing that comes before the painting: everything is decided on it, and
+; the fresco only follows it.)
+;
+; A disegno is a list of jobs. A job is a program run with arguments, with some tools on its
+; PATH, and some inputs: the repository itself, or what a job before it made. What it writes at
+; its output is what it made. Each job becomes a Nix derivation, so it runs in Nix's sandbox,
+; without the network, and what it made is a path in the store: the same job with the same
+; inputs is not built twice.
+;
+; What a job may use is known before anything runs: a tool is a path already in the store, or
+; a package of nixpkgs as the repository's flake.lock pins it. Nothing else is fetched.
+;
+; It is an application like the others (affresco/app.bot): its model is how far each job has
+; gone, and the plans it asks are «build this job». The order follows from the inputs: a job
+; starts when what it needs is made, and the jobs that are ready start together. Nix does the
+; building; there is no Emacs Lisp of disegno's own: it asks only what sdk/request.bot offers,
+; JSON text and a process (nix build).
+;
+; Where the disegno comes from is a plan too (Cmd (List Job)): the tavola reads it from the
+; file disegno.eld of a repository (tavole/disegno/tavola.bot); whoever has one already, as a
+; value, starts the same application with (ret it). And outcome, below, is what it ended with.
+
+; --- the disegno ---
+
+; §disegno
+(data Tool
+  (store String)                  ; a path already in the store
+  (nixpkgs String))               ; a package of nixpkgs, pinned by the repository's flake.lock
+
+(data Source
+  (repository)                    ; the repository, as it is (without .git)
+  (output-of String))             ; what the job with this name made: it comes before
+
+(record Input
+  (name String)
+  (from Source))
+
+; An argument: a word as it is, the path of an input, or the path to write what is made.
+(data Arg
+  (word String)
+  (path-of String)
+  (output))
+
+(record Job
+  (name String)
+  (program Tool)                  ; the package of the program
+  (binary String)                 ; the program, inside it: "bin/busybox"
+  (tools (List Tool))             ; on the PATH, by their bin/
+  (inputs (List Input))
+  (args (List Arg)))
+; §
+
+; --- what makes a disegno one that can be built ---
+
+(claim member? (→ String (List String) Bool))
+(define (member? s ss)
+  (match ss
+    (nil false)
+    ((:: x rest) (or (same? s x) (member? s rest)))))
+
+; The first of two that may be missing.
+(claim or-else (→ (Maybe A) (Maybe A) (Maybe A)))
+(define (or-else a b)
+  (match a
+    (nothing b)
+    ((just x) (just x))))
+
+(claim first-problem (→ (→ A (Maybe String)) (List A) (Maybe String)))
+(define (first-problem f xs)
+  (match xs
+    (nil nothing)
+    ((:: x rest) (or-else (f x) (first-problem f rest)))))
+
+; An input comes from the repository or from a job before: so there is no cycle, by how it is
+; written, and the order of the list is an order the jobs can be built in.
+(claim source-problem (→ (List String) Input (Maybe String)))
+(define (source-problem before i)
+  (match (Input.from i)
+    (repository nothing)
+    ((output-of n) (if (member? n before) nothing (just (concat "no job before it is called " n))))))
+
+(claim arg-problem (→ (List String) Arg (Maybe String)))
+(define (arg-problem names a)
+  (match a
+    ((path-of n) (if (member? n names) nothing (just (concat "it has no input called " n))))
+    (_ nothing)))
+
+(claim repeated (→ (List String) (Maybe String)))
+(define (repeated ns)
+  (match ns
+    (nil nothing)
+    ((:: n rest) (if (member? n rest) (just n) (repeated rest)))))
+
+(claim input-names (→ (List Input) (List String)))
+(define (input-names is) (map (λ (i) (Input.name i)) is))
+
+(claim job-problem (→ (List String) Job (Maybe String)))
+(define (job-problem before j)
+  (if (same? (Job.name j) "")
+      (just "a job has no name")
+      (if (member? (Job.name j) before)
+          (just (concat "a job before is also called " (Job.name j)))
+          (match (repeated (input-names (Job.inputs j)))
+            ((just n) (just (concat "two inputs are called " n)))
+            (nothing
+             (match (first-problem (source-problem before) (Job.inputs j))
+               ((just why) (just why))
+               (nothing (first-problem (arg-problem (input-names (Job.inputs j))) (Job.args j)))))))))
+
+(claim of-job (→ Job (Maybe String) (Maybe String)))
+(define (of-job j m)
+  (match m
+    (nothing nothing)
+    ((just why) (just (concat (Job.name j) (concat ": " why))))))
+
+(claim problem-after (→ (List String) (List Job) (Maybe String)))
+(define (problem-after before js)
+  (match js
+    (nil nothing)
+    ((:: j rest) (or-else (of-job j (job-problem before j)) (problem-after (:: (Job.name j) before) rest)))))
+
+; §problem
+; What is wrong with a disegno, the first thing: or nothing, and it can be built.
+(claim problem (→ (List Job) (Maybe String)))
+(define (problem js) (problem-after nil js))
+
+(claim well-formed? (→ (List Job) Bool))
+(define (well-formed? js)
+  (match (problem js)
+    (nothing true)
+    ((just _) false)))
+; §
+
+; --- a disegno as Lisp data: the file disegno.eld ---
+
+; §file
+; The file is a list of jobs, written as the values above:
+;
+;   ((job "greeting"
+;         (program (store "/nix/store/…-busybox-1.36.1") "bin/busybox")
+;         (tools)
+;         (inputs ("src" repository))
+;         (args "ash" "-c" "cat $0/hello.txt > $1" (path-of "src") (output))))
+;
+; A word is a text; (path-of NAME) the path of an input; (output) where to write. A source is
+; repository, or (output-of JOB). A tool is (store PATH) or (nixpkgs NAME).
+; §
+
+; What follows a tag: (tagged "args" d) is the rest of d, if d is a list that starts with args.
+(claim tagged (→ String Datum (Maybe Datum)))
+(define (tagged k d)
+  (match d
+    ((cell (text h) rest) (if (same? h k) (just rest) nothing))
+    (_ nothing)))
+
+(claim tool-from (→ Datum (Maybe Tool)))
+(define (tool-from d)
+  (match d
+    ((cell (text k) (cell (text v) none))
+     (if (same? k "store") (just (store v)) (if (same? k "nixpkgs") (just (nixpkgs v)) nothing)))
+    (_ nothing)))
+
+(claim source-from (→ Datum (Maybe Source)))
+(define (source-from d)
+  (match d
+    ((text k) (if (same? k "repository") (just repository) nothing))
+    ((cell (text k) (cell (text n) none)) (if (same? k "output-of") (just (output-of n)) nothing))
+    (_ nothing)))
+
+(claim input-from (→ Datum (Maybe Input)))
+(define (input-from d)
+  (match d
+    ((cell (text n) (cell s none)) (when-there (source-from s) (λ (s) (just (input n s)))))
+    (_ nothing)))
+
+(claim arg-from (→ Datum (Maybe Arg)))
+(define (arg-from d)
+  (match d
+    ((text w) (just (word w)))
+    ((cell (text k) none) (if (same? k "output") (just output) nothing))
+    ((cell (text k) (cell (text n) none)) (if (same? k "path-of") (just (path-of n)) nothing))
+    (_ nothing)))
+
+(claim program-from (→ Datum (Maybe Tool)))
+(define (program-from d)
+  (match d
+    ((cell t (cell (text _) none)) (tool-from t))
+    (_ nothing)))
+
+(claim binary-from (→ Datum (Maybe String)))
+(define (binary-from d)
+  (match d
+    ((cell _ (cell (text b) none)) (just b))
+    (_ nothing)))
+
+(claim job-with (→ String Datum Datum Datum Datum (Maybe Job)))
+(define (job-with n p ts is as)
+  (when-there (when-there (tagged "program" p) program-from) (λ (prog)
+  (when-there (when-there (tagged "program" p) binary-from) (λ (bin)
+  (when-there (when-there (tagged "tools" ts) (all-of tool-from)) (λ (tools)
+  (when-there (when-there (tagged "inputs" is) (all-of input-from)) (λ (inputs)
+  (when-there (when-there (tagged "args" as) (all-of arg-from)) (λ (args)
+  (just (job n prog bin tools inputs args)))))))))))))
+
+(claim job-from (→ Datum (Maybe Job)))
+(define (job-from d)
+  (match (tagged "job" d)
+    ((just (cell (text n) (cell p (cell ts (cell is (cell as none)))))) (job-with n p ts is as))
+    (_ nothing)))
+
+(claim disegno-from (→ Datum (Maybe (List Job))))
+(define (disegno-from d) (all-of job-from d))
+
+; --- a job as Nix builds it ---
+
+; Where each input is: the path of what a job made, or nothing for the repository.
+(record Bound
+  (name String)
+  (path (Maybe String)))
+
+(claim tool-datum (→ Tool Datum))
+(define (tool-datum t)
+  (match t
+    ((store p) (object (list (member "store" (text p)))))
+    ((nixpkgs n) (object (list (member "nixpkgs" (text n)))))))
+
+(claim bound-datum (→ Bound Datum))
+(define (bound-datum b)
+  (match (Bound.path b)
+    (nothing (object (list (member "name" (text (Bound.name b))))))
+    ((just p) (object (list (member "name" (text (Bound.name b))) (member "built" (text p)))))))
+
+(claim arg-datum (→ Arg Datum))
+(define (arg-datum a)
+  (match a
+    ((word w) (object (list (member "word" (text w)))))
+    ((path-of n) (object (list (member "input" (text n)))))
+    (output (object (list (member "output" (text "out")))))))
+
+; The job as JSON, with where its inputs are: what the expression below reads.
+(claim job-datum (→ Job (List Bound) Datum))
+(define (job-datum j bs)
+  (object (list (member "name" (text (Job.name j)))
+                (member "program" (tool-datum (Job.program j)))
+                (member "binary" (text (Job.binary j)))
+                (member "tools" (array (map tool-datum (Job.tools j))))
+                (member "inputs" (array (map bound-datum bs)))
+                (member "args" (array (map arg-datum (Job.args j)))))))
+
+; §expression
+; One expression of Nix, always the same, makes the derivation of any job from its JSON. It is
+; evaluated in the repository: ./. is the repository, and its flake.lock pins nixpkgs.
+(claim nix-expression String)
+(define nix-expression
+  (joined
+   (list "{ job }:"
+         "let"
+         "  j = builtins.fromJSON job;"
+         "  source = builtins.path { path = ./.; name = \"source\"; filter = p: t: baseNameOf p != \".git\"; };"
+         "  pinned = builtins.getFlake (toString ./.);"
+         "  tool = t: if t ? store then builtins.storePath t.store"
+         "    else pinned.inputs.nixpkgs.legacyPackages.${builtins.currentSystem}.${t.nixpkgs};"
+         "  bound = builtins.listToAttrs (map (i: { name = i.name;"
+         "    value = if i ? built then builtins.storePath i.built else source; }) j.inputs);"
+         "  arg = a: if a ? word then a.word"
+         "    else if a ? input then \"${bound.${a.input}}\" else builtins.placeholder \"out\";"
+         "in derivation {"
+         "  name = j.name;"
+         "  system = builtins.currentSystem;"
+         "  builder = \"${tool j.program}/${j.binary}\";"
+         "  args = map arg j.args;"
+         "  PATH = builtins.concatStringsSep \":\" (map (t: \"${tool t}/bin\") j.tools);"
+         "}")
+   "\n"))
+; §
+
+(claim the-repository Place)
+(define the-repository (place "repository" nil))
+
+(claim nix-build (→ String (List String)))
+(define (nix-build json)
+  (list "build" "--impure" "--no-link" "--print-out-paths" "--expr" nix-expression "--argstr" "job" json))
+
+(claim starts-with? (→ String String Bool))
+(define (starts-with? prefix s) (same? (substring s 0 (string-length prefix)) prefix))
+
+(claim ends-with? (→ String String Bool))
+(define (ends-with? suffix s)
+  (same? (substring s (∸ (string-length s) (string-length suffix)) (string-length s)) suffix))
+
+; What nix build printed last that is a path made: not a .drv, which it names while building.
+(claim made-path (→ (List String) (Maybe String)))
+(define (made-path ls)
+  (match ls
+    (nil nothing)
+    ((:: l rest) (or-else (made-path rest)
+                          (if (and (starts-with? "/nix/store/" l) (not (ends-with? ".drv" l)))
+                              (just l)
+                              nothing)))))
+
+; §building
+; Build one job, its inputs where they are: the path of what it made, or the plan fails with
+; what Nix said.
+(claim building (→ Job (List Bound) (Cmd String)))
+(define (building j bs)
+  (bind (worded (ask (json-text (job-datum j bs))))
+        (λ (json)
+          (bind (read-as ran-from "a process that ended" (ask (run-in the-repository "nix" (nix-build json))))
+                (λ (r)
+                  (match (Ran.code r)
+                    (zero (match (made-path (split (Ran.output r) "\n"))
+                            ((just p) (ret p))
+                            (nothing (fail (concat "nix build named no path it made:\n" (Ran.output r))))))
+                    (_ (fail (Ran.output r)))))))))
+; §
+
+; --- how far each job has gone ---
+
+(data State
+  (waiting)
+  (in-the-making)
+  (made String)                   ; the path of what it made
+  (failed (List String)))         ; why: the lines Nix said, or the job it needed
+
+(record Progress
+  (job Job)
+  (state State))
+
+(data Model
+  (reading)
+  (unreadable String)
+  (drawing (List Progress)))
+
+(data Message
+  (loaded (List Job))
+  (not-loaded String)
+  (built String String)           ; a job, the path of what it made
+  (broke String String)           ; a job, what Nix said
+  (again))                        ; g
+
+(claim state-of (→ String (List Progress) (Maybe State)))
+(define (state-of n ps)
+  (match ps
+    (nil nothing)
+    ((:: p rest) (if (same? (Job.name (Progress.job p)) n) (just (Progress.state p)) (state-of n rest)))))
+
+; Whether a job's inputs are there: where they are; or a job it needs failed; or not yet.
+(data Readiness
+  (ready (List Bound))
+  (blocked String)
+  (not-yet))
+
+(claim bound-of (→ (List Progress) Input Readiness))
+(define (bound-of ps i)
+  (match (Input.from i)
+    (repository (ready (list (bound (Input.name i) nothing))))
+    ((output-of n) (match (state-of n ps)
+                     ((just (made p)) (ready (list (bound (Input.name i) (just p)))))
+                     ((just (failed _)) (blocked n))
+                     (_ not-yet)))))
+
+(claim both (→ Readiness Readiness Readiness))
+(define (both a b)
+  (match* (a b)
+    (((blocked n) _) (blocked n))
+    ((_ (blocked n)) (blocked n))
+    (((ready x) (ready y)) (ready (++ x y)))
+    ((_ _) not-yet)))
+
+(claim readiness (→ (List Progress) (List Input) Readiness))
+(define (readiness ps is)
+  (match is
+    (nil (ready nil))
+    ((:: i rest) (both (bound-of ps i) (readiness ps rest)))))
+
+(claim building-order (→ Job (List Bound) (Order Message)))
+(define (building-order j bs) (asking (building j bs) (built (Job.name j)) (broke (Job.name j))))
+
+(claim reversed (→ (List A) (List A) (List A)))
+(define (reversed xs acc)
+  (match xs
+    (nil acc)
+    ((:: x rest) (reversed rest (:: x acc)))))
+
+(record Settled : (Type 1)
+  (progress (List Progress))
+  (orders (List (Order Message))))
+
+; §settling
+; One pass, in the order of the disegno: a waiting job whose inputs are made starts; one whose
+; input failed fails too. A job sees the jobs before it as they are after this same pass, so a
+; failure goes down the whole chain at once; and since an input always comes from before, one
+; pass is enough.
+(claim settled-one (→ (List Progress) Progress Settled))
+(define (settled-one before p)
+  (match (Progress.state p)
+    (waiting
+     (match (readiness before (Job.inputs (Progress.job p)))
+       ((ready bs) (settled (list (progress (Progress.job p) in-the-making))
+                            (list (building-order (Progress.job p) bs))))
+       ((blocked n) (settled (list (progress (Progress.job p) (failed (list (concat n " failed, and this needs it")))))
+                             nil))
+       (not-yet (settled (list p) nil))))
+    (_ (settled (list p) nil))))
+
+(claim settling (→ (List Progress) (List Progress) (List (Order Message)) Settled))
+(define (settling before after os)
+  (match after
+    (nil (settled (reversed before nil) os))
+    ((:: p rest)
+     (settling (reversed (Settled.progress (settled-one before p)) before) rest
+               (++ os (Settled.orders (settled-one before p)))))))
+; §
+
+; --- what it ended with ---
+
+(record Artifact
+  (name String)
+  (path String))
+
+; §outcome
+(data Outcome
+  (all-made (List Artifact))      ; every job, and what it made
+  (broken (List String)))         ; the jobs that failed
+
+(claim unfinished? (→ (List Progress) Bool))
+(define (unfinished? ps)
+  (any? (λ (p) (match (Progress.state p) (waiting true) (in-the-making true) (_ false))) ps))
+
+(claim artifact-of (→ Progress (List Artifact)))
+(define (artifact-of p)
+  (match (Progress.state p)
+    ((made path) (list (artifact (Job.name (Progress.job p)) path)))
+    (_ nil)))
+
+(claim artifacts (→ (List Progress) (List Artifact)))
+(define (artifacts ps) (concat-map artifact-of ps))
+
+(claim failure-of (→ Progress (List String)))
+(define (failure-of p)
+  (match (Progress.state p)
+    ((failed _) (list (Job.name (Progress.job p))))
+    (_ nil)))
+
+(claim failures (→ (List Progress) (List String)))
+(define (failures ps) (concat-map failure-of ps))
+
+(claim finished (→ (List Progress) Outcome))
+(define (finished ps)
+  (match (failures ps)
+    (nil (all-made (artifacts ps)))
+    (_ (broken (failures ps)))))
+
+; What the application ended with: nothing while it is still reading or building.
+(claim outcome (→ Model (Maybe Outcome)))
+(define (outcome m)
+  (match m
+    ((drawing ps) (if (unfinished? ps) nothing (just (finished ps))))
+    (_ nothing)))
+; §
+
+; --- how a message changes it ---
+
+(claim set-state (→ String State (List Progress) (List Progress)))
+(define (set-state n s ps)
+  (map (λ (p) (if (same? (Job.name (Progress.job p)) n) (progress (Progress.job p) s) p)) ps))
+
+(claim worded-outcome (→ Outcome String))
+(define (worded-outcome o)
+  (match o
+    ((all-made as) (concat "Drawn: " (concat (show (length as)) " made")))
+    ((broken fs) (concat "Stopped: " (concat (joined fs ", ") " failed")))))
+
+; After a change: start what can start, and say so when everything is over.
+(claim advance (→ (List Progress) (Step Model Message)))
+(define (advance ps)
+  (match (settling nil ps nil)
+    ((settled qs os)
+     (if (unfinished? qs)
+         (step (drawing qs) os)
+         (step (drawing qs) (++ os (list (say (worded-outcome (finished qs))))))))))
+
+(claim begin (→ (List Job) (Step Model Message)))
+(define (begin js) (advance (map (λ (j) (progress j waiting)) js)))
+
+; What Nix said, from its error on: the warnings before it are noise.
+(claim from-error (→ (List String) (List String)))
+(define (from-error ls)
+  (match ls
+    (nil nil)
+    ((:: l rest) (if (contains? l "error:") ls (from-error rest)))))
+
+(claim said-lines (→ String (List String)))
+(define (said-lines why)
+  (match (from-error (filter (λ (l) (not (same? l ""))) (split why "\n")))
+    (nil (filter (λ (l) (not (same? l ""))) (split why "\n")))
+    ((:: l rest) (:: l rest))))
+
+(claim loading (→ (Cmd (List Job)) (Order Message)))
+(define (loading from) (asking from loaded not-loaded))
+
+(claim update (→ (Cmd (List Job)) Model Message (Step Model Message)))
+(define (update from m msg)
+  (match msg
+    ((loaded js) (begin js))
+    ((not-loaded why) (step (unreadable why) nil))
+    ((built n p) (match m
+                   ((drawing ps) (advance (set-state n (made p) ps)))
+                   (_ (step m nil))))
+    ((broke n why) (match m
+                     ((drawing ps) (advance (set-state n (failed (said-lines why)) ps)))
+                     (_ (step m nil))))
+    (again (match m
+             ((drawing ps) (if (unfinished? ps)
+                               (step m (list (say "Still drawing: g again when it is over")))
+                               (step reading (list (loading from)))))
+             (_ (step reading (list (loading from))))))))
+
+; --- how it is shown ---
+
+(claim job-lines (→ Progress (List (Laid Message))))
+(define (job-lines p)
+  (match (Progress.state p)
+    (waiting (list (laid row-line (just (Job.name (Progress.job p)))
+                         (list (span neutral (Job.name (Progress.job p))) (span muted "  waiting")) nil)))
+    (in-the-making (list (laid row-line (just (Job.name (Progress.job p)))
+                               (list (span neutral (Job.name (Progress.job p))) (span caution "  in the making")) nil)))
+    ((made path) (list (laid row-line (just (Job.name (Progress.job p)))
+                             (list (span neutral (Job.name (Progress.job p))) (span good "  made ") (span muted path)) nil)))
+    ((failed ls) (:: (laid row-line (just (Job.name (Progress.job p)))
+                           (list (span neutral (Job.name (Progress.job p))) (span bad "  failed")) nil)
+                     (map (λ (l) (laid detail-line nothing (list (span muted (concat "    " l))) nil)) ls)))))
+
+(claim body (→ Model (List (Laid Message))))
+(define (body m)
+  (match m
+    (reading (list (laid note-line nothing (list (span muted "Reading the disegno")) nil)))
+    ((unreadable why) (list (laid note-line nothing (list (span bad why)) nil)))
+    ((drawing nil) (list (laid note-line nothing (list (span muted "Nothing to draw")) nil)))
+    ((drawing ps) (concat-map job-lines ps))))
+
+(claim render (→ Model (Page Message)))
+(define (render m)
+  (page (:: (laid heading-line nothing (list (span neutral "Disegno")) nil) (body m)) nil))
+
+; §app
+; The application, for a disegno that comes from FROM. g draws it again, read anew: what was
+; made already comes back from the store at once.
+(claim disegno (→ (Cmd (List Job)) (App Model Message)))
+(define (disegno from)
+  (app (step reading (list (loading from)))
+       (update from)
+       render
+       (λ (_ _) again)
+       (λ (_) (list (on-revert "g")))))
+; §
+
+; The disegno of a repository: its file disegno.eld, read and checked.
+(claim from-the-repository (Cmd (List Job)))
+(define from-the-repository
+  (bind (read-as disegno-from "a disegno (see core/disegno.bot)"
+                 (bind (worded (ask (read-file (place "repository" (list "disegno.eld")))))
+                       (λ (t) (ask (parse-data t)))))
+        (λ (js) (match (problem js)
+                  (nothing (ret js))
+                  ((just why) (fail why))))))
+
+; --- facts ---
+
+; §examples
+; Two jobs: the first reads a file of the repository and writes a greeting; the second takes
+; what the first made and shouts it. Busybox, from the store, is all they use.
+(claim busybox Tool)
+(define busybox (store "/nix/store/l34zf9300cgydgsimmnxvjl9ivjn2yjc-busybox-1.36.1"))
+
+(claim greeting Job)
+(define greeting
+  (job "greeting" busybox "bin/busybox" nil
+       (list (input "src" repository))
+       (list (word "ash") (word "-c") (word "read l < $0/greeting.txt; echo \"$l mondo\" > $1")
+             (path-of "src") output)))
+
+(claim shout Job)
+(define shout
+  (job "shout" busybox "bin/busybox" nil
+       (list (input "greeting" (output-of "greeting")))
+       (list (word "ash") (word "-c") (word "read l < $0; echo \"$l!\" > $1") (path-of "greeting") output)))
+
+(claim example (List Job))
+(define example (list greeting shout))
+; §
+
+; §well-formed
+(claim it-can-be-built (≡ (problem example) nothing))
+(define it-can-be-built auto)
+
+(claim not-in-that-order (≡ (problem (list shout greeting)) (just "shout: no job before it is called greeting")))
+(define not-in-that-order auto)
+
+(claim not-twice (≡ (problem (list greeting greeting)) (just "greeting: a job before is also called greeting")))
+(define not-twice auto)
+
+(claim no-such-input
+  (≡ (problem (list (job "lost" busybox "bin/busybox" nil nil (list (path-of "src")))))
+     (just "lost: it has no input called src")))
+(define no-such-input auto)
+; §
+
+; §file-read
+; The first job, as disegno.eld writes it, reads back as the value above.
+(claim greeting-written Datum)
+(define greeting-written
+  (items-datum
+   (list (text "job") (text "greeting")
+         (items-datum (list (text "program") (items-datum (list (text "store") (text "/nix/store/l34zf9300cgydgsimmnxvjl9ivjn2yjc-busybox-1.36.1")))
+                            (text "bin/busybox")))
+         (items-datum (list (text "tools")))
+         (items-datum (list (text "inputs") (items-datum (list (text "src") (text "repository")))))
+         (items-datum (list (text "args") (text "ash") (text "-c") (text "read l < $0/greeting.txt; echo \"$l mondo\" > $1")
+                            (items-datum (list (text "path-of") (text "src")))
+                            (items-datum (list (text "output"))))))))
+
+(claim read-back (≡ (job-from greeting-written) (just greeting)))
+(define read-back auto)
+; §
+
+; --- sessions, on a world made here ---
+
+(claim last-word (→ (List String) String))
+(define (last-word ws)
+  (match ws
+    (nil "")
+    ((:: w nil) w)
+    ((:: _ rest) (last-word rest))))
+
+; Nix as a fake: the JSON of a job is its name, and building it makes /nix/store/0000-NAME. Those
+; named in BROKEN fail, as Nix fails, with warnings before the error.
+(claim nix-that-breaks (→ (List String) World))
+(define (nix-that-breaks broken r)
+  (given
+   (match r
+     ((json-text d) (field "name" d))
+     ((run-in _ _ args)
+      (if (member? (last-word args) broken)
+          (just (items-datum (list (number 1) (text "warning: no cache\nerror: builder failed\n  > nothing here\n"))))
+          (just (items-datum (list (number 0) (text (concat "building\n/nix/store/0000-" (last-word args))))))))
+     ((read-file _) (just (text "the file")))
+     ((parse-data _) (just (items-datum (list greeting-written))))
+     (_ nothing))))
+
+(claim nix World)
+(define nix (nix-that-breaks nil))
+
+; Nix that does not answer yet: the jobs are in the making.
+(claim nix-at-work World)
+(define (nix-at-work r)
+  (given
+   (match r
+     ((json-text d) (field "name" d))
+     (_ nothing))))
+
+; §sessions
+(claim all-made-in-order
+  (≡ (session (disegno (ret example)) nix nil)
+     "Disegno\ngreeting  made /nix/store/0000-greeting\nshout  made /nix/store/0000-shout\n» Drawn: 2 made"))
+(define all-made-in-order auto)
+
+; What needs another waits for it; what needs only the repository starts at once, together.
+(claim one-waits
+  (≡ (session (disegno (ret (list greeting shout (job "alone" busybox "bin/busybox" nil nil (list output))))) nix-at-work nil)
+     "Disegno\ngreeting  in the making\nshout  waiting\nalone  in the making"))
+(define one-waits auto)
+
+; A failure goes down to whatever needs it, and says why.
+(claim a-failure-goes-down
+  (≡ (session (disegno (ret example)) (nix-that-breaks (list "greeting")) nil)
+     "Disegno\ngreeting  failed\n    error: builder failed\n      > nothing here\nshout  failed\n    greeting failed, and this needs it\n» Stopped: greeting, shout failed"))
+(define a-failure-goes-down auto)
+
+; From the file of the repository: the same application.
+(claim from-the-file
+  (≡ (session (disegno from-the-repository) nix nil)
+     "Disegno\ngreeting  made /nix/store/0000-greeting\n» Drawn: 1 made"))
+(define from-the-file auto)
+
+; g while it is building waits; after, it draws again.
+(claim not-while-building
+  (≡ (session (disegno (ret example)) nix-at-work (list again))
+     "Disegno\ngreeting  in the making\nshout  waiting\n» Still drawing: g again when it is over"))
+(define not-while-building auto)
+
+(claim nothing-to-draw (≡ (outcome (Step.model (begin nil))) (just (all-made nil))))
+(define nothing-to-draw auto)
+; §

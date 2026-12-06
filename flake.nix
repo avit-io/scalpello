@@ -20,7 +20,7 @@
         map (m: "lisp/scalpello-sdk-${m}.el") [ "datum" "position" "command" "fake-buffer" "keys" "request" ]
         ++ map (m: "lisp/scalpello-mestica-${m}.el") [ "boundary" "remote" "plan" "emacs" "maildir" "json" "decimal" ]
         ++ map (m: "lisp/scalpello-affresco-${m}.el") [ "app" "layout" "session" "tavola" "parete" ]
-        ++ map (m: "lisp/scalpello-${m}-core.el") [ "harpoon" "commands" "jira" "stacks" "stacks-git" "stacks-view" "limes" "mail" ];
+        ++ map (m: "lisp/scalpello-${m}-core.el") [ "harpoon" "commands" "jira" "stacks" "stacks-git" "stacks-view" "limes" "mail" "disegno" ];
       modules = [ ./sdk ./mestica ./affresco ./core ];
     in
     {

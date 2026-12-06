@@ -89,6 +89,17 @@
      (if (same? k key) rest (cell (cell (text k) v) (members-without key rest))))
     (_ ms)))
 
+; --- writing JSON: as parse-json gives it, and as json-text takes it ---
+
+(claim object (→ (List Datum) Datum))
+(define (object ms) (cell (text "{") (items-datum ms)))
+
+(claim member (→ String Datum Datum))
+(define (member k v) (cell (text k) v))
+
+(claim array (→ (List Datum) Datum))
+(define (array xs) (cell (text "[") (items-datum xs)))
+
 (claim empty-object Datum)
 (define empty-object (cell (text "{") none))
 
