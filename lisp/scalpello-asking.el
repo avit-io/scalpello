@@ -393,12 +393,15 @@ Return nil if R is not one of the requests carried out here."
 
 (defun scalpello-asking-watch (roots)
   "The source \"files/watch\" inside ROOTS: arguments are a root and steps.
-It emits when a file of that directory arrives, moves or changes."
+It emits when a file of that directory arrives, moves or changes; a
+directory that is not there is heard as silent, and is not made."
   (lambda (arguments emit)
     (let ((dir (scalpello-asking--path roots (car arguments) (cdr arguments))))
-      (make-directory dir t)
-      (let ((watch (file-notify-add-watch dir '(change) (lambda (_event) (funcall emit nil)))))
-        (lambda () (file-notify-rm-watch watch))))))
+      ;; a directory that is not there is not made: listening changes nothing in the world
+      (if (not (file-directory-p dir))
+          #'ignore
+        (let ((watch (file-notify-add-watch dir '(change) (lambda (_event) (funcall emit nil)))))
+          (lambda () (file-notify-rm-watch watch)))))))
 
 (defun scalpello-asking-lines (arguments emit)
   "The source \"process/lines\": ARGUMENTS are a program and its arguments.

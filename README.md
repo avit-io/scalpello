@@ -41,8 +41,8 @@ e `nix flake check` dice se regge ancora; le azioni di GitHub sono fissate al co
 Senza Nix si clona il repository in `~/.config/emacs`: i pacchetti arrivano da ELPA e MELPA al primo
 avvio, nell'ultima versione e non fissati, e il sessionizer si compila con
 `go install ./cmd/scalpello-sessionizer`. bottega, che controlla i moduli di `sdk/`, `mestica/`,
-`affresco/` e `core/`, è un suo clone accanto a questo (`../bottega`, ramo `toelisp`), o arriva da git
-al primo avvio; ogni modulo si controlla la prima volta che si carica, e poi non più finché non cambia.
+`affresco/`, `core/` e `tavole/`, è un suo clone accanto a questo (`../bottega`), o arriva da git al
+primo avvio; ogni modulo si controlla la prima volta che si carica, e poi non più finché non cambia.
 
 ## I tasti
 
@@ -56,8 +56,8 @@ mostra da sé che cosa contiene.
 | `C-z a`, `C-z e`, `M-1`…`M-4` | l'arpione: fissare un file, vedere l'elenco, saltarci |
 | `C-z r`, `C-z q` | le ricette del progetto, il quaderno (Racket per garzoncello, un modulo `.bot` per bottega) |
 | `C-z o` | Ocra chiara o scura |
-| `C-z SPC i`, `C-z SPC w`, `C-z SPC m`, `C-z SPC k` | le tavole: le issue; Limes, va tutto bene e se no dove fa male (da Prometheus); la posta; le opere su tutti i cluster, che cosa è dichiarato in git e che cosa si osserva |
-| `C-z SPC b`, `bin/banco SCRIPT` | banco: una shell dove la riga è un termine di bottega, controllata dal kernel prima che parta qualcosa; senza schermo, uno script di righe |
+| `C-z SPC i`, `C-z SPC w`, `C-z SPC m`, `C-z SPC k`, `C-z SPC n` | le tavole: le issue; Limes, va tutto bene e se no dove fa male (da Prometheus); la posta; le opere su tutti i cluster, che cosa è dichiarato in git e che cosa si osserva; le note |
+| `C-z SPC b`, `bin/banco SCRIPT` | il banco: una shell dove la riga è un termine di bottega, controllata dal kernel prima che parta qualcosa; senza schermo, uno script |
 | `C-z g`, `C-z u` | magit, l'albero degli annullamenti |
 
 ## Il repository
@@ -65,7 +65,7 @@ mostra da sé che cosa contiene.
 | | |
 |---|---|
 | `early-init.el`, `init.el` | l'avvio: che cosa si carica e in che ordine |
-| `lisp/` | i moduli: configurazione (`base`, `look`, `search`, `code`, `keys`) e librerie di casa (`ocra`, `harpoon`, `tmux`, `bench`), i gusci dell'SDK (`sdk`, `commands`, `asking`, `plan`, `app`), le tavole (`tavole`, `mcp`) |
+| `lisp/` | i moduli: configurazione (`base`, `look`, `search`, `code`, `keys`) e librerie di casa (`ocra`, `harpoon`, `tmux`, `bench`), il guscio unico dei piani e delle applicazioni (`sdk`, `commands`, `asking`, `plan`, `app`, `line`), le tavole (`tavole`, `mcp`), il banco senza schermo (`banco`) |
 | `test/` | i test delle librerie di casa, con ERT |
 | `cmd/scalpello-sessionizer/` | il sessionizer, in Go |
 | `cmd/scalpello-mcp/` | il ponte fra un agente e un Emacs, in Go |
@@ -74,7 +74,9 @@ mostra da sé che cosa contiene.
 | `sdk/` | ciò che Emacs offre, detto con i tipi di bottega: dati, posizioni, comandi, tasti |
 | `mestica/` | ciò che Emacs non ha, lavorato da quello: il confine, ciò che vive altrove |
 | `affresco/` | la forma di un'applicazione e della sua pagina, alla maniera di Elm |
-| `core/` | ciò che Scalpello ci scrive sopra, con le sue prove: l'arpione, i comandi, le issue, le opere sui cluster |
+| `core/` | le applicazioni e ciò che Scalpello ci scrive sopra, con le loro prove: l'arpione, i comandi, le issue, le opere sui cluster, Limes, la posta, il banco, disegno |
+| `tavole/` | le applicazioni appese: per ciascuna un nome, un tasto, le necessità |
+| `bin/banco` | il banco da bash: `banco SCRIPT` |
 | `roundtrip/` | il giro intero su due cluster kind: dichiarare in git, sincronizzare, osservare, cambiare |
 | `tools/` | il logo, disegnato a puntini (`make logo`) |
 | `nix/`, `flake.nix` | il pacchetto, il sito, i controlli |
@@ -155,10 +157,9 @@ di ogni risposta e di ogni rifiuto, con il seguito scritto come funzione di bott
 chiedendo a Emacs soltanto ciò che chiede. Del cambio di un'opera è dimostrato, per ogni risposta, che
 il commit si chiede solo dopo una rilettura uguale a ciò che si voleva (D21).
 
-Un agente, come Claude, entra dalla stessa gabbia con il Model Context Protocol: `M-x scalpello-mcp-start`
-in un Emacs, e nel client MCP il comando `scalpello-mcp [NOME-DEL-DAEMON]`. Vede la pagina, preme i tasti
-che valgono, risponde alle domande; niente `eval`, niente file. Sulla pagina delle opere `c` su un
-componente cambia ciò che è dichiarato in git, con la conferma e lo stesso piano dimostrato (D22).
+Un agente entra dalla stessa gabbia, con il Model Context Protocol (più sotto, «Un agente»). Sulla
+pagina delle opere `c` su un componente cambia ciò che è dichiarato in git, con la conferma e lo
+stesso piano dimostrato (D22).
 
 Nessuna applicazione aspetta: un piano finisce dopo, con un messaggio, e ciò che si vuole sapere
 del mondo si ascolta invece di richiederlo. Si ascolta solo ciò che Emacs offre (il `revert-buffer` del
@@ -166,17 +167,30 @@ tasto `g`, un processo che parla, un file che cambia): la pagina delle opere, un
 cluster con un `kubectl` che resta in ascolto, e sente quando cambiano i file di ciò che è dichiarato. Scalpello non parla mai con il sistema operativo: passa
 sempre da Emacs.
 
-Il backend è in bottega, `lisp/bottega-elisp.el` del ramo `toelisp`: il sito di bottega racconta come un
-modulo controllato diventa Emacs Lisp, https://avit-io.github.io/bottega/emacs.html.
+Il backend è in bottega, `lisp/bottega-elisp.el`: il sito di bottega racconta come un modulo
+controllato diventa Emacs Lisp, https://avit-io.github.io/bottega/emacs.html.
 
 Il codice è in inglese: nomi, commenti, messaggi. Il sito e questa pagina restano, per ora, in italiano.
 
+## Un mondo solo
+
+C'è un mondo solo, l'affresco. Emacs è il sistema operativo: offre le sue funzioni (il minibuffer, i
+file, i processi, la posta, il kernel di bottega), e l'SDK le dice in bottega come richieste
+(`sdk/request.bot`), le chiamate di sistema di questo mondo. Si chiede con un piano solo, `Cmd`
+(`mestica/plan.bot`), e un solo esecutore lo segue (`lisp/scalpello-plan.el`). Le issue, Limes, la
+posta, le opere, le note, il banco e disegno sono applicazioni di quel mondo: ognuna ha il suo
+modello, i suoi messaggi, la sua pagina e le sue necessità, ma non un piano o un esecutore suo. È
+quello che i vecchi principi chiamavano un vocabolario, non un mondo.
+
+Un'applicazione dice con che cosa finisce, `App M Msg R`, e aprirla è un passo del piano:
+`(open a) : Cmd R`. Chi la apre va avanti con il suo risultato, tipato; lei chiede a nome di chi l'ha
+aperta. Le applicazioni si chiamano così, come valori, e non per nome (D30).
+
 ## Le tavole
 
-Un'applicazione si può scrivere anche senza toccare Scalpello: una *tavola* è una cartella con un
-modulo di bottega, `tavola.bot`, e nient'altro. Quelle di Scalpello stanno in `tavole/` (la prima è
-`tavole/notes`), quelle di ciascuno in `~/.config/scalpello/tavole/`; all'avvio si appendono tutte,
-ognuna sotto un tasto dopo `C-z SPC`.
+Un'applicazione si appende come *tavola*: una cartella con un modulo di bottega, `tavola.bot`, che le
+dà un nome, un tasto dopo `C-z SPC` e le necessità. Quelle di Scalpello stanno in `tavole/`, quelle di
+ciascuno in `~/.config/scalpello/tavole/`.
 
 ```racket
 (define tavola
@@ -186,11 +200,76 @@ ognuna sotto un tasto dopo `C-z SPC`.
 ```
 
 Una tavola non ha Emacs Lisp: tutto ciò che fa al mondo è chiedere, e può chiedere solo ciò che
-dichiara di aver bisogno. Lo decide `permitted?` in `affresco/tavola.bot`, con le sue prove (senza
-necessità non si tocca niente; un servizio in Emacs Lisp mai); il guscio esegue e rifiuta il resto.
-Il kernel la controlla quando si appende, e i suoi tasti non devono scontrarsi con nessun altro
-(`affresco/parete.bot`). `M-x scalpello-tavola-new` ne comincia una intera; nel suo buffer `C-c C-c`
-la riappende e la apre (D27).
+dichiara. Lo decide `permitted?` in `affresco/tavola.bot`, con le sue prove (senza necessità non si
+tocca niente); il guscio esegue e rifiuta il resto. Il kernel la controlla quando si appende, e i suoi
+tasti non devono scontrarsi con nessun altro (`affresco/parete.bot`). `M-x scalpello-tavola-new` ne
+comincia una intera; nel suo buffer `C-c C-c` la riappende e la apre (D27).
+
+## Il banco
+
+Una shell dove la riga è un termine di bottega (`core/banco.bot`, `C-z SPC b`). Il kernel la controlla
+dopo ciò che la sessione ha dichiarato, prima che parta qualcosa; poi, secondo il tipo: le
+dichiarazioni restano, un piano `Cmd A` si segue e la risposta si scrive come termine di `A`, dei
+processi (`Proc`) girano e si vede ciò che scrivono.
+
+```racket
+❯ (into (cat "a.txt") (grep "u"))
+  uno
+  due
+❯ (claim twice (→ Nat Nat)) (define (twice n) (* 2 n))
+  declared twice
+❯ (bind (glob "*.txt") (λ (fs) (ret (length fs))))
+  1 : Nat
+❯ (require "k8s.bot")
+  declared k8s.bot
+```
+
+Le parole sono quelle di `mestica/shell.bot` (`git`, `ls`, `into`, `write-to`, `cd`, `glob`, `output`,
+`lines`, `json-of`…) e di disegno. `require` porta un modulo dalla directory in cui si è: lo si tiene
+col suo percorso intero, e quando il file cambia la riga dopo lo vede. La sessione è uno script, e
+uno script si esegue da bash:
+
+```
+banco ci.banco            # bin/banco: 0 se ogni riga è andata bene; la prima che fallisce ferma
+```
+
+Uno script è lo stesso banco, `(script LINES)`, aperto come si apre ogni applicazione; da una riga si
+può aprirne un altro e lavorare sul suo `Transcript` (D29).
+
+## Disegno
+
+Ciò che si costruisce, scritto come valori (`core/disegno.bot`): un `Container` e una `Dir` si fanno con
+funzioni pure, e niente gira finché un piano non lo chiede.
+
+```racket
+(claim go-build (→ Dir String Dir))
+(define (go-build src target)
+  (pipe container
+        (with-tool (package "go"))
+        (with-env "CGO_ENABLED" "0")
+        (with-dir "src" src)
+        (with-workdir "src")
+        (with-exec (list "go" "build" "-o" "../out/app" target))
+        (dir-of "out")))
+
+(bind (realize (go-build (host ".") "./cmd/api")) (λ (m) (export m "bin")))   ; in uno script
+(open (disegno (go-build (host ".") "./cmd/api")))                            ; con la pagina
+```
+
+Una directory viene dal repository, da un pacchetto fissato dal suo `flake.lock`, o da un altro
+container: il disegno è un grafo, e ciò che due container condividono si costruisce una volta. Un
+disegno sbagliato (un percorso fuori dalla radice, il nome di una variabile) si rifiuta prima. Il
+motore è un'espressione di Nix sempre uguale, che fa una derivazione per container: Nix non compare
+nelle parole di disegno (D31).
+
+## Un agente
+
+Un agente, come Claude, entra dalla stessa gabbia con il Model Context Protocol: `M-x scalpello-mcp-start`
+in un Emacs, e nel client MCP il comando `scalpello-mcp [NOME-DEL-DAEMON]`. Vede la pagina, tutto il
+suo testo, preme i tasti che valgono, risponde alle domande; niente `eval`, niente file. Nel banco
+entra solo se la persona l'ha detto (`M-x scalpello-tavola-set`, banco, `agents`, `yes`): lì scrive righe
+come una persona, ognuna controllata dal kernel, fa `require` dei moduli che trova in un repository e
+lavora dentro l'ambiente che gli danno.
 
 ## Il sito
 

@@ -36,20 +36,22 @@ cosa si sa di ciò che vive altrove, e il piano comune, cioè passi uniti da
 «poi», «se fallisce» e «secondo la risposta», su cui si enunciano teoremi
 (@secref["piano"]).
 
-In cima stanno le opere. Le pagine (le issue, Limes, le opere sui cluster)
-sono affreschi: un modello, dei messaggi, una pagina (@secref["applicazione"]).
-Banco sarà un affresco anche lui, la shell in cui ogni riga è un termine:
-la riga la legge Emacs, la controlla bottega, e il piano che ne esce lo
-eseguono i processi di Emacs; @tt{cd} cambia soltanto la directory nel suo
-modello. Uno script è un modulo di bottega controllato e compilato prima di
-partire, che Emacs esegue senza schermo. Disegno, la CI/CD fatta di
-container, è un'opera senza pagina: banco e gli script la usano per
-lanciare le pipeline, e passano anch'essi da @tt{mestica/} per tutto il
-resto.
+In cima stanno le applicazioni, tutte di un mondo solo, l'affresco: un
+modello, dei messaggi, una pagina, e ciò con cui finiscono
+(@secref["applicazione"]). Le issue, Limes, le opere sui cluster, la posta,
+le note, il banco e disegno hanno ciascuna il suo vocabolario e le sue
+necessità; il piano e l'esecutore sono di tutte. Il banco è la shell in cui
+ogni riga è un termine: la controlla il kernel, e il piano che ne esce lo
+segue lo stesso esecutore delle altre applicazioni (D29). Disegno dice con
+valori ciò che si costruisce, e un piano lo ottiene (D31). Un'applicazione
+si apre da un'altra come un passo del piano, e chi la apre va avanti con
+ciò con cui finisce (D30): così il banco apre disegno, e uno script è il
+banco aperto senza schermo.
 
 Bottega non sta nel mondo: è la lingua di tutto ciò che sta sopra Emacs.
-Che banco abbia bisogno del suo kernel mentre si scrive, perché una riga si
-controlla quando la si scrive, è un fatto di come gira, non di dove sta.
+Che il banco abbia bisogno del suo kernel mentre si scrive, perché una riga
+si controlla quando la si scrive, è un fatto di come gira, non di dove sta:
+Emacs lo offre come una richiesta, @tt{line}, accanto alle altre.
 
 @section[#:tag "piano"]{Il piano}
 
