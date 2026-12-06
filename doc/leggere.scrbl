@@ -50,7 +50,7 @@ parte.
 @headed-table['("Tasto" "La domanda" "Per provare")
  (list @key{C-h k} "che cosa fa questo tasto?" @key{C-h k C-z a})
  (list @key{C-h f} "che cosa fa questa funzione?" @tt{intonaco-ocra-activate})
- (list @key{C-h v} "che valore ha questa variabile, e perché?" @tt{scalpello-state-dir})
+ (list @key{C-h v} "che valore ha questa variabile, e perché?" @tt{intonaco-state-dir})
  (list @key{C-h m} "quali modi sono accesi qui, e con quali tasti?" @elem{in un file @tt{.rkt}})
  (list @key{C-h o} "e questo simbolo, che cos'è?" @tt{font-lock-string-face})
  (list @key{M-.} "dov'è definito?" "sul nome di una funzione")

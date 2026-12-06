@@ -1,5 +1,5 @@
 {
-  description = "Scalpello: a pre-configured Emacs, the workbench of garzoncello and bottega";
+  description = "Scalpello: Intonaco's Emacs with an engine in bottega, the workbench of garzoncello and bottega";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
   # From bottega we need bottega itself, in Emacs Lisp (lisp/: the kernel and the backend that

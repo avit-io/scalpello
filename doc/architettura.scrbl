@@ -138,43 +138,56 @@ manca.
 
 @section{Moduli Lisp}
 
-Il file @tt{init.el} non configura niente. Elenca i moduli nell'ordine in
-cui vanno caricati e accende i modi delle librerie, e chi lo apre vede in
-dieci righe com'è fatto tutto il resto. I moduli sono di due specie.
+Scalpello parte da Intonaco
+(@hyperlink["https://github.com/avit-io/intonaco"]{github.com/avit-io/intonaco}),
+l'Emacs come lo si vuole, in un repository suo (D32). Il suo
+@tt{early-init.el} trova Intonaco e ne legge l'@tt{early-init.el}; il suo
+@tt{init.el} carica prima l'@tt{init.el} di Intonaco, poi i propri moduli.
+Nessuno dei due configura niente: elencano i moduli nell'ordine in cui
+vanno caricati e accendono i modi delle librerie. I moduli sono di due
+specie.
 
 I moduli di @emph{configurazione} cambiano Emacs nel momento in cui si
 caricano: impostano variabili, accendono modi, configurano pacchetti
-esterni. Sono @tt{base}, @tt{look}, @tt{search}, @tt{code} e, per
-ultimo, @tt{keys}.
+esterni. In Intonaco sono @tt{base}, @tt{look}, @tt{search}, @tt{code} e
+@tt{keys}; in Scalpello @tt{base} (lo stato, bottega) e @tt{keys}, che
+aggiunge i suoi tasti alla mappa di Intonaco.
 
 Le @emph{librerie di casa} invece, quando si caricano, si limitano a
 definire: funzioni, comandi, modi, ma nessuno di questi viene acceso.
-Dipendono solo da Emacs e l'una dall'altra, e hanno i loro test. Sono
-@tt{ocra}, @tt{harpoon}, @tt{tmux} e @tt{bench}.
+Dipendono solo da Emacs e l'una dall'altra, e hanno i loro test. In
+Intonaco sono @tt{ocra}, @tt{tmux} e @tt{bench}; in Scalpello
+@tt{harpoon}, e tutto il guscio del motore.
 
 @verbatim|{
-early-init.el   memoria all'avvio, niente barre, scalpello-state-dir
-init.el         ordina i moduli
-  │
-  ├─ base       impostazioni di base, pacchetti (Nix o package.el)
-  ├─ look     ┐
-  ├─ search   ├─ configurazione: cambiano Emacs quando si caricano
-  ├─ code     ┘
-  │
-  ├─ ocra     ┐
-  ├─ harpoon  │  librerie di casa: definiscono e basta,
-  ├─ tmux     │  dipendono solo da Emacs e l'una dall'altra,
-  ├─ bench    ┘  hanno i loro test
-  │
-  └─ keys       l'unico modulo che tocca la mappa globale
+Intonaco
+  early-init.el   memoria all'avvio, niente barre, intonaco-state-dir
+  init.el         ordina i moduli
+    ├─ base       impostazioni di base, pacchetti (Nix o package.el)
+    ├─ look     ┐
+    ├─ search   ├─ configurazione: cambiano Emacs quando si caricano
+    ├─ code     ┘
+    ├─ ocra     ┐
+    ├─ tmux     ├─ librerie di casa: definiscono e basta
+    ├─ bench    ┘
+    └─ keys       la mappa leader su C-z
+
+Scalpello
+  early-init.el   trova Intonaco, tiene lo stato in .../scalpello
+  init.el         Intonaco prima, poi il motore
+    ├─ base       lo stato, bottega sul load-path
+    ├─ harpoon    libreria di casa, con il cuore in bottega
+    ├─ commands, mcp, tavole …   il guscio e le applicazioni
+    └─ keys       i tasti di Scalpello, nella mappa di Intonaco
 }|
 
+Di Intonaco, qui basta sapere che @tt{base} tiene le abitudini e lo stato,
+@tt{look} il tema e la riga di stato, @tt{search} il completamento, @tt{code}
+i linguaggi, @tt{ocra}, @tt{tmux} e @tt{bench} i colori, il ponte verso tmux e
+le ricette. I moduli di Scalpello:
+
 @headed-table['("Modulo" "Di che cosa si occupa" "Che cosa usa")
- (list @tt{base} "abitudini di scrittura, stato, pacchetti" "solo Emacs")
- (list @tt{look} "tema, riga di stato, numeri di riga" @elem{@tt{ocra}})
- (list @tt{search} "completamento, progetto, dired" "vertico, orderless, marginalia, consult")
- (list @tt{code} "Racket, LSP, tree-sitter, git, l'ambiente del progetto" "racket-mode, eglot, envrc, magit e altri")
- (list @tt{ocra} "i colori di Ocra come temi di Emacs" @elem{la tavolozza di bottega, @tt{bottega-ocra.eld}})
+ (list @tt{base} "lo stato di Scalpello, bottega sul load-path, bottega-mode" @elem{@tt{intonaco-base}})
  (list @tt{harpoon-core} @elem{il cuore dell'arpione, scritto e dimostrato in bottega (@secref["cuore"])} "nulla: è compilato da bottega")
  (list @tt{harpoon} "pochi file per progetto, e i salti" @elem{project.el, @tt{harpoon-core}})
  (list @tt{sdk-…} @elem{ciò che Emacs offre, detto con i tipi di bottega: i dati di Lisp, posizioni, luoghi e modifiche, il buffer finto, i tasti (@secref["comando"])} "nulla: sono compilati da bottega")
@@ -189,7 +202,7 @@ init.el         ordina i moduli
  (list @tt{mail} @elem{la posta: dove sta la Maildir, e nient'altro (@secref["posta"])} @elem{@tt{app}, @tt{mail-core}})
  (list @tt{mcp} @elem{le applicazioni offerte a un agente, con il Model Context Protocol: la gabbia e nient'altro (@secref["agente"])} @elem{@tt{app}})
  (list @tt{limes} @elem{Limes, la guardia al confine: le sonde che interrogano Prometheus (@secref["limes"])} @elem{@tt{app}, @tt{limes-core}})
- (list @tt{keys} "la mappa leader e i salti dell'arpione" "tutti i precedenti")]
+ (list @tt{keys} "i tasti di Scalpello nella mappa leader di Intonaco, i salti dell'arpione" @elem{@tt{intonaco-keys}, i precedenti})]
 
 @subsection{Regole tra i moduli}
 
@@ -205,14 +218,16 @@ Una libreria dipende solo da Emacs e dalle altre librerie di casa. Se a un
 certo punto avesse bisogno di un pacchetto esterno, quel pezzo di codice
 andrebbe spostato in un modulo di configurazione.
 
-I tasti globali stanno tutti in @tt{keys}. Un modulo può dare tasti al
+I tasti globali stanno tutti in @tt{keys}: quello di Intonaco e quello di
+Scalpello, che aggiunge alla stessa mappa. Un modulo può dare tasti al
 proprio modo, come fa il menu dell'arpione, ma non tocca la mappa che vale
 ovunque. Così esiste una sola pagina che dice che cosa fa ogni tasto.
 
 Ciò che si può dire con un dato si dice con un dato: le face di Ocra e le
 ricette del banco sono tabelle, e le funzioni che le traducono sono pure.
 
-Ogni file che Emacs scrive ha il suo posto sotto @tt{scalpello-state-dir},
+Ogni file che Emacs scrive ha il suo posto sotto @tt{intonaco-state-dir},
+che per Scalpello è @tt{$XDG_STATE_HOME/scalpello},
 e ci arriva passando per la funzione @tt{scalpello-state}.
 
 Se un pacchetto manca, Emacs parte comunque. use-package segnala che cosa

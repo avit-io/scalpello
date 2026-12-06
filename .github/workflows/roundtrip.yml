@@ -8,7 +8,7 @@ name: roundtrip
 
 on:
   push:
-    branches: [main, verso-emacs]
+    branches: [main]
     paths: ['lisp/**', 'core/**', 'sdk/**', 'mestica/**', 'affresco/**', 'roundtrip/**', 'flake.nix', '.github/workflows/roundtrip.yml']
   workflow_dispatch:
 

@@ -9,11 +9,12 @@ si aspetta di imparare usandolo, e quali domande restano aperte.
 
 @section{Fase 0 — Le fondamenta}
 
-La prima fase è quella di questo repository. Ci sono i moduli di Lisp,
+La prima fase è quella delle fondamenta. Ci sono i moduli di Lisp,
 divisi secondo le regole del capitolo @secref["architettura"], con le
-quattro librerie di casa (l'arpione, il ponte verso tmux, le ricette e il
-tema di Ocra) e i loro test. C'è il sessionizer in Go, anch'esso con i
-suoi test, e il frammento di configurazione per tmux. C'è il flake, che
+librerie di casa (il ponte verso tmux, le ricette e il tema di Ocra, oggi
+in Intonaco; l'arpione, qui) e i loro test. C'è il sessionizer in Go,
+anch'esso con i suoi test, e il frammento di configurazione per tmux, oggi
+in Intonaco anche loro. C'è il flake, che
 consegna Emacs già pronto e controlla che tutto torni, compreso
 l'accordo dei colori con Ocra. E ci sono queste pagine, insieme ai
 commenti che in ogni file accompagnano chi comincia.

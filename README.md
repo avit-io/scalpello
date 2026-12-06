@@ -74,7 +74,7 @@ esitazione mostra da sé che cosa contiene, e Scalpello ci aggiunge i suoi.
 |---|---|
 | `early-init.el`, `init.el` | l'avvio: Intonaco prima, poi il motore |
 | `lisp/` | i moduli: ciò che serve sotto il motore (`base`) e i suoi tasti (`keys`), l'arpione (`harpoon`), il guscio unico dei piani e delle applicazioni (`sdk`, `commands`, `asking`, `plan`, `app`, `line`), le tavole (`tavole`, `mcp`), il banco senza schermo (`banco`) |
-| `test/` | i test delle librerie di casa, con ERT |
+| `test/` | i test del guscio, dell'arpione e dei tasti, con ERT |
 | `cmd/scalpello-mcp/` | il ponte fra un agente e un Emacs, in Go |
 | `doc/` | il sito, in [Scribble](https://docs.racket-lang.org/scribble/) |
 | `sdk/` | ciò che Emacs offre, detto con i tipi di bottega: dati, posizioni, comandi, tasti |

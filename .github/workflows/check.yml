@@ -5,7 +5,7 @@ name: check
 
 on:
   push:
-    branches: [main, verso-emacs]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
