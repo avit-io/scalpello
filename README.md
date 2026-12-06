@@ -39,7 +39,9 @@ e `nix flake check` dice se regge ancora; le azioni di GitHub sono fissate al co
 
 Senza Nix si clona il repository in `~/.config/emacs`: i pacchetti arrivano da ELPA e MELPA al primo
 avvio, nell'ultima versione e non fissati, e il sessionizer si compila con
-`go install ./cmd/scalpello-sessionizer`.
+`go install ./cmd/scalpello-sessionizer`. bottega, che controlla i moduli di `sdk/`, `mestica/`,
+`affresco/` e `core/`, è un suo clone accanto a questo (`../bottega`, ramo `toelisp`), o arriva da git
+al primo avvio; ogni modulo si controlla la prima volta che si carica, e poi non più finché non cambia.
 
 ## I tasti
 
@@ -80,14 +82,22 @@ mostra da sé che cosa contiene.
 
 Alcuni pezzi si scrivono in [bottega](https://github.com/avit-io/bottega), con i tipi dipendenti:
 le proposizioni sono tipi e le prove sono programmi, controllati dal kernel. Il primo è il cuore
-dell'arpione, `core/harpoon.rkt`, dove si dimostra fra l'altro che l'arpione non cresce mai di più
-di un posto. bottega lo controlla e lo compila in Emacs Lisp (`lisp/scalpello-harpoon-core.el`):
-si cancellano solo gli argomenti di tipo e i teoremi, che restano, con il loro enunciato, in testa
-al file. Il resto dell'arpione, in Emacs Lisp, chiama le funzioni compilate.
+dell'arpione, `core/harpoon.bot`, dove si dimostra fra l'altro che l'arpione non cresce mai di più
+di un posto. bottega, che è scritto in Emacs Lisp, lo controlla e lo compila quando si compila
+`lisp/scalpello-harpoon-core.el`, che è una riga:
+
+```elisp
+(bottega-require "../core/harpoon.bot" scalpello-harpoon-core)
+```
+
+Si cancellano solo gli argomenti di tipo e i teoremi, che restano, con il loro enunciato, nella
+proprietà `bottega-theorems` di `scalpello-harpoon-core`. Il resto dell'arpione, in Emacs Lisp,
+chiama le funzioni compilate. Non c'è codice generato nel repository: un file compilato si carica
+senza bottega, uno non compilato controlla il suo modulo la prima volta e tiene ciò che ne esce
+(D26). In un buffer `.bot`, `bottega-mode` mostra gli errori e i `TODO` mentre si scrive.
 
 ```
-nix run .#core              # ricontrolla le prove e ricompila tutto in lisp/
-make core BOTTEGA=../bottega # lo stesso, senza Nix
+make core BOTTEGA=../bottega # ricontrolla tutte le prove, compilando
 ```
 
 Sopra c'è l'inizio di un SDK, in `sdk/`, per scrivere comandi di Emacs in bottega senza dimostrare
@@ -109,8 +119,8 @@ lavoro dell'SDK, che le prove le ha fatte una volta. Il tutorial è nel sito, al
 comando».
 
 Un piano più su ci sono le applicazioni, programmi con un buffer loro, nella forma di Elm: un
-modello, dei messaggi, `update` e `render` (`affresco/app.rkt`). La prima è l'elenco delle issue
-(`core/jira.rkt`, `C-z i`), per ora con un Jira finto: gli stati e i passaggi ammessi stanno nei
+modello, dei messaggi, `update` e `render` (`affresco/app.bot`). La prima è l'elenco delle issue
+(`core/jira.bot`, `C-z i`), per ora con un Jira finto: gli stati e i passaggi ammessi stanno nei
 tipi, e le sessioni intere sono esempi dimostrati. Richieste, schermo e risposte sono dati, e un
 guscio solo li esegue passando a Emacs ciò che Emacs sa già fare (il minibuffer, i messaggi, il
 movimento). Per questo un'applicazione si guida anche da fuori, con tre funzioni:
@@ -121,16 +131,16 @@ emacsclient -e '(scalpello-app-press "s" "AV-1" "*issues*")'  ; un tasto, su una
 emacsclient -e '(scalpello-app-answer "in progress" "*issues*")'
 ```
 
-La seconda applicazione è Limes (`core/limes.rkt`, `C-z w`): la pagina di chi è di turno. Ogni
+La seconda applicazione è Limes (`core/limes.bot`, `C-z w`): la pagina di chi è di turno. Ogni
 servizio è guardato dal confine con i tre segnali di RED (richieste, errori, durata), presi da
 Prometheus attraverso delle sonde; la prima è Traefik. Il titolo dice subito se va tutto bene, i
 peggiori stanno in cima, e un servizio non può «soffrire» senza la prova di quale segnale ha passato
 il limite.
 
-Le pagine sono scritte con il layout dell'affresco (`affresco/layout.rkt`): l'applicazione scrive componenti
+Le pagine sono scritte con il layout dell'affresco (`affresco/layout.bot`): l'applicazione scrive componenti
 fatti di celle con un tono, la geometria la calcola bottega una volta per tutte, e a Emacs resta la
 pittura, cioè una tabella da tono a faccia. Così sono fatte le issue, Limes e la pagina delle opere
-(`core/stacks-view.rkt`, `C-z k`): una riga per componente, una colonna per cluster. Ciò che le opere
+(`core/stacks-view.bot`, `C-z k`): una riga per componente, una colonna per cluster. Ciò che le opere
 promettono è scritto una volta, nella carta del repository, e Limes lo guarda dal confine: dice quale
 promessa è a rischio, non solo quale servizio soffre.
 
@@ -139,7 +149,7 @@ di una risposta; non che il mondo esegua. Che un file venga scritto o un cluster
 sa guardando: la risposta torna come messaggio, e il fallimento ha un tipo. Il sito lo dice piano per piano
 (https://avit-io.github.io/scalpello/principi.html), e la decisione D20 lo fissa.
 
-Si chiede al mondo con un piano (`mestica/plan.rkt`): che cosa chiedere, in che ordine, che cosa fare
+Si chiede al mondo con un piano (`mestica/plan.bot`): che cosa chiedere, in che ordine, che cosa fare
 di ogni risposta e di ogni rifiuto, con il seguito scritto come funzione di bottega. Il guscio lo segue
 chiedendo a Emacs soltanto ciò che chiede. Del cambio di un'opera è dimostrato, per ogni risposta, che
 il commit si chiede solo dopo una rilettura uguale a ciò che si voleva (D21).
@@ -155,8 +165,8 @@ tasto `g`, un processo che parla, un file che cambia): la pagina delle opere, un
 cluster con un `kubectl` che resta in ascolto, e sente quando cambiano i file di ciò che è dichiarato. Scalpello non parla mai con il sistema operativo: passa
 sempre da Emacs.
 
-Il backend è in bottega, `bottega/elisp.rkt`: il sito di bottega racconta come un modulo controllato diventa
-Emacs Lisp, https://avit-io.github.io/bottega/emacs.html.
+Il backend è in bottega, `lisp/bottega-elisp.el` del ramo `toelisp`: il sito di bottega racconta come un
+modulo controllato diventa Emacs Lisp, https://avit-io.github.io/bottega/emacs.html.
 
 Il codice è in inglese: nomi, commenti, messaggi. Il sito e questa pagina restano, per ora, in italiano.
 

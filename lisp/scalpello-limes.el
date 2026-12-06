@@ -1,13 +1,13 @@
 ;;; scalpello-limes.el --- The watch: every service from its edge, from Prometheus  -*- lexical-binding: t; -*-
 
 ;;; Commentary:
-;; The watch (core/limes.rkt) is written in bottega, all of it: the
+;; The watch (core/limes.bot) is written in bottega, all of it: the
 ;; three signals of RED, the objective, what it means to suffer, the page
 ;; with the worst first, and also how Prometheus is asked and read.  The
 ;; queries are plans on the requests of the SDK (a URL, the clock, JSON),
 ;; every probe and signal asked at once and of the same instant; the
 ;; values Prometheus writes as decimals are read exactly, in bottega
-;; (mestica/decimal.rkt).
+;; (mestica/decimal.bot).
 ;;
 ;; What is left here is configuration: where Prometheus answers, the
 ;; window, the objective, the probes, the pledges to look after.  A probe
@@ -83,7 +83,7 @@ takes from the value of LABEL the name the stacks know the component by
 ;;;; The edge, as the core reads it
 
 (defun scalpello-limes--edge ()
-  "The edge as core/limes.rkt wants it: Prometheus, the window, the probes."
+  "The edge as core/limes.bot wants it: Prometheus, the window, the probes."
   (scalpello-limes-core-edge-of
    scalpello-limes-prometheus scalpello-limes-window
    (mapcar (lambda (p)

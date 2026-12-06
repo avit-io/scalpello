@@ -1,7 +1,7 @@
 #lang scribble/manual
 @(require racket/runtime-path "common.rkt" "elisp.rkt")
-@(define-runtime-path jira "../core/jira.rkt")
-@(define-runtime-path mail "../core/mail.rkt")
+@(define-runtime-path jira "../core/jira.bot")
+@(define-runtime-path mail "../core/mail.bot")
 
 @title[#:tag "applicazione"]{La prima applicazione}
 
@@ -18,7 +18,7 @@ chiede quanta lacca, rispondi un'oncia, poi passa dal doratore.
 
 Un'applicazione di Scalpello è fatta così. È un programma che ha un
 buffer suo, come l'elenco delle issue di questo capitolo, ed è scritta in
-@bottega[] sul piano dell'affresco, @tt{affresco/app.rkt}. Non esce mai
+@bottega[] sul piano dell'affresco, @tt{affresco/app.bot}. Non esce mai
 dalla bottega: quando le serve qualcosa dal mondo scrive un @emph{piano},
 che è un dato, e il guscio in Emacs fa da garzone. La forma è quella che
 chi conosce Elm chiama la sua architettura, e che qui torna utile per la
@@ -50,11 +50,11 @@ successivo e rimette il punto dov'era.
 
 @(excerpt jira "render")
 
-La pagina è scritta con i componenti dell'affresco (@tt{affresco/layout.rkt}): una
+La pagina è scritta con i componenti dell'affresco (@tt{affresco/layout.bot}): una
 voce per issue, fatta di celle, e sotto la sua descrizione, che compare
 quando la voce è aperta. Non c'è una larghezza: dove va ogni cosa lo
 decide l'SDK, e @secref["limes"] racconta come. Allo stesso modo ciò che
-arriva dal mondo si legge con i lettori di @tt{mestica/boundary.rkt}:
+arriva dal mondo si legge con i lettori di @tt{mestica/boundary.bot}:
 l'applicazione scrive come si riconosce una issue, e @tt{all-of} ne fa il
 lettore di un elenco, che o ha la forma giusta per intero o non è un
 elenco.
@@ -65,7 +65,7 @@ Un'applicazione non aspetta nessuno. Quando chiede qualcosa al mondo la
 risposta arriva dopo, come un messaggio, e nel frattempo la pagina mostra
 il modello com'è: per questo ciò che vive altrove sta nel modello con un
 tipo che dice a che punto si è, e non con un valore che finge di esserci
-sempre (@tt{mestica/remote.rkt}: in attesa, non letto, letto, letto ma
+sempre (@tt{mestica/remote.bot}: in attesa, non letto, letto, letto ma
 vecchio).
 
 E un'applicazione non torna a chiedere per sapere che cosa è cambiato:
@@ -234,7 +234,7 @@ persona, e lo vede passare con @tt{wait}.
 
 @section[#:tag "posta"]{La posta, e ciò che non si disfa}
 
-La quarta applicazione è la posta (@tt{core/mail.rkt}, @key{C-z m}): le
+La quarta applicazione è la posta (@tt{core/mail.bot}, @key{C-z m}): le
 lettere arrivate e le bozze, in una cartella Maildir che un programma
 dell'utente (mbsync) tiene allineata con il server, e che Emacs fa girare
 quando si rilegge la pagina. Una lettera si apre con @key{RET}, si archivia
@@ -245,7 +245,7 @@ con @key{e}, perché scrivere un testo lungo è di Emacs, e si spedisce con
 La posta è scritta tutta come piani sulle richieste dell'SDK: i file dentro
 la radice della posta, il programma che sincronizza, una lettera letta e
 composta come la legge e la compone Emacs. La Maildir si lavora in
-@tt{mestica/maildir.rkt}; il guscio, @tt{lisp/scalpello-mail.el}, dice
+@tt{mestica/maildir.bot}; il guscio, @tt{lisp/scalpello-mail.el}, dice
 soltanto dove stanno le cose.
 
 Qui conta che certe cose non si disfano. Archiviare sposta un file e lo

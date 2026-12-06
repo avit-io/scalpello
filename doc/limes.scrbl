@@ -1,7 +1,7 @@
 #lang scribble/manual
 @(require racket/runtime-path "common.rkt" "elisp.rkt")
-@(define-runtime-path limes "../core/limes.rkt")
-@(define-runtime-path layout "../affresco/layout.rkt")
+@(define-runtime-path limes "../core/limes.bot")
+@(define-runtime-path layout "../affresco/layout.bot")
 
 @title[#:tag "limes"]{Il limes}
 
@@ -85,7 +85,7 @@ tiene, dicendo nel titolo che è vecchia e perché.
 Una pagina ha due domande che non c'entrano l'una con l'altra: che cosa
 c'è scritto, e dove sta. Chi scrive un'applicazione dovrebbe rispondere
 solo alla prima. Limes è la prima applicazione che lo fa, con i
-componenti di @tt{affresco/layout.rkt}:
+componenti di @tt{affresco/layout.bot}:
 
 @(excerpt layout "components")
 
@@ -163,7 +163,7 @@ ingress, una mesh, un sondaggio da fuori) è un'altra voce in
 @tt{scalpello-limes-probes}; una sonda che lascia fuori una domanda
 semplicemente non misura quel segnale. Prometheus scrive i valori con la
 virgola, e bottega ha soltanto i naturali: un valore si legge come decimale
-esatto (@tt{mestica/decimal.rkt}), e se ne ricava il numero intero, con un
+esatto (@tt{mestica/decimal.bot}), e se ne ricava il numero intero, con un
 arrotondamento che è lo stesso su ogni macchina. «NaN» e «+Inf» non sono
 misure. Nel mondo finto Prometheus risponde JSON, e la sessione di bottega
 passa per tutto: la risposta, i decimali, le letture, la pagina. Nei test
@@ -192,7 +192,7 @@ ritorna in tutte vale la pena di guardarlo.
         un valore del modello solo se ne ha la forma; altrimenti si dice
         che cosa non va. Le issue e le letture lo facevano con le
         stesse righe, copiate: ora quelle righe stanno fra le mestiche
-        (@tt{mestica/boundary.rkt}), e un'applicazione scrive solo come si
+        (@tt{mestica/boundary.bot}), e un'applicazione scrive solo come si
         riconosce un elemento.}
   @item{@bold{Il valore con la prova.} Una transizione ammessa, un cambio
         che le regole permettono, un segnale oltre il limite: un
@@ -205,7 +205,7 @@ ritorna in tutte vale la pena di guardarlo.
   @item{@bold{L'elenco che si apre.} Righe con una chiave, @key{RET} che
         ne apre una, @key{g} che rilegge: le issue, Limes e le opere
         hanno la stessa pagina, e ora è dell'affresco, insieme al posto di
-        ogni cosa (@tt{affresco/layout.rkt}).}
+        ogni cosa (@tt{affresco/layout.bot}).}
   @item{@bold{Il mondo finto.} Sessioni dimostrate, e un test che
         confronta ciò che è dimostrato con ciò che Emacs fa davvero: tre
         volte lo stesso test.}]

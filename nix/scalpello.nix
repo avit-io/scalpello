@@ -22,6 +22,8 @@
 , scalpello-sessionizer
 , scalpello-mcp
 , ocra # path of ocra/main.rkt, from bottega
+, bottega # bottega, compiled (flake.nix): lisp/ checks and compiles the modules, bottega/lib/ is their library
+, requiring # the files of lisp/ that bring in a module in bottega (bottega-require)
 }:
 
 let
@@ -51,18 +53,31 @@ stdenvNoCC.mkDerivation {
 
   src = lib.fileset.toSource {
     root = ../.;
-    fileset = lib.fileset.unions [ ../early-init.el ../init.el ../lisp ../tmux ];
+    fileset = lib.fileset.unions [ ../early-init.el ../init.el ../lisp ../tmux ../sdk ../mestica ../affresco ../core ];
   };
 
-  nativeBuildInputs = [ makeWrapper racket ];
-  dontBuild = true;
+  nativeBuildInputs = [ makeWrapper racket emacs ];
+
+  # The files that bring in the modules in bottega are compiled here: bottega's kernel checks every
+  # proof, and a broken one stops the build at its line. Compiled, they load without bottega.
+  buildPhase = ''
+    runHook preBuild
+    export HOME=$TMPDIR
+    emacs --batch -Q -L lisp -L ${bottega}/lisp --eval '(setq byte-compile-error-on-warn t)' \
+      -f batch-byte-compile ${lib.concatStringsSep " " requiring}
+    runHook postBuild
+  '';
 
   installPhase = ''
     runHook preInstall
 
     config=$out/share/scalpello
     mkdir -p $config $out/bin
-    cp -r early-init.el init.el lisp tmux $config/
+    cp -r early-init.el init.el lisp tmux sdk mestica affresco core $config/
+    # bottega, beside lisp/: for editing a module (bottega-mode), and for what is not compiled
+    mkdir -p $config/bottega/bottega
+    cp -r ${bottega}/lisp $config/bottega/
+    cp -r ${bottega}/bottega/lib $config/bottega/bottega/
 
     export HOME=$TMPDIR
     racket ${ocra} tmux > $config/tmux/ocra.conf

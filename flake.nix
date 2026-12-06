@@ -3,9 +3,9 @@
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
   # From bottega we need Ocra (ocra/main.rkt: the colours of the theme, of tmux and of the site) and
-  # the Emacs Lisp backend (bottega/elisp.rkt: the modules of sdk/ and core/). As source, without
-  # evaluating its flake.
-  inputs.bottega = { url = "github:avit-io/bottega"; flake = false; };
+  # bottega itself, in Emacs Lisp (lisp/: the kernel and the backend that bottega-require runs on the
+  # modules of sdk/, mestica/, affresco/ and core/). As source, without evaluating its flake.
+  inputs.bottega = { url = "github:avit-io/bottega/toelisp"; flake = false; };
 
   outputs = { self, nixpkgs, bottega }:
     let
@@ -13,34 +13,34 @@
       system = "x86_64-linux";
       pkgs = import nixpkgs { inherit system; overlays = [ self.overlays.default ]; };
       ocra = "${bottega}/ocra/main.rkt";
-      # bottega checks the proofs of a module and compiles it to Emacs Lisp: one command, on one
-      # line, so that what follows it (a redirection) is its own.
-      compile-module = module: name:
-        "HOME=\${TMPDIR:-/tmp} PLTCOLLECTS=${bottega}: ${pkgs.racket}/bin/racket -l bottega/elisp -- ${module} ${name}";
-      # The modules in bottega and the Emacs Lisp file each becomes: what Emacs offers (sdk/),
-      # what was worked from it (mestica/), the shape of an application (affresco/), and what
-      # Scalpello writes with them (core/).
-      modules =
-        map (m: { module = "sdk/${m}.rkt"; name = "scalpello-sdk-${m}"; })
-          [ "datum" "position" "command" "fake-buffer" "keys" "request" ]
-        ++ map (m: { module = "mestica/${m}.rkt"; name = "scalpello-mestica-${m}"; })
-          [ "boundary" "remote" "plan" "emacs" "maildir" "json" "decimal" ]
-        ++ map (m: { module = "affresco/${m}.rkt"; name = "scalpello-affresco-${m}"; })
-          [ "app" "layout" "session" ]
-        ++ map (m: { module = "core/${m}.rkt"; name = "scalpello-${m}-core"; })
-          [ "harpoon" "commands" "jira" "stacks" "stacks-view" "limes" "mail" ];
-      recompile-all = dest: pkgs.lib.concatMapStrings (c: ''
-        ${compile-module c.module c.name} > ${dest}/${c.name}.el || exit 1
-      '') modules;
+      # The files that bring the modules in bottega into Emacs Lisp, one line each (bottega-require):
+      # what Emacs offers (sdk/), what was worked from it (mestica/), the shape of an application
+      # (affresco/), and what Scalpello writes with them (core/). Compiling them checks the modules.
+      requiring =
+        map (m: "lisp/scalpello-sdk-${m}.el") [ "datum" "position" "command" "fake-buffer" "keys" "request" ]
+        ++ map (m: "lisp/scalpello-mestica-${m}.el") [ "boundary" "remote" "plan" "emacs" "maildir" "json" "decimal" ]
+        ++ map (m: "lisp/scalpello-affresco-${m}.el") [ "app" "layout" "session" ]
+        ++ map (m: "lisp/scalpello-${m}-core.el") [ "harpoon" "commands" "jira" "stacks" "stacks-view" "limes" "mail" ];
+      modules = [ ./sdk ./mestica ./affresco ./core ];
     in
     {
       # For those who want Scalpello in their own nixpkgs (NixOS, home-manager...).
       overlays.default = final: prev: {
+        # bottega's Emacs Lisp, compiled (interpreted, the kernel would be many times slower), with
+        # the library its modules require (bottega/lib/).
+        scalpello-bottega = final.runCommand "bottega-lisp" { nativeBuildInputs = [ final.emacs-nox ]; } ''
+          export HOME=$TMPDIR
+          mkdir -p $out/bottega
+          cp -r ${bottega}/lisp $out/
+          cp -r ${bottega}/bottega/lib $out/bottega/
+          chmod -R u+w $out
+          emacs --batch -Q -L $out/lisp -f batch-byte-compile $out/lisp/bottega*.el
+        '';
         scalpello-sessionizer = final.callPackage ./nix/sessionizer.nix { };
         scalpello-mcp = final.callPackage ./nix/mcp.nix { };
-        scalpello = final.callPackage ./nix/scalpello.nix { emacs = final.emacs-nox; inherit ocra; };
-        scalpello-gui = final.callPackage ./nix/scalpello.nix { emacs = final.emacs; inherit ocra; };
-        scalpello-site = final.callPackage ./nix/site.nix { inherit ocra; };
+        scalpello = final.callPackage ./nix/scalpello.nix { emacs = final.emacs-nox; bottega = final.scalpello-bottega; inherit ocra requiring; };
+        scalpello-gui = final.callPackage ./nix/scalpello.nix { emacs = final.emacs; bottega = final.scalpello-bottega; inherit ocra requiring; };
+        scalpello-site = final.callPackage ./nix/site.nix { bottega = final.scalpello-bottega; inherit ocra; };
       };
 
       packages.${system} = {
@@ -55,11 +55,6 @@
       apps.${system} = {
         default = { type = "app"; program = "${pkgs.scalpello}/bin/scalpello"; };
         sessionizer = { type = "app"; program = "${pkgs.scalpello}/bin/scalpello-sessionizer"; };
-        # nix run .#core → recheck the proofs and recompile into lisp/ every module in bottega
-        core = {
-          type = "app";
-          program = toString (pkgs.writeShellScript "scalpello-core" (recompile-all "lisp"));
-        };
         ocra = {
           type = "app";
           program = toString (pkgs.writeShellScript "scalpello-ocra" ''
@@ -79,11 +74,11 @@
             nativeBuildInputs = [ pkgs.emacs-nox pkgs.git ];
             src = pkgs.lib.fileset.toSource {
               root = ./.;
-              fileset = pkgs.lib.fileset.unions [ ./lisp ./test ./roundtrip ];
+              fileset = pkgs.lib.fileset.unions ([ ./lisp ./test ./roundtrip ] ++ modules);
             };
           } ''
           export HOME=$TMPDIR
-          emacs --batch -Q -L $src/lisp -L $src/roundtrip -l $src/test/scalpello-test.el \
+          emacs --batch -Q -L $src/lisp -L $src/roundtrip -L ${pkgs.scalpello-bottega}/lisp -l $src/test/scalpello-test.el \
             -f ert-run-tests-batch-and-exit
           touch $out
         '';
@@ -97,16 +92,18 @@
           touch $out
         '';
 
-        # The modules in bottega (sdk/, mestica/, affresco/, core/): the kernel rechecks their proofs, the backend
-        # recompiles them, and the result must be what is in the repository.
-        core = pkgs.runCommand "scalpello-core-aligned" { } ''
-          cp -r ${./core} core
-          cp -r ${./sdk} sdk
-          cp -r ${./mestica} mestica
-          cp -r ${./affresco} affresco
-          mkdir generated
-          ${recompile-all "generated"}
-          for f in generated/*.el; do diff -u ${./lisp}/$(basename $f) $f; done
+        # The modules in bottega (sdk/, mestica/, affresco/, core/): the files that require them compile
+        # without a warning, so the kernel has checked every proof. The package compiles them the same
+        # way; here it is a check of its own, with the name of what failed.
+        core = pkgs.runCommand "scalpello-core-checked"
+          {
+            nativeBuildInputs = [ pkgs.emacs-nox ];
+            src = pkgs.lib.fileset.toSource { root = ./.; fileset = pkgs.lib.fileset.unions ([ ./lisp ] ++ modules); };
+          } ''
+          export HOME=$TMPDIR
+          cp -r $src/. . && chmod -R u+w .
+          emacs --batch -Q -L lisp -L ${pkgs.scalpello-bottega}/lisp --eval '(setq byte-compile-error-on-warn t)' \
+            -f batch-byte-compile ${pkgs.lib.concatStringsSep " " requiring}
           touch $out
         '';
 
@@ -127,9 +124,9 @@
             pkgs.gnumake
           ];
           # make takes the bottega of flake.lock, the one nix flake check uses: the same kernel
-          # checks the proofs and the same backend writes lisp/. To try a bottega being changed
+          # checks the proofs and the same backend compiles them. To try a bottega being changed
           # alongside: make core BOTTEGA=../bottega.
-          BOTTEGA = "${bottega}";
+          BOTTEGA = "${pkgs.scalpello-bottega}";
           OCRA = ocra;
         };
         # The loops on real clusters (roundtrip/roundtrip.sh, roundtrip/limes.sh): kind, kubectl,

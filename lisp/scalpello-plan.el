@@ -1,7 +1,7 @@
 ;;; scalpello-plan.el --- Following a plan in Emacs  -*- lexical-binding: t; -*-
 
 ;;; Commentary:
-;; A plan (mestica/plan.rkt) is data: (ret A), (fail WHY), (ask R),
+;; A plan (mestica/plan.bot) is data: (ret A), (fail WHY), (ask R),
 ;; (bind PLAN K), (recover PLAN H), where K and H are functions.  This
 ;; file follows one, as the semantics in bottega says, in
 ;; continuation-passing style: GIVE is what to do with the value a part
@@ -16,7 +16,7 @@
 ;; a page (scalpello-app.el) or from a plain command (the change of a
 ;; stack, scalpello-stacks.el).
 ;;
-;; The laws in mestica/plan.rkt are about the plan and every answer
+;; The laws in mestica/plan.bot are about the plan and every answer
 ;; the world may give.  That a service does what its name says is not
 ;; among them: it is trusted, or checked while running.
 
@@ -26,7 +26,7 @@
 (require 'scalpello-asking)
 
 (defun scalpello-plan-datum (x)
-  "X, an Emacs Lisp value, as a Datum of bottega (sdk/datum.rkt)."
+  "X, an Emacs Lisp value, as a Datum of bottega (sdk/datum.bot)."
   (cond ((null x) '(none))
         ((stringp x) (list 'text x))
         ((natnump x) (list 'number x))
@@ -47,7 +47,7 @@
 ASK is called with each request, a function to give its answer (a
 Datum) and one to refuse it with a reason.
 
-It is the semantics of mestica/plan.rkt, with what follows each part
+It is the semantics of mestica/plan.bot, with what follows each part
 kept as a list of frames instead of nested functions: (bind . K) and
 \(recover . H).  A request answered at once does not deepen the Lisp
 stack, so a plan may ask as many things as it needs; one answered later

@@ -1,7 +1,7 @@
-#lang bottega
-(require bottega/lib/text "../sdk/position.rkt" "../sdk/datum.rkt" "../sdk/request.rkt" "../mestica/plan.rkt" "../affresco/app.rkt" "../mestica/boundary.rkt"
-         "../mestica/emacs.rkt" "../mestica/json.rkt" "../mestica/decimal.rkt"
-         "../affresco/layout.rkt" "../affresco/session.rkt" "pledge.rkt")
+;;; limes.bot  -*- mode: bottega -*-
+(require bottega/lib/text "../sdk/position.bot" "../sdk/datum.bot" "../sdk/request.bot" "../mestica/plan.bot" "../affresco/app.bot" "../mestica/boundary.bot"
+         "../mestica/emacs.bot" "../mestica/json.bot" "../mestica/decimal.bot"
+         "../affresco/layout.bot" "../affresco/session.bot" "pledge.bot")
 ; Limes: is everything well, and if not, where does it hurt?
 ;
 ; The limes was the frontier of Rome: a line of watchtowers, each in sight of the next. Here it is
@@ -559,7 +559,7 @@
     (fine (all-measures r))))
 
 ; --- rendering ---
-; The page is written with the components of affresco/layout.rkt: cells with a tone, and no widths.
+; The page is written with the components of affresco/layout.bot: cells with a tone, and no widths.
 
 ; §tones
 ; What a condition means for whoever looks: the word comes from here, the colour from Emacs.

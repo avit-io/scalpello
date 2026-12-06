@@ -1,5 +1,5 @@
-#lang bottega
-(require bottega/lib/text "../sdk/position.rkt" "../sdk/datum.rkt" "../sdk/request.rkt" "../mestica/plan.rkt" "pledge.rkt")
+;;; stacks.bot  -*- mode: bottega -*-
+(require bottega/lib/text "../sdk/position.bot" "../sdk/datum.bot" "../sdk/request.bot" "../mestica/plan.bot" "pledge.bot")
 ; The model of what runs on the clusters: the types and the rules. What touches the world (the
 ; cluster reader, the repository adapter) is in lisp/scalpello-stacks.el, and calls this module.
 ;
@@ -205,7 +205,7 @@
   (environment Environment)
   (components (List Component)))
 
-; What a stack pledges is written in pledge.rkt: the same pledges are looked at from the edge.
+; What a stack pledges is written in pledge.bot: the same pledges are looked at from the edge.
 (record Stack
   (name String)
   (pledges (List Pledge))

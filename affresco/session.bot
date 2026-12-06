@@ -1,5 +1,5 @@
-#lang bottega
-(require bottega/lib/text "../sdk/datum.rkt" "../sdk/request.rkt" "../mestica/plan.rkt" "app.rkt")
+;;; session.bot  -*- mode: bottega -*-
+(require bottega/lib/text "../sdk/datum.bot" "../sdk/request.bot" "../mestica/plan.bot" "app.bot")
 ; The fake world: running an application without Emacs and without a network.
 ;
 ; (session app world messages) starts the application, sends it the messages one after the
@@ -24,7 +24,7 @@
   (said (List String)))
 
 ; A plan, with the world answering every request: the message it ends with, or nothing if the world
-; did not answer and the plan is still waiting. A failure is a message too (see asking, in app.rkt).
+; did not answer and the plan is still waiting. A failure is a message too (see asking, in app.bot).
 (claim against (∀ ((A Type) (R Type))
                  (→ Nat (Cmd A) World (→ A (Maybe R)) (→ String (Maybe R)) (Maybe R))))
 (define (against fuel c world ok ko)

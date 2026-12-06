@@ -1,8 +1,8 @@
 #lang scribble/manual
 @(require "common.rkt" racket/runtime-path)
 @(define-runtime-path strati "strati.svg")
-@(define-runtime-path plan "../mestica/plan.rkt")
-@(define-runtime-path stacks "../core/stacks.rkt")
+@(define-runtime-path plan "../mestica/plan.bot")
+@(define-runtime-path stacks "../core/stacks.bot")
 
 @title[#:tag "architettura"]{Architettura}
 
@@ -54,7 +54,7 @@ controlla quando la si scrive, è un fatto di come gira, non di dove sta.
 @section[#:tag "piano"]{Il piano}
 
 Un piano è il foglio del garzone: che cosa chiedere, in che ordine, e che
-cosa fare di ogni risposta. Sta in @tt{mestica/plan.rkt}, perché Emacs
+cosa fare di ogni risposta. Sta in @tt{mestica/plan.bot}, perché Emacs
 esegue una richiesta alla volta e richiama, ma non ha una parola per
 «questo, poi quello, a meno che fallisca». È la parola del vecchio
 disegno, ridotta a cinque costruttori.
@@ -71,7 +71,7 @@ avanti.
 Un piano non parte mai in bottega. In Emacs lo segue
 @tt{lisp/scalpello-plan.el}, passo per passo, chiedendo a Emacs soltanto
 ciò che il piano chiede; nel mondo finto lo segue @tt{session}. E in
-@tt{mestica/plan.rkt} lo si segue contro un elenco di risposte, per dire
+@tt{mestica/plan.bot} lo si segue contro un elenco di risposte, per dire
 che cosa ne fa: come finisce, che cosa ha chiesto, in che ordine. Una
 risposta è un dato oppure il rifiuto di Emacs, con le sue parole.
 
@@ -176,12 +176,12 @@ init.el         ordina i moduli
  (list @tt{mestica-…} @elem{ciò che Emacs non ha, lavorato da quello: leggere dal mondo un valore del modello, dire a che punto è ciò che vive altrove, il piano (@secref["piano"]), le richieste con il loro tipo, la Maildir} @elem{@tt{sdk-…}})
  (list @tt{affresco-…} @elem{la forma di un'applicazione e della sua pagina: modello e messaggi, ordini e ascolti, componenti, il mondo finto (@secref["applicazione"])} @elem{@tt{sdk-…}, @tt{mestica-…}})
  (list @tt{sdk} "il guscio dell'SDK: osserva il buffer, esegue i ritocchi che il cuore consegna" @elem{@tt{sdk-command}})
- (list @tt{commands} @elem{i comandi scritti sull'SDK (@tt{core/commands.rkt}), vestiti da comandi di Emacs} @elem{@tt{sdk}, @tt{commands-core}})
+ (list @tt{commands} @elem{i comandi scritti sull'SDK (@tt{core/commands.bot}), vestiti da comandi di Emacs} @elem{@tt{sdk}, @tt{commands-core}})
  (list @tt{asking} @elem{il guscio delle richieste dell'SDK: file dentro una radice, processi senza shell, lettere, una cartella da ascoltare; una volta per tutte le applicazioni} @elem{nulla})
  (list @tt{plan} @elem{il guscio del piano: lo segue in Emacs, e chiede ciò che il piano chiede} @elem{@tt{asking}})
  (list @tt{app} @elem{il guscio delle applicazioni: un buffer, i tasti, i piani; guardare e premere (@secref["applicazione"])} @elem{@tt{affresco-app}, @tt{plan}})
- (list @tt{jira} @elem{le issue: i due servizi che l'applicazione chiama (@tt{core/jira.rkt})} @elem{@tt{app}, @tt{jira-core}})
- (list @tt{stacks} @elem{le opere sui cluster: il lettore (kubectl), i servizi del cambio sul repository che ArgoCD legge (@tt{core/stacks.rkt}) e la pagina con tutte le opere su tutti i cluster (@tt{core/stacks-view.rkt})} @elem{@tt{app}, @tt{plan}, @tt{stacks-core}, @tt{stacks-view-core}})
+ (list @tt{jira} @elem{le issue: i due servizi che l'applicazione chiama (@tt{core/jira.bot})} @elem{@tt{app}, @tt{jira-core}})
+ (list @tt{stacks} @elem{le opere sui cluster: il lettore (kubectl), i servizi del cambio sul repository che ArgoCD legge (@tt{core/stacks.bot}) e la pagina con tutte le opere su tutti i cluster (@tt{core/stacks-view.bot})} @elem{@tt{app}, @tt{plan}, @tt{stacks-core}, @tt{stacks-view-core}})
  (list @tt{mail} @elem{la posta: dove sta la Maildir, e nient'altro (@secref["posta"])} @elem{@tt{app}, @tt{mail-core}})
  (list @tt{mcp} @elem{le applicazioni offerte a un agente, con il Model Context Protocol: la gabbia e nient'altro (@secref["agente"])} @elem{@tt{app}})
  (list @tt{limes} @elem{Limes, la guardia al confine: le sonde che interrogano Prometheus (@secref["limes"])} @elem{@tt{app}, @tt{limes-core}})

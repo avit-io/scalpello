@@ -1,6 +1,6 @@
-#lang bottega
-(require bottega/lib/text "../sdk/datum.rkt")
-; Reading JSON, as sdk/request.rkt turns it into a datum: the tags, worked into a few readers.
+;;; json.bot  -*- mode: bottega -*-
+(require bottega/lib/text "../sdk/datum.bot")
+; Reading JSON, as sdk/request.bot turns it into a datum: the tags, worked into a few readers.
 ; Emacs parses (json-parse-string); here one only finds one's way.
 
 (claim member-of (→ String Datum (Maybe Datum)))

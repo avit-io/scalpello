@@ -1,14 +1,14 @@
-#lang bottega
-(require bottega/lib/text "../sdk/position.rkt" "../sdk/datum.rkt" "../sdk/request.rkt" "../mestica/plan.rkt" "../affresco/app.rkt" "../mestica/boundary.rkt"
-         "../affresco/layout.rkt" "../mestica/remote.rkt" "../affresco/session.rkt" "pledge.rkt" "stacks.rkt")
+;;; stacks-view.bot  -*- mode: bottega -*-
+(require bottega/lib/text "../sdk/position.bot" "../sdk/datum.bot" "../sdk/request.bot" "../mestica/plan.bot" "../affresco/app.bot" "../mestica/boundary.bot"
+         "../affresco/layout.bot" "../mestica/remote.bot" "../affresco/session.bot" "pledge.bot" "stacks.bot")
 ; The stacks, on every cluster at once: the federated view.
 ;
-; The model of what runs on the clusters is in stacks.rkt. This is the page that shows it: for
+; The model of what runs on the clusters is in stacks.bot. This is the page that shows it: for
 ; each stack what it does not guarantee, and a table with a row per component and a column per
 ; cluster, where each cell is the distance between what git declares and what is there. RET on a
 ; component shows, cluster by cluster, what is declared and what is observed.
 ;
-; What is declared is changed in git, with a plan (stacks.rkt: changing): c on a component asks
+; What is declared is changed in git, with a plan (stacks.bot: changing): c on a component asks
 ; where and what, shows the change, and only if confirmed judges, writes, reads back and commits.
 ; The page does not repaint itself after it: it hears git, as for any other change.
 ;
@@ -18,7 +18,7 @@
 ; change the page hears it, and reads again.
 
 ; --- the stacks, and how they arrive from the world ---
-; The shell hands over what it read (git and the clusters) in the shapes stacks.rkt already reads
+; The shell hands over what it read (git and the clusters) in the shapes stacks.bot already reads
 ; one component at a time; here they are put together, and what cannot be read says why.
 
 (claim both (→ (Read A) (Read (List A)) (Read (List A))))
@@ -235,7 +235,7 @@
 (define (change-message cluster name new)
   (concat cluster (concat "/" (concat name (concat ": " (declared-in-words new))))))
 
-; Shown before anything is touched: only «yes» goes on, to the plan of stacks.rkt.
+; Shown before anything is touched: only «yes» goes on, to the plan of stacks.bot.
 (claim confirmed-change (→ Capabilities String String Datum Datum (Cmd String)))
 (define (confirmed-change f cluster name now new)
   (bind (worded (ask (choose (concat "Declare " (concat (change-message cluster name new) "?"))

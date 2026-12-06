@@ -1,4 +1,4 @@
-#lang bottega
+;;; remote.bot  -*- mode: bottega -*-
 (require bottega/lib/text)
 ; What is known of something that lives elsewhere, at this moment.
 ;

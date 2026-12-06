@@ -1,11 +1,11 @@
-#lang bottega
-(require bottega/lib/text "../sdk/datum.rkt" "../sdk/request.rkt")
+;;; plan.bot  -*- mode: bottega -*-
+(require bottega/lib/text "../sdk/datum.bot" "../sdk/request.bot")
 ; The plan: what to ask of the world, in which order, and what to do with each answer.
 ;
 ; Emacs runs requests one at a time and calls back; it has no word for «this, then that, unless
 ; it fails». This is that word, the one of the old disegno: a plan is data, built from a few
 ; constructors, and running it never happens here. The shell in Emacs runs it (scalpello-plan), the
-; fake world runs it in a session (affresco/session.rkt), and here it is followed against a list
+; fake world runs it in a session (affresco/session.bot), and here it is followed against a list
 ; of answers, to say what it does with them.
 ;
 ; What is proved about a plan is how it is made: which requests it makes, in which order, and when
@@ -38,7 +38,7 @@
                    (_ (fail "an answer in words was expected"))))))
 
 ; The answer, read into a value: if it does not have the shape, the plan stops, saying what was
-; expected. The readers of sdk/request.rkt are written once; here they meet the plan.
+; expected. The readers of sdk/request.bot are written once; here they meet the plan.
 (claim read-as (∀ ((A Type)) (→ (→ Datum (Maybe A)) String (Cmd Datum) (Cmd A))))
 (define (read-as reader what c)
   (bind c (λ (d) (match (reader d)

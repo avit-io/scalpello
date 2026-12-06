@@ -12,15 +12,22 @@
 ;; ponytail: one Emacs process per block; one for the whole site if the blocks become many.
 
 (require racket/file
+         racket/list
          racket/runtime-path
          racket/port
          racket/string
          racket/system
          scribble/manual)
 
-(provide elisp)
+(provide elisp elisp-string)
 
 (define-runtime-path lisp-directory "../lisp")
+;; bottega checks the modules the house libraries are made of (bottega-require): $BOTTEGA, as in
+;; the Makefile, or a clone beside this repository.
+(define-runtime-path beside "../../bottega")
+(define bottega-lisp
+  (let ([b (or (getenv "BOTTEGA") (path->string beside))])
+    (path->string (build-path b "lisp"))))
 
 ;; The program Emacs runs: it reads the expressions one after the other from the text, and for each
 ;; prints the source and the value, separated by characters that do not occur in the text.
@@ -48,7 +55,7 @@ ELISP
       (λ ()
         (parameterize ([current-error-port errors])
           (unless (system* (find-executable-path "emacs")
-                           "--batch" "-Q" "-L" (path->string lisp-directory)
+                           "--batch" "-Q" "-L" (path->string lisp-directory) "-L" bottega-lisp
                            "--eval" evaluator (path->string file))
             (error 'elisp "the example does not evaluate:\n~a\n~a" text (get-output-string errors)))))))
   (delete-file file)
@@ -68,3 +75,7 @@ ELISP
   (if (or (null? l) (null? (cdr l)))
       l
       (list* (car l) sep (add-between (cdr l) sep))))
+
+;; The value of the last expression of TEXT, a string, as text: what Emacs knows, shown as it is.
+(define (elisp-string text)
+  (read (open-input-string (cadr (last (evaluate text))))))

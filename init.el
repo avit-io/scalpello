@@ -17,10 +17,10 @@
 ;;     tmux      a bridge to tmux
 ;;     bench     recipes and notebooks per project
 ;;     sdk       the shell of the SDK: it observes the buffer and runs what
-;;               the core decides (sdk/*.rkt, compiled to scalpello-sdk-*.el)
-;;     commands  the commands written on the SDK (core/commands.rkt)
+;;               the core decides (sdk/*.bot, compiled by bottega-require)
+;;     commands  the commands written on the SDK (core/commands.bot)
 ;;     app       the shell of the applications: a buffer, keys, requests
-;;     jira      the issues: the first application (core/jira.rkt)
+;;     jira      the issues: the first application (core/jira.bot)
 ;;     stacks    what runs on the clusters: read, and change what git declares
 ;;     limes     the watch: every service from its edge, from Prometheus
 ;;

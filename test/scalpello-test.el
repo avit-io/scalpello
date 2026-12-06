@@ -235,7 +235,7 @@ Inside BODY, `root' is the directory and the files a.el b.el c.el exist."
       (should (stringp (nth 1 recipe)))
       (should (memq (nth 2 recipe) '(nil compile tmux))))))
 
-;;;; The SDK (sdk/) and the commands written on it (core/commands.rkt)
+;;;; The SDK (sdk/) and the commands written on it (core/commands.bot)
 
 (defun scalpello-test--on-the-real-one (marked command)
   "Run COMMAND in a real buffer set up from MARKED, like the fake buffer.
@@ -337,7 +337,7 @@ the shell on a real buffer must give the same text."
         (should (equal (cons keys (keymap-lookup nil keys))
                        (cons keys command)))))))
 
-;;;; The applications (affresco/app.rkt) and the first one, the issues (core/jira.rkt)
+;;;; The applications (affresco/app.bot) and the first one, the issues (core/jira.bot)
 
 (defmacro scalpello-test--with-the-issues (&rest body)
   "Run BODY in the application's buffer, with a newborn fake Jira."
@@ -463,7 +463,7 @@ follows), and the matching messages for `session' in the fake world."
     (should (equal (nth 2 (assoc "AV-1" scalpello-jira-fake)) "to do"))
     (should (equal (plist-get (scalpello-app-look) :said) "Jira is down"))))
 
-;;;; Stacks on clusters (core/stacks.rkt): the loop, on pretend clusters
+;;;; Stacks on clusters (core/stacks.bot): the loop, on pretend clusters
 
 (ert-deftest scalpello-stacks-the-loop-closes ()
   "Declare in git, sync, observe, change, refuse: every step of roundtrip/roundtrip.el."
@@ -525,7 +525,7 @@ follows), and the matching messages for `session' in the fake world."
     (should (equal (scalpello-stacks--observed (funcall deployment 3 3 3)) '(3 "(updating)")))
     (should (equal (scalpello-stacks--observed (funcall deployment 2 1 4)) '(2 "(updating)")))))
 
-;;;; The page of the stacks (core/stacks-view.rkt)
+;;;; The page of the stacks (core/stacks-view.bot)
 
 (ert-deftest scalpello-stacks-the-page-says-why-it-cannot-read ()
   "A repository that cannot be read is not shown as if it were fine."
@@ -660,7 +660,7 @@ Nothing is read again unless the buffer is reverted."
     (kill-buffer)
     (should-not fake-cluster--listeners)))
 
-;;;; The watch (core/limes.rkt): Prometheus, played by a function at the URL request
+;;;; The watch (core/limes.bot): Prometheus, played by a function at the URL request
 
 (defun scalpello-test--vector (label &rest samples)
   "The JSON Prometheus answers for SAMPLES, pairs (NAME . VALUE-AS-WRITTEN), under LABEL."
@@ -671,7 +671,7 @@ Nothing is read again unless the buffer is reverted."
                      samples ",")))
 
 (defun scalpello-test--bad-night (query &optional _time)
-  "A Prometheus on a bad night: the same night as `bad-night' in core/limes.rkt."
+  "A Prometheus on a bad night: the same night as `bad-night' in core/limes.bot."
   (cond ((string-search "queue_messages_total" query)
           (scalpello-test--vector "queue" '("queue" . "0.6666")))
          ((string-search "duration_seconds_bucket" query)
@@ -874,7 +874,7 @@ If ANSWER signals an error, that is the reason no answer comes."
     (should (equal (plist-get (scalpello-app-look) :title)
                    "The limes cannot be read: Prometheus: parse error"))))
 
-;;;; The requests of the SDK (sdk/request.rkt), carried out by Emacs (lisp/scalpello-asking.el)
+;;;; The requests of the SDK (sdk/request.bot), carried out by Emacs (lisp/scalpello-asking.el)
 
 (defun scalpello-test--ask (roots r)
   "What Emacs answers to R inside ROOTS: (gives DATUM) or (refuses WHY)."
@@ -966,7 +966,7 @@ If ANSWER signals an error, that is the reason no answer comes."
                              (lambda (a) (setq end a)) #'ignore)
       (should (= end 5000)))))
 
-;;;; The mail (core/mail.rkt), on a Maildir made here
+;;;; The mail (core/mail.bot), on a Maildir made here
 
 (defun scalpello-test--letter (dir name headers body)
   "Write in DIR the letter NAME with HEADERS (alist) and BODY."

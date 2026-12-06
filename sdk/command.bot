@@ -1,5 +1,5 @@
-#lang bottega
-(require bottega/lib/text "position.rkt")
+;;; command.bot  -*- mode: bottega -*-
+(require bottega/lib/text "position.bot")
 ; The surface of the SDK: what a command is written with.
 ;
 ; A command is data: a list of edits, and each edit says where with a place that has a name

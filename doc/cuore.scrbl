@@ -1,7 +1,6 @@
 #lang scribble/manual
 @(require racket/file racket/string racket/runtime-path "common.rkt" "elisp.rkt")
-@(define-runtime-path sorgente "../core/harpoon.rkt")
-@(define-runtime-path compilato "../lisp/scalpello-harpoon-core.el")
+@(define-runtime-path sorgente "../core/harpoon.bot")
 
 @title[#:tag "cuore"]{Il cartone e lo spolvero}
 
@@ -30,7 +29,7 @@ arrivato, perché sono state controllate su quello.
 Il primo pezzo è il cuore dell'arpione: che cosa vuol dire aggiungere un
 file alla lista, e a quale posto si trova un file. È poco, ma è il punto
 in cui un errore si vedrebbe subito, e il punto in cui una proprietà si
-può dire in una riga. Questo è il modulo intero, @tt{core/harpoon.rkt}:
+può dire in una riga. Questo è il modulo intero, @tt{core/harpoon.bot}:
 
 @(verbatim (string-trim (file->string sorgente) #:left? #f))
 
@@ -50,7 +49,7 @@ dove non si sa che cosa scrivere, e bottega risponde con le ipotesi che si
 hanno e l'obiettivo da raggiungere.
 
 @verbatim|{
-at-most-one-if: harpoon.rkt:66:22: TODO
+at-most-one-if: harpoon.bot:66:22: TODO
   fs : (List String)
   f : String
   c = false : Bool
@@ -64,24 +63,25 @@ della riflessività, e il buco si chiude.
 
 @section{Lo spolvero}
 
+Lo spolvero si batte in Emacs stesso. Il file
+@tt{lisp/scalpello-harpoon-core.el} è una riga:
+
 @verbatim|{
-racket -l bottega/elisp -- core/harpoon.rkt scalpello-harpoon-core
+(bottega-require "../core/harpoon.bot" scalpello-harpoon-core)
 }|
 
-Il compilatore passa il modulo al kernel, lo stesso che controlla
-@tt{raco make}; se c'è un errore, o un @tt{TODO}, si ferma lì. Poi
-traduce ogni @tt{define} in una @tt{defun} e cancella due sole cose: gli
-argomenti di tipo, che a Emacs non servono, e i teoremi, che non
-calcolano. Non li butta: li scrive in testa al file, con il loro
-enunciato, perché chi apre il codice sappia che cosa è stato dimostrato
+Quando Emacs compila il file, @tt{bottega-require} passa il modulo al
+kernel di bottega, che è scritto anch'esso in Emacs Lisp; se c'è un
+errore, o un @tt{TODO}, la compilazione si ferma lì, alla riga del
+modulo. Poi traduce ogni @tt{define} in una @tt{defun} e cancella due
+sole cose: gli argomenti di tipo, che a Emacs non servono, e i teoremi,
+che non calcolano. Non li butta: restano, con il loro enunciato, accanto
+al nome del pezzo, perché chi lo usa sappia che cosa è stato dimostrato
 di lui.
 
 @(verbatim
-  (string-join
-   (for/list ([r (string-split (file->string compilato) "\n")]
-              #:when (regexp-match? #rx"^;;   " r))
-     (substring r 5))
-   "\n"))
+  (elisp-string "(require 'scalpello-harpoon-core)
+(mapconcat #'identity (get 'scalpello-harpoon-core 'bottega-theorems) \"\\n\")"))
 
 Le funzioni compilate parlano la lingua di Emacs: un numero è un intero,
 il vero e il falso sono @tt{t} e @tt{nil}, una lista di bottega è una
@@ -96,12 +96,13 @@ senza traduzioni.
 (scalpello-harpoon-core-slot "z.el" '("a.el" "b.el"))
 }|
 
-Il file compilato, @tt{lisp/scalpello-harpoon-core.el}, sta nel
-repository, perché Scalpello deve funzionare anche dove bottega non c'è.
-Il flake lo rigenera dalla bottega fissata nel suo @tt{flake.lock}, e
-quindi ne ricontrolla tutte le prove, poi lo confronta con quello scritto:
-se qualcuno cambiasse a mano il codice compilato, o il cartone senza
-ricompilarlo, il controllo fallirebbe.
+Nel repository non c'è codice compilato: c'è il cartone, e la riga che
+lo batte sul muro. Il pacchetto di Nix compila il file con la bottega
+fissata nel suo @tt{flake.lock}, e quindi ne ricontrolla tutte le prove;
+un file compilato si carica poi senza bottega. Dove nessuno l'ha
+compilato, Emacs controlla il modulo la prima volta che lo carica, e
+tiene ciò che ne è uscito: le volte dopo, finché il cartone non cambia,
+non lo controlla più.
 
 @section{Dal pezzo all'attrezzo}
 
@@ -111,7 +112,7 @@ ripetitiva del lavoro. È l'SDK, nella cartella @tt{sdk/}, e il capitolo
 @secref["comando"] lo insegna scrivendo un comando dall'inizio alla fine.
 Qui basta dire com'è fatto sotto.
 
-@tt{position.rkt} è il pavimento. @tt{(Pos n)} è un posto in un buffer di
+@tt{position.bot} è il pavimento. @tt{(Pos n)} è un posto in un buffer di
 @tt{n} caratteri, e porta dentro di sé la prova di non andare oltre la
 fine; una @tt{(Region n)} è una coppia di posizioni con la prova che sono
 in ordine. Lì stanno i teoremi fatti una volta per tutte (due posizioni si
@@ -119,14 +120,14 @@ possono sempre ordinare; l'inizio più l'ampiezza ridanno la fine) e gli
 attrezzi che danno una posizione senza chiederne altre, come @tt{within},
 che porta dentro il testo un numero qualunque.
 
-@tt{command.rkt} è la superficie: i luoghi con un nome, le modifiche, e
+@tt{command.bot} è la superficie: i luoghi con un nome, le modifiche, e
 il lavoro per eseguirle. Ciò che arriva al guscio è un @tt{Plan}, cioè
 una lista di ritocchi con la prova che nessuno tocca il tratto di un
 altro; un comando che non passa quel controllo non arriva a Emacs.
-@tt{fake-buffer.rkt} è il buffer finto su cui gli esempi diventano fatti, e
-@tt{keys.rkt} tiene le mappe, con la prova che i tasti non si urtano.
-Sopra, @tt{app.rkt} dà la forma di un'applicazione con un buffer suo, e
-@tt{session.rkt} il mondo finto in cui farla girare
+@tt{fake-buffer.bot} è il buffer finto su cui gli esempi diventano fatti, e
+@tt{keys.bot} tiene le mappe, con la prova che i tasti non si urtano.
+Sopra, @tt{app.bot} dà la forma di un'applicazione con un buffer suo, e
+@tt{session.bot} il mondo finto in cui farla girare
 (@secref["applicazione"]).
 
 Chi scrive un comando non vede quasi niente di tutto questo. È la regola

@@ -1,11 +1,11 @@
-#lang bottega
+;;; position.bot  -*- mode: bottega -*-
 ; The floor of the SDK: the positions of a buffer, and the regions.
 ;
 ; Emacs puts positions between characters and counts them from 1. Here they are counted from 0,
 ; as offsets from the start: (Pos n) is an offset in a buffer of n characters, holding the proof
 ; that it does not go past the end. The shell, in Emacs Lisp, adds (point-min) when it uses it.
 ;
-; Whoever writes commands hardly sees this module: they use the named places of command.rkt. Here
+; Whoever writes commands hardly sees this module: they use the named places of command.bot. Here
 ; are the proofs, done once, and the tools that give a position without asking for more.
 
 ; --- deciding: a boolean, and the proof of what it says ---

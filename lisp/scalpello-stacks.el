@@ -1,7 +1,7 @@
 ;;; scalpello-stacks.el --- Stacks on clusters: read, and change what is declared  -*- lexical-binding: t; -*-
 
 ;;; Commentary:
-;; The model is in core/stacks.rkt, in bottega: stacks, components,
+;; The model is in core/stacks.bot, in bottega: stacks, components,
 ;; declared and observed, the rules, the pledges, the capabilities of an
 ;; adapter.  Here is what touches the world, and is opaque to the model:
 ;;
@@ -309,7 +309,7 @@ Each stack is looked at on all the clusters together."
 (defun scalpello-stacks-change (repo cluster name new)
   "Declare in REPO that on CLUSTER the component NAME must be NEW.
 NEW is (IMAGE REPLICAS) or (IMAGE REASON-OF-THE-PAUSE).  The change is a
-plan written in bottega (core/stacks.rkt: changing): ask what is
+plan written in bottega (core/stacks.bot: changing): ask what is
 declared now, judge, write, read back what was written, and commit only
 if it is what was wanted; whatever fails after the writing began, undo
 it.  Here every step it asks is done with what Emacs has.  If the plan
@@ -323,7 +323,7 @@ message."
                                     cluster name (scalpello-plan-datum new)))
    (scalpello-stacks--change-services repo)))
 
-;;;; The page: every stack on every cluster (core/stacks-view.rkt)
+;;;; The page: every stack on every cluster (core/stacks-view.bot)
 
 (defcustom scalpello-stacks-repository nil
   "The repository that declares the stacks, the one ArgoCD reads.

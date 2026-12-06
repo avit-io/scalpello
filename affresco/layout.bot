@@ -1,5 +1,5 @@
-#lang bottega
-(require bottega/lib/text "app.rkt")
+;;; layout.bot  -*- mode: bottega -*-
+(require bottega/lib/text "app.bot")
 ; The layout: an application says what is on its page, and the SDK says where.
 ;
 ; There are three floors, and an application lives on the first.

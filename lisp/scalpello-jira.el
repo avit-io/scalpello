@@ -1,7 +1,7 @@
 ;;; scalpello-jira.el --- The issues, from Emacs  -*- lexical-binding: t; -*-
 
 ;;; Commentary:
-;; The application is in core/jira.rkt, in bottega: the statuses and the
+;; The application is in core/jira.bot, in bottega: the statuses and the
 ;; allowed transitions, the model, how it updates and how it is shown,
 ;; with its proved sessions.  Here is only what touches the world: the
 ;; two services the application calls, "jira/list" and "jira/move".

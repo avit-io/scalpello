@@ -1,7 +1,7 @@
 ;;; scalpello-asking.el --- The requests of the SDK, carried out by Emacs  -*- lexical-binding: t; -*-
 
 ;;; Commentary:
-;; sdk/request.rkt says what can be asked of Emacs; this file does it,
+;; sdk/request.bot says what can be asked of Emacs; this file does it,
 ;; once, for every application.  Each request is a few lines of what
 ;; Emacs already has: `directory-files', `insert-file-contents',
 ;; `write-region', `rename-file', `make-process', mail-utils and rfc2047
@@ -155,7 +155,7 @@ the status; REFUSE the reason, if nothing answered.  Tests replace it.")
       (error (funcall refuse (error-message-string err))))))
 
 (defun scalpello-asking--json (value)
-  "VALUE, as `json-parse-string' gives it, in the shape sdk/request.rkt describes.
+  "VALUE, as `json-parse-string' gives it, in the shape sdk/request.bot describes.
 Every compound value carries its tag, so that nothing is ambiguous; the
 members of an object keep their order."
   (cond ((stringp value) value)
@@ -191,7 +191,7 @@ members of an object keep their order."
 (defvar scalpello-asking--counter 0 "For fresh names that do not clash.")
 
 (defun scalpello-asking (roots r give refuse)
-  "Carry out R, a request of sdk/request.rkt, inside ROOTS.
+  "Carry out R, a request of sdk/request.bot, inside ROOTS.
 GIVE is called with the answer as a Lisp value, REFUSE with a reason.
 Return nil if R is not one of the requests carried out here."
   (let ((file (lambda (place) (scalpello-asking--place roots place))))

@@ -1,7 +1,7 @@
-#lang bottega
-(require bottega/lib/text "../sdk/position.rkt" "../sdk/datum.rkt" "../sdk/request.rkt" "../mestica/plan.rkt" "../affresco/app.rkt" "../mestica/boundary.rkt"
-         "../affresco/layout.rkt" "../affresco/session.rkt")
-; The issues, from Emacs: the first application written on the layer of affresco/app.rkt.
+;;; jira.bot  -*- mode: bottega -*-
+(require bottega/lib/text "../sdk/position.bot" "../sdk/datum.bot" "../sdk/request.bot" "../mestica/plan.bot" "../affresco/app.bot" "../mestica/boundary.bot"
+         "../affresco/layout.bot" "../affresco/session.bot")
+; The issues, from Emacs: the first application written on the layer of affresco/app.bot.
 ; A list of issues; RET opens one, s moves it to another status, g reloads.
 ; There is no network here: the shell offers two services, "jira/list" and "jira/move", and
 ; who answers them (a real Jira, or a fake one) cannot be seen from here.

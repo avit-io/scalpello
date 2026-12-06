@@ -1,5 +1,5 @@
-#lang bottega
-(require bottega/lib/text "position.rkt" "command.rkt")
+;;; fake-buffer.bot  -*- mode: bottega -*-
+(require bottega/lib/text "position.bot" "command.bot")
 ; The fake buffer: trying a command without Emacs.
 ;
 ; (run-on command "hello |world|") runs the command on a text written by hand and returns the

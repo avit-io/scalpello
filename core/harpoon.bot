@@ -1,4 +1,4 @@
-#lang bottega
+;;; harpoon.bot  -*- mode: bottega -*-
 (require bottega/lib/text)
 
 ; The core of the harpoon: a few files per project, no duplicates, in the order they arrived.

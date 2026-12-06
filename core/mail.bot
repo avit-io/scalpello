@@ -1,13 +1,13 @@
-#lang bottega
-(require bottega/lib/text "../sdk/datum.rkt" "../sdk/request.rkt" "../mestica/plan.rkt"
-         "../mestica/emacs.rkt" "../mestica/maildir.rkt" "../mestica/remote.rkt"
-         "../affresco/app.rkt" "../affresco/layout.rkt" "../affresco/session.rkt")
+;;; mail.bot  -*- mode: bottega -*-
+(require bottega/lib/text "../sdk/datum.bot" "../sdk/request.bot" "../mestica/plan.bot"
+         "../mestica/emacs.bot" "../mestica/maildir.bot" "../mestica/remote.bot"
+         "../affresco/app.bot" "../affresco/layout.bot" "../affresco/session.bot")
 ; Mail: the letters that arrived, and the drafts.
 ;
 ; Everything here is a plan on the requests of the SDK: files inside the root of the mail, the
 ; program that synchronizes (mbsync, run by Emacs), a letter read and written as Emacs reads and
 ; writes it, the buffer where a person writes a long text. The Maildir is worked in
-; mestica/maildir.rkt. The shell only says where the root is.
+; mestica/maildir.bot. The shell only says where the root is.
 ;
 ; Some things cannot be taken back. Archiving moves a file and looks for it where it went; nothing
 ; is ever deleted, and no request could. A letter is sent only after a question that only a

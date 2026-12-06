@@ -1,7 +1,7 @@
 ;;; scalpello-commands.el --- The commands written on the SDK, as Emacs commands  -*- lexical-binding: t; -*-
 
 ;;; Commentary:
-;; The real commands are in core/commands.rkt, in bottega, each with its
+;; The real commands are in core/commands.bot, in bottega, each with its
 ;; proved examples; from there they are compiled to
 ;; scalpello-commands-core.el.  Here each one only gets the clothes Emacs
 ;; needs: a name to call with M-x or to bind to a key, and the way to ask
@@ -13,7 +13,7 @@
 ;; line from the minibuffer.
 ;;
 ;; A library: loading it only defines the commands; the keys are in
-;; scalpello-keys.el (and, proved coherent, in sdk/keys.rkt).
+;; scalpello-keys.el (and, proved coherent, in sdk/keys.bot).
 
 ;;; Code:
 

@@ -1,13 +1,13 @@
 ;;; scalpello-app.el --- The shell of the applications  -*- lexical-binding: t; -*-
 
 ;;; Commentary:
-;; An application written in bottega (affresco/app.rkt) is made of data and
+;; An application written in bottega (affresco/app.bot) is made of data and
 ;; pure functions: a model, how a message changes it, how it is shown.
 ;; This file is its shell, one for all applications: it gives it a
 ;; buffer, paints the page it describes, turns its keys into messages,
 ;; carries out its plans and brings back what they end with.
 ;;
-;; The page arrives already laid out (affresco/layout.rkt): lines made of
+;; The page arrives already laid out (affresco/layout.bot): lines made of
 ;; spans, each span with a tone.  Where things go was decided there, and
 ;; proved there on examples; the shell adds no space and moves nothing.
 ;; What it decides is the look: `scalpello-app-tone-faces' says which
@@ -30,7 +30,7 @@
 ;; with one of its choices.  Whoever uses only these three can do
 ;; nothing a person could not.
 ;;
-;; A plan (mestica/plan.rkt) is data too, followed by scalpello-plan.el:
+;; A plan (mestica/plan.bot) is data too, followed by scalpello-plan.el:
 ;; the shell asks Emacs only what the plan asks, a service or a
 ;; question in the minibuffer.
 ;;
@@ -77,7 +77,7 @@ only a person may answer it.")
     (bad . error)
     (muted . shadow))
   "The face of each tone, for every application.
-An application says what a piece of text means (affresco/app.rkt: Tone);
+An application says what a piece of text means (affresco/app.bot: Tone);
 this table says how that looks.  The faces named here are the ones the
 Ocra theme colours as outcomes."
   :type '(alist :key-type symbol :value-type (choice face (const nil)))

@@ -1,5 +1,5 @@
-#lang bottega
-(require bottega/lib/text "../sdk/command.rkt" "../sdk/fake-buffer.rkt")
+;;; commands.bot  -*- mode: bottega -*-
+(require bottega/lib/text "../sdk/command.bot" "../sdk/fake-buffer.bot")
 ; Scalpello's commands written on the SDK. Each one is a list of edits, and below it has its
 ; examples: facts the kernel checks by running the command on a fake buffer.
 

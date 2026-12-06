@@ -115,7 +115,7 @@ riportati dentro. Né che Emacs esegua le modifiche come dice: lo fa lui,
 dentro un'unica modifica annullabile. Che il buffer finto e quello vero
 diano lo stesso testo è provato, sui casi dei test.
 
-Le richieste che si possono fare a Emacs (@tt{sdk/request.rkt}) danno
+Le richieste che si possono fare a Emacs (@tt{sdk/request.bot}) danno
 garanzie per assenza, che non c'è bisogno di dimostrare: nessuna cancella un
 file, nessuna passa una riga a una shell (un programma riceve i suoi
 argomenti come lista), e un file è sempre un luogo dentro una radice data

@@ -28,7 +28,7 @@
 ;;               the mail      C-z m     scalpello-mail
 ;;
 ;; This is the only module that touches the global map.  The same map is
-;; written, and proved free of clashes, in sdk/keys.rkt; a test checks
+;; written, and proved free of clashes, in sdk/keys.bot; a test checks
 ;; that the two agree.
 ;;
 ;; For beginners: a "keymap" is a table from keys to commands.  The
@@ -71,10 +71,10 @@
   "r" #'scalpello-bench-recipe
   "R" #'recompile
   "q" #'scalpello-bench-notebook
-  ;; commands written on the SDK, in bottega (core/commands.rkt)
+  ;; commands written on the SDK, in bottega (core/commands.bot)
   "(" #'scalpello-wrap
   ";" #'scalpello-comment-line
-  ;; applications written on the SDK (core/jira.rkt, core/limes.rkt)
+  ;; applications written on the SDK (core/jira.bot, core/limes.bot)
   "i" #'scalpello-jira
   "w" #'scalpello-limes
   "k" #'scalpello-stacks

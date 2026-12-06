@@ -1,6 +1,6 @@
-#lang bottega
-(require bottega/lib/text "../sdk/datum.rkt" "../sdk/request.rkt" "plan.rkt")
-; Asking Emacs, with types: every request of sdk/request.rkt as a plan whose value has the type
+;;; emacs.bot  -*- mode: bottega -*-
+(require bottega/lib/text "../sdk/datum.bot" "../sdk/request.bot" "plan.bot")
+; Asking Emacs, with types: every request of sdk/request.bot as a plan whose value has the type
 ; of its answer. An application writes (text-in p), not (ask (read-file p)) and a reading of the
 ; datum: the reading is here, once.
 

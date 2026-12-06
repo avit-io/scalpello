@@ -1,5 +1,5 @@
-#lang bottega
-(require bottega/lib/text "../sdk/datum.rkt" "../sdk/request.rkt" "../mestica/plan.rkt")
+;;; app.bot  -*- mode: bottega -*-
+(require bottega/lib/text "../sdk/datum.bot" "../sdk/request.bot" "../mestica/plan.bot")
 ; The fresco: the shape of a program that has a buffer of its own.
 ;
 ; A fresco is painted on a wall that was there before it, and with what the workshop has ready.

@@ -1,5 +1,5 @@
-#lang bottega
-(require "../sdk/datum.rkt")
+;;; boundary.bot  -*- mode: bottega -*-
+(require "../sdk/datum.bot")
 ; The boundary: from the data of the world to the values of a model.
 ;
 ; (A mestica, in the workshop, is a colour already worked and kept ready in its pot: not what the

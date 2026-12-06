@@ -59,6 +59,32 @@ In that case package.el downloads nothing.")
 ;; start all the same and say what is missing.
 (setq use-package-always-ensure (not scalpello-packages-from-nix))
 
+;;;; bottega: the modules in sdk/, mestica/, affresco/ and core/
+
+;; Those modules are written in bottega.  A file like
+;; lisp/scalpello-harpoon-core.el is one line, `bottega-require': it
+;; checks the module with bottega's kernel and makes its defines Emacs
+;; Lisp functions.  Compiled (the Nix package compiles them) the file
+;; loads without bottega; bottega is there all the same, beside lisp/,
+;; for editing a module.  In a clone it is a clone of bottega beside this
+;; one, or package.el fetches it from git.
+(defvar scalpello-dir)                  ; init.el's
+
+(defconst scalpello-bottega-lisp
+  (seq-find #'file-directory-p
+            (list (expand-file-name "bottega/lisp" scalpello-dir)
+                  (expand-file-name "../bottega/lisp" scalpello-dir)))
+  "Where bottega's Emacs Lisp is, beside the configuration; nil if not.")
+
+(cond (scalpello-bottega-lisp (add-to-list 'load-path scalpello-bottega-lisp))
+      ((or scalpello-packages-from-nix (locate-library "bottega")))
+      (t (package-vc-install '(bottega :url "https://github.com/avit-io/bottega"
+                                       :branch "toelisp" :lisp-dir "lisp"))))
+
+;; What bottega-require makes of a module not compiled is kept with the
+;; state, as the rest: it is checked once.
+(defvar bottega-cache-directory (scalpello-state "bottega/"))
+
 ;;;; Memory after startup
 
 ;; `lambda' makes a function with no name, as in Racket.

@@ -3,14 +3,15 @@
 EMACS  ?= emacs
 RACKET ?= racket
 RACO   ?= raco
-# bottega, to compile the modules written in it (sdk/, mestica/, affresco/, core/) to Emacs Lisp.
-# In nix develop it is the one of flake.lock; without Nix, a clone alongside, at the revision
-# flake.lock names.
+# bottega, which checks the modules written in it (sdk/, mestica/, affresco/, core/) and compiles
+# them to Emacs Lisp, from Emacs Lisp: its lisp/ goes on the load-path. In nix develop it is the one
+# of flake.lock; without Nix, a clone alongside, at the revision flake.lock names.
 BOTTEGA ?= ../bottega
 # Ocra, from that bottega: the site takes its colours; without it, Scribble's style.
 OCRA   ?= $(BOTTEGA)/ocra/main.rkt
 
-# The modules written in bottega and compiled: not to be touched by hand (make core).
+# The files that bring the modules written in bottega into Emacs Lisp, one line each
+# (bottega-require): compiling them checks the modules (make core).
 #   sdk/       what Emacs has to offer, as types
 #   mestica/   what Emacs does not have, worked from that
 #   affresco/  the shape of an application and of its page
@@ -29,26 +30,31 @@ LIBRARIES = $(COMPILED) lisp/scalpello-sdk.el lisp/scalpello-commands.el lisp/sc
 
 .PHONY: test test-lisp test-go compile site logo ocra core roundtrip clean
 
+# bottega compiled: interpreted, its kernel would be many times slower. In nix develop it already is.
+BOTTEGA_ELC = $(BOTTEGA)/lisp/bottega.elc
+$(BOTTEGA_ELC): $(wildcard $(BOTTEGA)/lisp/bottega*.el)
+	$(EMACS) --batch -Q -L $(BOTTEGA)/lisp -f batch-byte-compile $^
+
 test: test-lisp test-go
 
-test-lisp:
-	$(EMACS) --batch -Q -L lisp -L roundtrip -l test/scalpello-test.el -f ert-run-tests-batch-and-exit
+test-lisp: $(BOTTEGA_ELC)
+	$(EMACS) --batch -Q -L lisp -L roundtrip -L $(BOTTEGA)/lisp -l test/scalpello-test.el -f ert-run-tests-batch-and-exit
 
 test-go:
 	go vet ./...
 	go test ./...
 
 # The house libraries only: the other modules want the external packages.
-compile:
-	$(EMACS) --batch -Q -L lisp --eval '(setq byte-compile-error-on-warn t)' \
+compile: $(BOTTEGA_ELC)
+	$(EMACS) --batch -Q -L lisp -L $(BOTTEGA)/lisp --eval '(setq byte-compile-error-on-warn t)' \
 	  -f batch-byte-compile $(LIBRARIES)
 	rm -f lisp/*.elc
 
 # The site; every Emacs Lisp example is evaluated while it is built.
-site:
+site: $(BOTTEGA_ELC)
 	mkdir -p _build
 	if [ -f $(OCRA) ]; then $(RACKET) $(OCRA) css > _build/ocra.css; else : > _build/ocra.css; fi
-	$(RACO) scribble --htmls ++style _build/ocra.css ++style doc/style.css \
+	BOTTEGA=$(abspath $(BOTTEGA)) $(RACO) scribble --htmls ++style _build/ocra.css ++style doc/style.css \
 	  --dest _build doc/scalpello.scrbl
 	@echo "Open _build/scalpello/index.html"
 
@@ -59,25 +65,15 @@ logo:
 ocra:
 	$(RACKET) tools/ocra-emacs.rkt $(OCRA) > lisp/scalpello-ocra-colors.eld
 
-# Every module in bottega: the kernel checks its proofs, then it becomes Emacs Lisp.
-#   sdk/NAME.rkt       → lisp/scalpello-sdk-NAME.el
-#   mestica/NAME.rkt   → lisp/scalpello-mestica-NAME.el
-#   affresco/NAME.rkt  → lisp/scalpello-affresco-NAME.el
-#   core/NAME.rkt      → lisp/scalpello-NAME-core.el
-BOTTEGA_RACKET = PLTCOLLECTS="$(abspath $(BOTTEGA)):" $(RACKET) -l bottega/elisp --
-core:
-	for m in $(SDK); do \
-	  $(BOTTEGA_RACKET) sdk/$$m.rkt scalpello-sdk-$$m > lisp/scalpello-sdk-$$m.el || exit 1; \
-	done
-	for m in $(MESTICA); do \
-	  $(BOTTEGA_RACKET) mestica/$$m.rkt scalpello-mestica-$$m > lisp/scalpello-mestica-$$m.el || exit 1; \
-	done
-	for m in $(AFFRESCO); do \
-	  $(BOTTEGA_RACKET) affresco/$$m.rkt scalpello-affresco-$$m > lisp/scalpello-affresco-$$m.el || exit 1; \
-	done
-	for m in $(ON_TOP); do \
-	  $(BOTTEGA_RACKET) core/$$m.rkt scalpello-$$m-core > lisp/scalpello-$$m-core.el || exit 1; \
-	done
+# Every module in bottega: the kernel checks its proofs while the file that requires it compiles.
+#   sdk/NAME.bot       ← lisp/scalpello-sdk-NAME.el
+#   mestica/NAME.bot   ← lisp/scalpello-mestica-NAME.el
+#   affresco/NAME.bot  ← lisp/scalpello-affresco-NAME.el
+#   core/NAME.bot      ← lisp/scalpello-NAME-core.el
+core: $(BOTTEGA_ELC)
+	$(EMACS) --batch -Q -L lisp -L $(BOTTEGA)/lisp --eval '(setq byte-compile-error-on-warn t)' \
+	  -f batch-byte-compile $(COMPILED)
+	rm -f lisp/*.elc
 
 # On real clusters, made by kind (needs docker): the stacks loop, and Limes at a real edge.
 # On pretend clusters and with a pretend Prometheus they run in make test.

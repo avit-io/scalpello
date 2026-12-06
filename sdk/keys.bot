@@ -1,4 +1,4 @@
-#lang bottega
+;;; keys.bot  -*- mode: bottega -*-
 (require bottega/lib/text)
 ; Keys, sequences, keymaps.
 ;
@@ -141,12 +141,12 @@
          (bind (cz "u") "vundo")
          (bind (cz "g") "magit-status")
          (bind (cz "b") "consult-buffer")
-         (bind (cz "(") "scalpello-wrap")            ; written on the SDK: core/commands.rkt
+         (bind (cz "(") "scalpello-wrap")            ; written on the SDK: core/commands.bot
          (bind (cz ";") "scalpello-comment-line")
          (bind (cz "k") "scalpello-stacks")              ; the stacks on every cluster
-         (bind (cz "w") "scalpello-limes")           ; the watch: core/limes.rkt
-         (bind (cz "i") "scalpello-jira")               ; an application: core/jira.rkt
-         (bind (cz "m") "scalpello-mail")               ; the mail: core/mail.rkt
+         (bind (cz "w") "scalpello-limes")           ; the watch: core/limes.bot
+         (bind (cz "i") "scalpello-jira")               ; an application: core/jira.bot
+         (bind (cz "m") "scalpello-mail")               ; the mail: core/mail.bot
          (bind (:: (meta "1") nil) "scalpello-harpoon-go-1")
          (bind (:: (meta "2") nil) "scalpello-harpoon-go-2")
          (bind (:: (meta "3") nil) "scalpello-harpoon-go-3")

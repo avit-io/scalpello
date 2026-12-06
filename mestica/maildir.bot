@@ -1,5 +1,5 @@
-#lang bottega
-(require bottega/lib/text "../sdk/datum.rkt" "../sdk/request.rkt" "plan.rkt" "emacs.rkt")
+;;; maildir.bot  -*- mode: bottega -*-
+(require bottega/lib/text "../sdk/datum.bot" "../sdk/request.bot" "plan.bot" "emacs.bot")
 ; Maildir: letters as files, worked from what Emacs offers on files.
 ;
 ; Emacs reads and renames files; it has no word for a Maildir. This is that word. A folder has
@@ -8,7 +8,7 @@
 ; alphabet: S is seen, D draft, R replied, F flagged. The id of a letter is its name without that
 ; ending, so that it does not change when a flag does.
 ;
-; Nothing here deletes, because nothing in sdk/request.rkt can: a letter only moves, within the
+; Nothing here deletes, because nothing in sdk/request.bot can: a letter only moves, within the
 ; root of the mail.
 
 ; A letter where it is kept: the folder (names from the root), new or cur, the name of its file.

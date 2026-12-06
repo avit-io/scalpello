@@ -1,6 +1,6 @@
 #lang scribble/manual
 @(require racket/runtime-path "common.rkt" "elisp.rkt")
-@(define-runtime-path comandi "../core/commands.rkt")
+@(define-runtime-path comandi "../core/commands.bot")
 
 @title[#:tag "comando"]{Il primo comando}
 
@@ -137,7 +137,7 @@ sola per @key{C-/}, che le annulla tutte insieme.
 
 I tasti di Scalpello sono scritti due volte: in
 @tt{lisp/scalpello-keys.el}, dove Emacs li legge, e in
-@tt{sdk/keys.rkt}, dove sono una lista di legami con la prova che
+@tt{sdk/keys.bot}, dove sono una lista di legami con la prova che
 nessuna sequenza è il principio di un'altra. La prova non la scrive
 nessuno: si aggiunge una riga alla lista,
 
@@ -203,7 +203,7 @@ ragione, e la scrive come prova.
 @section{Gli altri comandi}
 
 Con le stesse poche parole sono scritti gli altri comandi di
-@tt{core/commands.rkt}, ciascuno con i suoi esempi.
+@tt{core/commands.bot}, ciascuno con i suoi esempi.
 
 @(excerpt comandi "others")
 
@@ -234,10 +234,10 @@ però, si dimostrano tutti.
         se il kernel è d'accordo.}
 
   @item{Si leghi @tt{quote-region} a @key{C-z "} nella mappa di
-        @tt{sdk/keys.rkt}, e poi, per vedere l'errore, a
+        @tt{sdk/keys.bot}, e poi, per vedere l'errore, a
         @key{C-z p}.}
 
-  @item{In @tt{sdk/command.rkt} si cerchi @tt{goes-first?}, che decide
+  @item{In @tt{sdk/command.bot} si cerchi @tt{goes-first?}, che decide
         l'ordine in cui il guscio esegue i ritocchi. Perché, a pari
         inizio, chi toglie un tratto va prima di chi inserisce? Si
         scriva l'esempio che lo mostra.}]

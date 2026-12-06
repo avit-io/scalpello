@@ -15,7 +15,7 @@
 ;;   - checkout is paused on one cluster: the other holds, no warning
 ;;   - checkout is paused on both: the change is allowed, and the stack warns
 ;;     that it no longer undertakes to sell
-;;   - twice along the way the page of the stacks (core/stacks-view.rkt) is
+;;   - twice along the way the page of the stacks (core/stacks-view.bot) is
 ;;     opened, and must say the same; once it stays open while git changes
 ;;     and a cluster catches up, and must follow with no key pressed: told
 ;;     by the files, and then by the cluster

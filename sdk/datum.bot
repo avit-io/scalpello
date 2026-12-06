@@ -1,4 +1,4 @@
-#lang bottega
+;;; datum.bot  -*- mode: bottega -*-
 (require bottega/lib/text)
 ; What Emacs speaks: Lisp data.
 ;

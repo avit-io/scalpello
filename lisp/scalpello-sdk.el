@@ -15,7 +15,7 @@
 ;;   bottom towards the top, or with the reason why it cannot be done;
 ;;   and carries them out.
 ;;
-;; The fake buffer bottega tries commands on (sdk/fake-buffer.rkt) uses
+;; The fake buffer bottega tries commands on (sdk/fake-buffer.bot) uses
 ;; the same `execute' of the core: what is proved there on an example is
 ;; what runs here.  The tests check that the two agree.
 ;;

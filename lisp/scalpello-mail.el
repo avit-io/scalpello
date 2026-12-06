@@ -1,8 +1,8 @@
 ;;; scalpello-mail.el --- Mail, on a Maildir  -*- lexical-binding: t; -*-
 
 ;;; Commentary:
-;; The mail (core/mail.rkt) is written entirely as plans on the requests
-;; of the SDK, and the Maildir is worked in mestica/maildir.rkt.  What is
+;; The mail (core/mail.bot) is written entirely as plans on the requests
+;; of the SDK, and the Maildir is worked in mestica/maildir.bot.  What is
 ;; left here is to say where things are: the directory of the Maildir
 ;; (the root "mail", the only place its files may be), the names of its
 ;; folders, the program that synchronizes, the address drafts are from.

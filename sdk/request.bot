@@ -1,5 +1,5 @@
-#lang bottega
-(require bottega/lib/text "datum.rkt")
+;;; request.bot  -*- mode: bottega -*-
+(require bottega/lib/text "datum.bot")
 ; What can be asked of Emacs, and what it answers.
 ;
 ; Each request is something Emacs already does: the minibuffer, a file, a process, a letter. The
@@ -8,7 +8,7 @@
 ; no request that deletes a file, nor one that hands a line to a shell, and a file is always a
 ; place inside a root the application was given when it started.
 ;
-; The answer arrives as a Datum (sdk/datum.rkt), or as the error Emacs signalled instead (a
+; The answer arrives as a Datum (sdk/datum.bot), or as the error Emacs signalled instead (a
 ; process that exits badly, a file that is not there, C-g).
 
 ; A place: a root, named when the application starts (the shell knows its directory), and the

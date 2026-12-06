@@ -244,7 +244,7 @@ alla luce degli attriti annotati nel frattempo.
    risposte. Ogni programma del genere rischia di reinventare lo stesso
    giro, e bottega, che è totale e pura, quel giro non lo può fare.}
  #:choice @elem{Un'applicazione è un modello, dei messaggi, @tt{update}
-   e @tt{render} (@tt{affresco/app.rkt}). Richieste, schermo e risposte sono
+   e @tt{render} (@tt{affresco/app.bot}). Richieste, schermo e risposte sono
    dati; un guscio solo, in Emacs Lisp, li esegue per tutte. L'SDK è un
    tramite verso ciò che Emacs ha già (minibuffer, messaggi, movimento,
    rete) e non lo rifà. Le richieste portano un'etichetta invece di una
@@ -294,7 +294,7 @@ alla luce degli attriti annotati nel frattempo.
    arrivano dal mondo le colonne saltavano.}
  #:choice @elem{Tre piani. L'applicazione scrive @emph{componenti}
    (intestazione, nota, tabella con dettagli) fatti di celle con un tono.
-   La @emph{geometria} è dell'SDK, in bottega (@tt{affresco/layout.rkt}): la
+   La @emph{geometria} è dell'SDK, in bottega (@tt{affresco/layout.bot}): la
    larghezza di una colonna è quella della sua cella più larga. La
    @emph{pittura} è di Emacs: una tabella da tono a faccia, uguale per
    tutte. Il layout è ortogonale alla forma di Elm: cambia ciò che
@@ -398,7 +398,7 @@ alla luce degli attriti annotati nel frattempo.
    stava spostando). Il cambio di un'opera, invece, era una sequenza
    scritta in Emacs Lisp: giudicare, scrivere, rileggere, fare il commit.
    Di nessuna delle due cose si poteva dire niente in bottega.}
- #:choice @elem{Un piano solo, in @tt{mestica/plan.rkt}, con cinque
+ #:choice @elem{Un piano solo, in @tt{mestica/plan.bot}, con cinque
    costruttori: @tt{ret}, @tt{fail}, @tt{ask}, @tt{bind}, @tt{recover}. Il
    seguito di una risposta è una funzione di bottega, che il backend porta
    in Emacs come chiusura (@secref["piano"]). Un'applicazione restituisce
@@ -479,7 +479,7 @@ alla luce degli attriti annotati nel frattempo.
    (elencare, leggere, scrivere, spostare dentro una radice), un buffer da
    scrivere, un nome nuovo, un programma con i suoi argomenti, una lettera
    letta, composta, spedita, il minibuffer. Ogni risposta si legge in un
-   valore con un tipo, una volta, in @tt{sdk/} e @tt{mestica/emacs.rkt}. Il
+   valore con un tipo, una volta, in @tt{sdk/} e @tt{mestica/emacs.bot}. Il
    lavorato sta in @tt{mestica/} (la Maildir); il guscio delle richieste,
    @tt{lisp/scalpello-asking.el}, è uno per tutti. La posta è passata per
    prima: il suo guscio è sceso a 49 righe, di cui 28 di codice, e dice
@@ -518,3 +518,32 @@ alla luce degli attriti annotati nel frattempo.
    erano non dipingono niente; trentuno dipingono una volta. Le letture
    provocate dagli eventi restano, e costano: seguire un evento alla volta,
    con ciò che l'evento dice, è il passo che resta per le app.}]
+
+@decision[#:number 26
+ #:title "bottega in Emacs Lisp, e nessun file generato"
+ #:status "provvisoria"
+ #:context @elem{bottega serviva a Scalpello e a nient'altro, ma stava in
+   Racket: ogni modulo passava da @tt{racket -l bottega/elisp}, che scriveva
+   un file @tt{lisp/scalpello-*-core.el} da versionare, e il flake lo
+   rigenerava per vedere che fosse lo stesso. Ventitré file, più di
+   dodicimila righe, che nessuno doveva toccare; e un modulo si controllava
+   solo fuori dall'editor che lo usa.}
+ #:choice @elem{Il nucleo di bottega e il suo backend sono portati in Emacs
+   Lisp (nel ramo @tt{toelisp} di bottega), forma per forma: sui ventitré
+   moduli i due backend scrivono gli stessi file, byte per byte. I moduli
+   diventano file @tt{.bot}, con la stessa sintassi, e ogni file generato
+   diventa una riga, @tt{(bottega-require "../core/harpoon.bot"
+   scalpello-harpoon-core)}: il kernel controlla il modulo quando il file si
+   compila, e la forma diventa le stesse @tt{defun}. Compilato, il file si
+   carica senza bottega; non compilato, si controlla la prima volta e si
+   tiene ciò che ne esce.}
+ #:alternatives @elem{@bold{Tenere Racket}, e i file generati: funziona, ma
+   due linguaggi per un pezzo solo, e un passo a mano tra il cartone e il
+   muro. @bold{Generare i file con Emacs invece che con Racket}: toglie
+   Racket dalla catena, non i file.}
+ #:consequences @elem{Racket resta per Ocra e per questo sito. Il pacchetto
+   di Nix compila i file dei moduli mentre si costruisce: una prova rotta
+   ferma il build, alla sua riga. In un clone senza Nix serve bottega
+   accanto, o package.el lo prende; la prima partenza controlla ciò che
+   carica. In un buffer @tt{.bot} gli errori e i @tt{TODO} arrivano da
+   flymake mentre si scrive.}]

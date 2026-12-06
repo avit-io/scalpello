@@ -13,7 +13,7 @@
 ;; its core.  The lists live in a `lisp-data' file you can read by hand.
 ;;
 ;; The core -- what adding a file means, where a file sits -- is not
-;; written here: it is in core/harpoon.rkt, in bottega, together with the
+;; written here: it is in core/harpoon.bot, in bottega, together with the
 ;; theorems about it (for instance, that the harpoon never grows by more
 ;; than one slot).  bottega checks it and compiles it to
 ;; scalpello-harpoon-core.el; this file does the rest: opening files,
@@ -41,7 +41,7 @@
 (require 'project)
 (require 'seq)
 (require 'subr-x)
-(require 'scalpello-harpoon-core)     ; compiled from core/harpoon.rkt
+(require 'scalpello-harpoon-core)     ; compiled from core/harpoon.bot
 
 (defgroup scalpello-harpoon nil
   "Quick jumps among a few files per project."
