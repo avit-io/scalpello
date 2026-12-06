@@ -1,0 +1,5 @@
+# What every page of the site shares: the language, the stylesheets, the macros.
+#+language: it
+#+options: toc:1 num:nil author:nil date:nil html-postamble:nil html-preamble:nil
+#+html_head: <link rel="stylesheet" href="ocra.css"><link rel="stylesheet" href="style.css">
+#+macro: key @@html:<kbd>$1</kbd>@@

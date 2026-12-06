@@ -1,0 +1,23 @@
+/* The page in Ocra's terms: ocra.css gives the variables, here the org export gets its shape. */
+body { max-width: 46em; margin: 0 auto; padding: var(--space-10) var(--space-4); }
+h1.title { font-family: var(--font-display); font-size: 2.4em; text-align: left; }
+h2 { margin-top: var(--space-10); font-size: 1.35em; }
+code, kbd, .src { font-family: var(--font-mono); font-size: 0.85em; }
+code { background: var(--surface-sunken); padding: 0 0.2em; }
+kbd { border: 1px solid var(--ink-muted); border-radius: var(--radius-1); padding: 0 0.3em; }
+a { color: var(--syn-apply); }
+.decisione dl { margin: var(--space-2) 0 0; }
+.decisione dt { font-style: italic; float: left; margin-right: 0.4em; }
+.decisione dt::after { content: "."; }
+.decisione dd { margin: 0 0 var(--space-2); }
+.stato { color: var(--ink-muted); font-style: italic; }
+.stato-provvisoria { color: var(--syn-special); }
+/* the decisions of the page, at the side, as Scribble shows them */
+#table-of-contents { position: fixed; top: 0; left: 0; bottom: 0; width: 15em; overflow-y: auto;
+  background: var(--surface-lead); padding: var(--space-4); font: 400 13px/1.4 var(--font-sans); }
+#table-of-contents h2 { font-size: 0.8em; letter-spacing: 0.12em; text-transform: uppercase; margin: 0 0 var(--space-2); }
+#table-of-contents ul { list-style: none; padding: 0; margin: 0; }
+#table-of-contents li { margin: 0 0 var(--space-2); }
+#table-of-contents a { color: var(--ink); text-decoration: none; }
+@media (min-width: 70em) { body { margin-left: 18em; } }
+@media (max-width: 70em) { #table-of-contents { position: static; width: auto; } }

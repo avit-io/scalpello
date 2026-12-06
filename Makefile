@@ -26,7 +26,7 @@ LIBRARIES = $(COMPILED) lisp/scalpello-sdk.el lisp/scalpello-commands.el lisp/sc
             lisp/scalpello-mcp.el lisp/scalpello-harpoon.el lisp/scalpello-tavole.el \
             lisp/scalpello-tmux.el lisp/scalpello-ocra.el lisp/scalpello-bench.el
 
-.PHONY: test test-lisp test-go compile site logo ocra core roundtrip clean
+.PHONY: site-org test test-lisp test-go compile site logo ocra core roundtrip clean
 
 # bottega compiled: interpreted, its kernel would be many times slower. In nix develop it already is.
 BOTTEGA_ELC = $(BOTTEGA)/lisp/bottega.elc
@@ -55,6 +55,11 @@ site: $(BOTTEGA_ELC)
 	BOTTEGA=$(abspath $(BOTTEGA)) $(RACO) scribble --htmls ++style _build/ocra.css ++style doc/style.css \
 	  --dest _build doc/scalpello.scrbl
 	@echo "Open _build/scalpello/index.html"
+
+# The pilot in org (branch org-decisioni): the decisions, exported by Emacs, in _build/org.
+site-org:
+	$(EMACS) --batch -Q -L $(BOTTEGA)/lisp -l doc-org/publish.el -f scalpello-site-publish
+	@echo "Open _build/org/decisioni.html"
 
 logo:
 	$(EMACS) --batch -Q -l tools/logo.el > logo.svg
