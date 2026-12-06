@@ -19,7 +19,7 @@
 ;;
 ;;   apps     the applications that can be opened, and those open now
 ;;   open     open one of them
-;;   look     what is seen in one: rows, their keys, the question
+;;   look     what is seen in one: its text, rows, their keys, the question
 ;;   press    a key, on a row
 ;;   answer   the question that waits
 ;;   wait     until the page changes (Emacs says when; no polling)
@@ -71,6 +71,7 @@ that returns the buffer.  Scalpello's own are all tavole now."
     `((buffer . ,(buffer-name buffer))
       (version . ,(buffer-local-value 'scalpello-mcp--version buffer))
       (title . ,(funcall or-null (plist-get seen :title)))
+      (text . ,(scalpello-affresco-app-page-text (buffer-local-value 'scalpello-app--page buffer)))
       (rows . ,(vconcat (mapcar (lambda (row)
                                   `((id . ,(nth 0 row)) (text . ,(nth 1 row))
                                     (keys . ,(scalpello-mcp--keys (nth 2 row)))))
@@ -149,7 +150,7 @@ that returns the buffer.  Scalpello's own are all tavole now."
      (description . "Open an application, and see its page. The page may still be reading: see wait.")
      (inputSchema . ,(scalpello-mcp--schema '("app" "the name, from apps" t))))
    `((name . "look")
-     (description . ,(concat "What is seen in an application: the title, the rows with their id and "
+     (description . ,(concat "What is seen in an application: the title, the whole text, the rows with their id and "
                              "the keys that hold on each, the keys that hold anywhere, the last word "
                              "said, and the question that waits for an answer, if any."))
      (inputSchema . ,(scalpello-mcp--schema '("buffer" "the buffer of the application" t))))

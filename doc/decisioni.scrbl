@@ -607,3 +607,79 @@ alla luce degli attriti annotati nel frattempo.
  #:consequences @elem{Il pacchetto non ha più bisogno di Racket per
    costruirsi; lo mette nel @tt{PATH} solo per racket-mode, per chi scrive
    in Racket. Il devShell lo tiene, per il sito.}]
+
+@decision[#:number 29
+ #:title "Il banco: una shell dove la riga è un termine"
+ #:status "provvisoria"
+ #:context @elem{Il banco era stato pensato come bottega fatta shell, e si era
+   fermato quando al suo prompt furono tolti @tt{bind} e @tt{fmap}: una
+   risposta non si poteva più lavorare con le funzioni del linguaggio.}
+ #:choice @elem{Il banco è un'applicazione dell'affresco (@tt{core/banco.bot},
+   @key{C-z SPC b}). Una riga la controlla il kernel dopo ciò che la sessione
+   ha dichiarato; poi, secondo il tipo: le dichiarazioni restano, un piano
+   @tt{Cmd A} si segue e la risposta si scrive come termine di @tt{A}, i
+   processi (@tt{Proc}) girano, il resto si mostra. Le parole sono quelle di
+   @tt{mestica/shell.bot} e di disegno; @tt{(load "k8s.banco")} porta le
+   dichiarazioni di un file, rilette a ogni riga. La sessione è uno script, e
+   @tt{bin/banco SCRIPT} lo esegue senza schermo. Al banco Emacs offre una sola
+   richiesta sua, @tt{line}: il piano della riga chiede le stesse richieste,
+   con lo stesso esecutore e le stesse necessità (@tt{shell}) di ogni
+   applicazione. Un agente lo apre solo se la persona ha detto sì
+   (@tt{agents}).}
+ #:alternatives @elem{@bold{Un prompt che descrive}, senza @tt{bind}: è dove si
+   era rotto. @bold{Righe come testo con parole nude}, @tt{git log}: un nome in
+   scope e un'opzione si confondono (la scelta S2 del vecchio progetto).}
+ #:consequences @elem{La riga si scrive nel minibuffer; l'uscita arriva quando il
+   processo finisce; il risultato di una riga non si nomina per le righe dopo,
+   solo le dichiarazioni restano. Il JSON si legge con i lettori di
+   @tt{mestica/json.bot}, non ancora per tipo.}]
+
+@decision[#:number 30
+ #:title "Aprire un'applicazione è un passo del piano"
+ #:status "provvisoria"
+ #:context @elem{I principi del vecchio disegno chiedevano che un programma
+   dell'affresco fosse un passo di una riga del banco, con un valore tipato, e
+   un solo @tt{apply}. Aprire una tavola per nome, con un @tt{Datum} come
+   risposta, faceva di ogni tavola un mondo.}
+ #:choice @elem{@tt{App M Msg R}: un'applicazione dice con che cosa finisce, e
+   l'ordine @tt{finish} porta un @tt{R}. @tt{Cmd} è aperto, e
+   @tt{affresco/app.bot} gli aggiunge @tt{(open a) : Cmd R}. Un'applicazione
+   aperta ha una pagina sua e chiede a nome di chi l'ha aperta; chiusa prima
+   di finire, il passo fallisce. Nel mondo finto si apre con lo stesso mondo,
+   e i fatti compongono.}
+ #:alternatives @elem{@bold{Per nome}, @tt{(open "disegno" dato)}: funziona, ma
+   il tipo si perde al confine e la tavola diventa un indirizzo. @bold{Un
+   interprete per ogni applicazione}: un eval annidato, che il piano comune non
+   vede.}
+ #:consequences @elem{Le applicazioni che nessuno aspetta hanno @tt{R = ⊥}. Il
+   kernel di bottega ora vede la positività attraverso i tipi che un
+   @tt{extend} nomina; resta un suo limite, una @tt{match} su un valore
+   calcolato dentro un caso che raffina l'indice, dentro un'altra
+   @tt{match}: in @tt{affresco/session.bot} si scrive a parte.}]
+
+@decision[#:number 31
+ #:title "Disegno: valori, e un motore"
+ #:status "provvisoria"
+ #:context @elem{Dagger funzionava perché la pipeline è un programma in un
+   linguaggio vero: contenitori e directory sono valori. Una lista di lavori
+   non lo è; un'algebra da scrivere a mano è una penitenza; Nix non deve
+   affiorare.}
+ #:choice @elem{@tt{Container} e @tt{Dir} sono valori (@tt{core/disegno.bot}),
+   fatti con @tt{pipe}: @tt{with-tool}, @tt{with-env}, @tt{with-dir},
+   @tt{with-new-file}, @tt{with-workdir}, @tt{with-exec}, @tt{dir-of}; una
+   directory viene dal repository (@tt{host}), da un pacchetto fissato dal suo
+   @tt{flake.lock}, o da un altro contenitore. Niente gira finché un piano non
+   la chiede: @tt{realize}, @tt{export}, @tt{passes?}; oppure
+   @tt{(open (disegno d))}, che mostra il disegno e finisce con ciò che ha
+   fatto. Un'espressione di Nix, sempre la stessa, è il motore: legge il
+   disegno in JSON e fa una derivazione per contenitore. Disegno parla al
+   mondo solo con le parole di una shell.}
+ #:alternatives @elem{@bold{Lavori in lista, con nomi}: un Makefile con i tipi.
+   @bold{Nix e un motore di contenitori}: due modi di costruire.}
+ #:consequences @elem{Qui la costruzione vera non si è potuta provare: lo store
+   ha un busybox con la sola shell, senza @tt{cp} né @tt{mkdir}. È provato che
+   Nix fa del disegno la derivazione giusta, che il suo script fa ciò che deve
+   (eseguito dalla shell della macchina), che un disegno sbagliato si rifiuta
+   prima, e le sessioni nel mondo finto. I servizi, i registri, i segreti del
+   vecchio disegno non ci sono ancora.}]
+

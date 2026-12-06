@@ -382,15 +382,6 @@
 ; --- facts ---
 
 ; JSON, written as parse-json gives it.
-(claim object (→ (List Datum) Datum))
-(define (object ms) (cell (text "{") (items-datum ms)))
-
-(claim member (→ String Datum Datum))
-(define (member k v) (cell (text k) v))
-
-(claim array (→ (List Datum) Datum))
-(define (array xs) (cell (text "[") (items-datum xs)))
-
 (claim a-deployment (→ Nat Nat Nat Datum))
 (define (a-deployment ready updated generation)
   (object

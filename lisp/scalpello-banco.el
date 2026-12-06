@@ -18,28 +18,8 @@
 (require 'scalpello-tavole)
 (require 'scalpello-banco-core)
 
-(defun scalpello-banco-lines (text)
-  "The lines of a script TEXT: each form at the top, as it is written.
-A claim and the form after it, its define, are one line."
-  (with-temp-buffer
-    (insert text)
-    (let ((table (make-syntax-table lisp-data-mode-syntax-table)))
-      (modify-syntax-entry ?\[ "(]" table)
-      (modify-syntax-entry ?\] ")[" table)
-      (set-syntax-table table))
-    (goto-char (point-min))
-    ;; #!/usr/bin/env banco: for the shell that started it, not a line
-    (when (looking-at-p "#!") (forward-line 1))
-    (let (lines)
-      (while (progn (forward-comment (buffer-size)) (not (eobp)))
-        (let ((start (point)))
-          (forward-sexp)
-          ;; a claim waits for its define: they are one line
-          (when (save-excursion (goto-char start) (looking-at-p "(claim\\_>"))
-            (forward-comment (buffer-size))
-            (forward-sexp))
-          (push (buffer-substring-no-properties start (point)) lines)))
-      (nreverse lines))))
+(defalias 'scalpello-banco-lines #'scalpello-line-forms
+  "The lines of a script: each form at the top, a claim with its define.")
 
 (defun scalpello-banco-run (lines &optional wait)
   "Open (script LINES) of core/banco.bot and wait for what it finishes with.
@@ -69,6 +49,7 @@ wait at most, 600 by default."
   "An Entry of core/banco.bot, as it comes from Emacs Lisp: (LINE KIND . WHAT)."
   (pcase e
     (`(entry ,line (declared ,names)) (cons line (cons "declared" names)))
+    (`(entry ,line (loaded ,file ,names)) (cons line (cons "loaded" (cons file names))))
     (`(entry ,line (valued ,v ,type)) (list line "value" v type))
     (`(entry ,line (ran ,code ,output ,errors)) (list line "ran" code output errors))
     (`(entry ,line (refused ,why)) (list line "refused" why))))
@@ -81,7 +62,7 @@ wait at most, 600 by default."
        (princ output)
        (unless (string-empty-p errors) (message "%s" (string-trim-right errors))))
       (`(,_ "value" ,term ,type) (princ (format "%s : %s\n" term type)))
-      (`(,_ "declared" . ,_) nil)
+      (`(,_ ,(or "declared" "loaded") . ,_) nil)
       (`(,line "refused" ,why) (message "%s\n%s" line why)))))
 
 (defun scalpello-banco-batch ()

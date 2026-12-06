@@ -21,6 +21,7 @@
 (require 'scalpello-mcp)
 (require 'scalpello-banco)
 (require 'scalpello-banco-core)
+(require 'scalpello-disegno-core)
 (require 'scalpello-tavole)
 (require 'scalpello-jira-core)
 (require 'scalpello-limes-core)
@@ -1422,6 +1423,65 @@ The notes are in a new directory, NOTES, with two of them."
                    '(t ("(require scalpello/core/banco)" "declared" "scalpello/core/banco")
                        ("(bind (open (script (list \"(echo \\\"a\\\")\" \"(ls \\\"non-c-e\\\")\"))) (λ (t) (ret (length (Transcript.entries t)))))"
                         "value" "2" "Nat"))))))
+
+(ert-deftest scalpello-banco-loads-a-file ()
+  "(load FILE): its declarations count as written, read again at every line: change it, it changes."
+  (scalpello-test--with-banco
+    (let ((defs (expand-file-name "defs.banco" dir)))
+      (write-region "; twice\n(claim twice (→ Nat Nat))\n(define (twice n) (* 2 n))\n" nil defs)
+      (save-window-excursion
+        (with-current-buffer (scalpello-tavola-open "banco")
+          (unwind-protect
+              (let ((scalpello-app--driven t)
+                    (write (lambda (line)
+                             (unless scalpello-app--question (scalpello-app-press "RET"))
+                             (scalpello-app-answer line)
+                             (scalpello-test--wait-for (lambda () scalpello-app--question)))))
+                (funcall write "(load \"defs.banco\")")
+                (funcall write "(twice 3)")
+                (write-region "(claim twice (→ Nat Nat))\n(define (twice n) (* 3 n))\n" nil defs)
+                (funcall write "(twice 3)")
+                (let ((page (scalpello-test--account)))
+                  (should (string-match-p (regexp-quote (concat "loaded " defs ": twice")) page))
+                  (should (string-match-p "❯ (twice 3)\n  6 : Nat\n❯ (twice 3)\n  9 : Nat" page))))
+            (kill-buffer)))))))
+
+(ert-deftest scalpello-banco-speaks-disegno ()
+  "Disegno's words are on banco's lines: a drawing is a value; a wrong one is refused before nix."
+  (scalpello-test--with-banco
+    (pcase-let ((`(,ok . ,entries)
+                 (scalpello-banco-run
+                  '("(length (drawing 0 (dir-of (pipe container (with-dir \"src\" (host \".\")) (with-exec (list \"make\"))) \"out\")))"
+                    "(realize (dir-of container \"/etc\"))")
+                  20)))
+      (should-not ok)
+      (should (equal (nth 0 entries)
+                     '("(length (drawing 0 (dir-of (pipe container (with-dir \"src\" (host \".\")) (with-exec (list \"make\"))) \"out\")))" "value" "5" "Nat")))
+      (should (equal (nth 1 entries)
+                     '("(realize (dir-of container \"/etc\"))" "refused" "/etc: a path inside, below its root"))))))
+
+(ert-deftest scalpello-banco-and-an-agent ()
+  "An agent sees banco only if the person said yes; then it writes lines, and reads the page."
+  (scalpello-test--with-banco
+    (should-not (assoc "banco" (scalpello-mcp--apps)))
+    (let ((scalpello-tavole-settings '(("banco" ("agents" . "yes"))))
+          (got nil))
+      (should (assoc "banco" (scalpello-mcp--apps)))
+      (cl-flet ((call (tool arguments)
+                  (setq got nil)
+                  (scalpello-mcp--call tool arguments (lambda (r) (setq got (alist-get 'structuredContent r))))
+                  got))
+        (let ((buffer (alist-get 'buffer (call "open" '((app . "banco"))))))
+          (unwind-protect
+              (progn
+                (call "press" `((buffer . ,buffer) (key . "RET")))
+                (call "answer" `((buffer . ,buffer) (answer . "(claim twice (→ Nat Nat)) (define (twice n) (* 2 n))")))
+                (scalpello-test--wait-for (lambda () (alist-get 'question (call "look" `((buffer . ,buffer))))))
+                (call "answer" `((buffer . ,buffer) (answer . "(twice 21)")))
+                (scalpello-test--wait-for
+                 (lambda () (string-match-p "42 : Nat" (alist-get 'text (call "look" `((buffer . ,buffer)))))))
+                (should (string-match-p "❯ (twice 21)\n  42 : Nat" (alist-get 'text (call "look" `((buffer . ,buffer)))))))
+            (kill-buffer buffer)))))))
 
 (ert-deftest scalpello-banco-a-script ()
   "A script: the lines of a file, a claim with its define; banco without a screen."

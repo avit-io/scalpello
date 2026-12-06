@@ -158,6 +158,15 @@
     (nil false)
     ((:: n rest) (or (match n (agent true) (_ false)) (declared-agent? rest)))))
 
+; §agents
+; Whether an agent may open it: if it declared agent; and if it is a shell too, what an agent
+; could do there is anything, so the person says so first, with the setting agents ("yes").
+(claim agent-may-open? (→ (List Need) Given Bool))
+(define (agent-may-open? ns g)
+  (and (declared-agent? ns)
+       (or (not (declared-shell? ns)) (same? (given-text g "agents") "yes"))))
+; §
+
 ; Whether a request touches the world: a file, a program, a letter, the network, a shell, a
 ; service.
 ; Questions to the person, and what Emacs only computes (a fresh name, the clock, reading a
@@ -362,6 +371,16 @@
 (define not-another-program auto)
 
 ; A program in a directory: both must be declared, the root and the program.
+; A shell lets an agent in only when the person said yes.
+(claim shell-needs (List Need))
+(define shell-needs (list shell agent (setting "agents" "whether an agent may write lines here" (text "no"))))
+
+(claim no-agent-by-default (≡ (agent-may-open? shell-needs (defaults shell-needs)) false))
+(define no-agent-by-default auto)
+
+(claim an-agent-when-said (≡ (agent-may-open? shell-needs (λ (_) (text "yes"))) true))
+(define an-agent-when-said auto)
+
 (claim git-needs (List Need))
 (define git-needs (list (root "repository" "where the declarations are") (program "git")))
 

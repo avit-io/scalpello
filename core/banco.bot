@@ -8,7 +8,8 @@
 ;
 ; A line is checked by bottega's kernel after what the session declared so far, before anything
 ; runs: a name that is not there, a path where a text goes, a word too many are errors of type,
-; and nothing starts. Then, by its type: declarations stay, for the lines after; a plan (Cmd A)
+; and nothing starts. Then, by its type: declarations stay, for the lines after, and so do those
+; of a file, (load "k8s.banco"), read again at every line; a plan (Cmd A)
 ; is followed, and what it answers is written as a term of A, which can be written again on a
 ; line; processes (Proc) run, and what they write is shown; any other term is shown as it is.
 ; The words of the line are those of mestica/shell.bot: (git "status"), (into (ls) (grep "x")),
@@ -29,26 +30,34 @@
 ; §outcome
 (data Outcome
   (declared (List String))        ; the names it declared
+  (loaded String (List String))   ; (load FILE): the file, and the names it declared
   (valued String String)          ; a term, and its type
   (ran Nat String String)         ; processes: the code of the last, what they wrote, their errors
   (refused String))               ; the kernel refused it, or what it asked failed: why
 ; §
 
+(claim outcome-of-kind (→ String Datum (Maybe Outcome)))
+(define (outcome-of-kind k rest)
+  (if (same? k "declared")
+      (when-there (texts-of rest) (λ (ns) (just (declared ns))))
+      (if (same? k "loaded")
+          (match rest
+            ((cell (text f) names) (when-there (texts-of names) (λ (ns) (just (loaded f ns)))))
+            (_ nothing))
+          (if (same? k "value")
+              (match rest
+                ((cell (text v) (cell (text t) none)) (just (valued v t)))
+                (_ nothing))
+              (if (same? k "ran")
+                  (match rest
+                    ((cell (number c) (cell (text o) (cell (text e) none))) (just (ran c o e)))
+                    (_ nothing))
+                  nothing)))))
+
 (claim outcome-from (→ Datum (Maybe Outcome)))
 (define (outcome-from d)
   (match d
-    ((cell (text k) rest)
-     (if (same? k "declared")
-         (when-there (texts-of rest) (λ (ns) (just (declared ns))))
-         (if (same? k "value")
-             (match rest
-               ((cell (text v) (cell (text t) none)) (just (valued v t)))
-               (_ nothing))
-             (if (same? k "ran")
-                 (match rest
-                   ((cell (number c) (cell (text o) (cell (text e) none))) (just (ran c o e)))
-                   (_ nothing))
-                 nothing))))
+    ((cell (text k) rest) (outcome-of-kind k rest))
     (_ nothing)))
 
 (claim ok? (→ Outcome Bool))
@@ -62,7 +71,16 @@
 (define (declares? o)
   (match o
     ((declared _) true)
+    ((loaded _ _) true)
     (_ false)))
+
+; What the kernel keeps of a line: a file loaded is kept by its full name, and read again at
+; every line after it: change it, and the next line sees the change.
+(claim kept (→ String Outcome String))
+(define (kept text o)
+  (match o
+    ((loaded f _) (concat "(load \"" (concat f "\")")))
+    (_ text)))
 
 ; --- the model ---
 
@@ -148,7 +166,7 @@
 (claim with-entry (→ Model String Outcome String Model))
 (define (with-entry m text o dir)
   (model (if (same? dir "") (Model.directory m) dir)
-         (if (declares? o) (++ (Model.declarations m) (list text)) (Model.declarations m))
+         (if (declares? o) (++ (Model.declarations m) (list (kept text o))) (Model.declarations m))
          (if (ok? o) (++ (Model.script m) (list text)) (Model.script m))
          (:: (entry text o) (Model.entries m))
          (Model.waiting m)
@@ -209,6 +227,7 @@
 (define (outcome-lines o)
   (match o
     ((declared ns) (indented muted (list (concat "declared " (joined ns ", ")))))
+    ((loaded f ns) (indented muted (list (concat "loaded " (concat f (concat ": " (joined ns ", ")))))))
     ((valued v t) (list (laid detail-line nothing (list (span good (concat "  " v)) (span muted (concat " : " t))) nil)))
     ((ran c out errors) (++ (indented neutral (text-lines out))
                             (++ (indented caution (text-lines errors))

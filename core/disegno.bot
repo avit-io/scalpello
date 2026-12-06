@@ -1,0 +1,414 @@
+;;; disegno.bot  -*- mode: bottega -*-
+(require bottega/lib/text "../sdk/datum.bot" "../sdk/request.bot" "../mestica/plan.bot"
+         "../mestica/boundary.bot" "../mestica/json.bot" "../mestica/shell.bot"
+         "../affresco/app.bot" "../affresco/session.bot")
+; Disegno: what is built, written as values, and built when a plan asks for it.
+;
+; (The disegno is the drawing that comes before the painting: everything is decided on it, and
+; the fresco only follows it.)
+;
+; A container and a directory are values, made with pure functions and composed as any value:
+;
+;   (claim go-build (→ Dir String Dir))
+;   (define (go-build src target)
+;     (pipe container
+;           (with-tool (package "go"))
+;           (with-env "CGO_ENABLED" "0")
+;           (with-dir "src" src)
+;           (with-workdir "src")
+;           (with-exec (list "go" "build" "-o" "../out/app" target))
+;           (dir-of "out")))
+;
+; Nothing runs while they are made: a Dir is a drawing of how to obtain it. A plan obtains it,
+; (realize d), and does what it likes with it: (export made "bin"), or another plan. Inside a
+; container the paths are its own, from its root: "src", "out". A directory comes from the
+; repository (host), from a package (as the repository pins it), or from another container
+; (dir-of): so the drawing is a graph, and what two containers share is built once.
+;
+; What may be used is known before anything runs: the repository, and packages pinned by its
+; flake.lock. Each container runs closed, without the network; the same container with the same
+; inputs is not run twice. That it is Nix that does this is the business of one expression,
+; below, and of nothing else: the words above do not say it.
+;
+; It speaks to the world only through the words of a shell (mestica/shell.bot): it runs nix, cp
+; and chmod in the directory of whoever asks. From banco, that is the repository one is in.
+
+; --- the drawing ---
+
+; §values
+(data Is
+  (a-container)
+  (a-directory))
+
+(data Part : (→ Is Type)
+  (container     : (Part a-container))                                            ; empty
+  (with-tool     : (→ (Part a-container) (Part a-directory) (Part a-container)))  ; its bin/ on the PATH
+  (with-env      : (→ (Part a-container) String String (Part a-container)))       ; a variable
+  (with-dir      : (→ (Part a-container) String (Part a-directory) (Part a-container)))  ; a directory, at a path
+  (with-new-file : (→ (Part a-container) String String (Part a-container)))       ; a file with this text
+  (with-workdir  : (→ (Part a-container) String (Part a-container)))              ; where the next commands run
+  (with-exec     : (→ (Part a-container) (List String) (Part a-container)))       ; a command, its words
+  (host          : (→ String (Part a-directory)))                                 ; a directory of the repository
+  (package       : (→ String (Part a-directory)))                                 ; a package, pinned
+  (dir-of        : (→ (Part a-container) String (Part a-directory))))             ; what is at a path, after
+
+(claim Container Type)
+(define Container (Part a-container))
+
+(claim Dir Type)
+(define Dir (Part a-directory))
+; §
+
+; --- what is wrong with a drawing, before anything runs ---
+
+(claim letter? (→ String Bool))
+(define (letter? c) (contains? "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_" c))
+
+(claim name-chars? (→ (List String) Bool))
+(define (name-chars? cs)
+  (match cs
+    (nil true)
+    ((:: c rest) (and (or (letter? c) (contains? "0123456789" c)) (name-chars? rest)))))
+
+(claim characters (→ String (List String)))
+(define (characters s) (filter (λ (c) (not (same? c ""))) (split s "")))
+
+; A variable is named as a shell names it: a letter or _, then letters, digits, _.
+(claim variable-name? (→ String Bool))
+(define (variable-name? s)
+  (match (characters s)
+    (nil false)
+    ((:: c rest) (and (letter? c) (name-chars? rest)))))
+
+; A path inside a container, or in the repository: below its root, never above it.
+(claim inside? (→ String Bool))
+(define (inside? p)
+  (and (not (same? p ""))
+       (and (not (same? (substring p 0 1) "/"))
+            (not (any? (λ (step) (same? step "..")) (split p "/"))))))
+
+(claim path-problem (→ String (Maybe String)))
+(define (path-problem p) (if (inside? p) nothing (just (concat p ": a path inside, below its root"))))
+
+(claim or-else-maybe (→ (Maybe String) (Maybe String) (Maybe String)))
+(define (or-else-maybe a b)
+  (match a
+    (nothing b)
+    ((just x) (just x))))
+
+; §problem
+(claim problem-of (∀ ((i Is)) (→ (Part i) (Maybe String))))
+(define (problem-of p)
+  (match p
+    (container nothing)
+    ((with-tool c d) (or-else-maybe (problem-of c) (problem-of d)))
+    ((with-env c k _) (or-else-maybe (problem-of c)
+                                     (if (variable-name? k) nothing (just (concat k ": not the name of a variable")))))
+    ((with-dir c at d) (or-else-maybe (problem-of c) (or-else-maybe (path-problem at) (problem-of d))))
+    ((with-new-file c at _) (or-else-maybe (problem-of c) (path-problem at)))
+    ((with-workdir c at) (or-else-maybe (problem-of c) (path-problem at)))
+    ((with-exec c ws) (or-else-maybe (problem-of c) (match ws (nil (just "a command with no words")) (_ nothing))))
+    ((host at) (if (same? at ".") nothing (path-problem at)))
+    ((package _) nothing)
+    ((dir-of c at) (or-else-maybe (problem-of c) (if (same? at ".") nothing (path-problem at))))))
+; §
+
+; --- the drawing, as it is shown ---
+
+(claim indent (→ Nat String))
+(define (indent n)
+  (match n
+    (zero "")
+    ((add1 k) (concat "  " (indent k)))))
+
+(claim quoted (→ String String))
+(define (quoted s) (concat "\"" (concat s "\"")))
+
+(claim words (→ (List String) String))
+(define (words ws) (joined ws " "))
+
+; One line for each thing done, in the order it is done; what a thing takes, below it.
+(claim drawing (∀ ((i Is)) (→ Nat (Part i) (List String))))
+(define (drawing n p)
+  (match p
+    (container (list (concat (indent n) "container")))
+    ((with-tool c d) (++ (drawing n c) (:: (concat (indent n) "tool") (drawing (add1 n) d))))
+    ((with-env c k v) (++ (drawing n c) (list (concat (indent n) (concat "env " (concat k (concat "=" v)))))))
+    ((with-dir c at d) (++ (drawing n c) (:: (concat (indent n) (concat "dir " (quoted at))) (drawing (add1 n) d))))
+    ((with-new-file c at _) (++ (drawing n c) (list (concat (indent n) (concat "file " (quoted at))))))
+    ((with-workdir c at) (++ (drawing n c) (list (concat (indent n) (concat "workdir " (quoted at))))))
+    ((with-exec c ws) (++ (drawing n c) (list (concat (indent n) (concat "exec " (words ws))))))
+    ((host at) (list (concat (indent n) (concat "host " (quoted at)))))
+    ((package name) (list (concat (indent n) (concat "package " (quoted name)))))
+    ((dir-of c at) (:: (concat (indent n) (concat "dir-of " (quoted at))) (drawing (add1 n) c)))))
+
+; --- the drawing, as the engine reads it ---
+
+; One more item at the end of a JSON array.
+(claim items-with (→ Datum Datum Datum))
+(define (items-with items x)
+  (match items
+    ((cell y rest) (cell y (items-with rest x)))
+    (_ (cell x none))))
+
+(claim pushed (→ Datum Datum Datum))
+(define (pushed a x)
+  (match a
+    ((cell k items) (cell k (items-with items x)))
+    (_ (array (list x)))))
+
+; A container is the array of what is done in it, in order; a directory, where it comes from.
+(claim engine-json (∀ ((i Is)) (→ (Part i) Datum)))
+(define (engine-json p)
+  (match p
+    (container (array nil))
+    ((with-tool c d) (pushed (engine-json c) (object (list (member "tool" (engine-json d))))))
+    ((with-env c k v) (pushed (engine-json c) (object (list (member "env" (text k)) (member "value" (text v))))))
+    ((with-dir c at d) (pushed (engine-json c) (object (list (member "dir" (text at)) (member "from" (engine-json d))))))
+    ((with-new-file c at t) (pushed (engine-json c) (object (list (member "file" (text at)) (member "text" (text t))))))
+    ((with-workdir c at) (pushed (engine-json c) (object (list (member "workdir" (text at))))))
+    ((with-exec c ws) (pushed (engine-json c) (object (list (member "exec" (array (map text ws)))))))
+    ((host at) (object (list (member "host" (text at)))))
+    ((package name) (object (list (member "package" (text name)))))
+    ((dir-of c at) (object (list (member "of" (engine-json c)) (member "path" (text at)))))))
+
+; §engine
+; The engine: one expression of Nix, always the same, reads a drawing and makes it a derivation;
+; each container, one. It is evaluated in the repository: ./. is the repository, its flake.lock
+; pins the packages (DISEGNO_PACKAGES may name a file of packages instead, for a machine without
+; the network). A container runs in a directory of its own, root, with busybox for the steps
+; between the commands. A directory that is not a container's (the repository, a package) is
+; obtained as a copy of it.
+(claim nix-expression String)
+(define nix-expression
+  (joined
+   (list "{ dir }:"
+         "let"
+         "  system = builtins.currentSystem;"
+         "  given = builtins.getEnv \"DISEGNO_PACKAGES\";"
+         "  packages = if given != \"\" then import given"
+         "    else (builtins.getFlake (toString ./.)).inputs.nixpkgs.legacyPackages.${system};"
+         "  quote = s: \"'\" + builtins.replaceStrings [\"'\"] [\"'\\\\''\"] s + \"'\";"
+         "  source = p: builtins.path { path = if p == \".\" then ./. else ./. + \"/${p}\"; name = \"source\";"
+         "    filter = f: t: baseNameOf f != \".git\"; };"
+         "  at = p: \"\\\"$root\\\"/\" + quote p;"
+         "  made = d: if d ? host then source d.host"
+         "    else if d ? package then packages.${d.package}"
+         "    else derivation { name = \"disegno\"; inherit system;"
+         "      builder = \"${packages.busybox}/bin/busybox\"; args = [ \"sh\" \"-c\" (script d.of d.path) ]; };"
+         "  step = o: if o ? tool then \"export PATH=\" + quote \"${made o.tool}/bin\" + \":\\\"$PATH\\\"\""
+         "    else if o ? env then \"export \" + o.env + \"=\" + quote o.value"
+         "    else if o ? dir then \"mkdir -p \" + at o.dir + \" && cp -r \" + quote \"${made o.from}/.\" + \" \" + at o.dir"
+         "      + \" && chmod -R u+w \" + at o.dir"
+         "    else if o ? file then \"mkdir -p \\\"$(dirname \" + at o.file + \")\\\" && printf %s \" + quote o.text + \" > \" + at o.file"
+         "    else if o ? workdir then \"mkdir -p \" + at o.workdir + \" && cd \" + at o.workdir"
+         "    else builtins.concatStringsSep \" \" (map quote o.exec);"
+         "  script = ops: path: builtins.concatStringsSep \"\\n\" ([ \"set -e\""
+         "    (\"export PATH=\" + quote \"${packages.busybox}/bin\") \"root=$PWD/root\" \"mkdir -p \\\"$root\\\"\" \"cd \\\"$root\\\"\" ]"
+         "    ++ map step ops ++ [ (\"cp -r \" + at path + \" \\\"$out\\\"\") ]);"
+         "  top = made (builtins.fromJSON dir);"
+         "in if top ? drvPath then top"
+         "  else derivation { name = \"disegno\"; inherit system; builder = \"${packages.busybox}/bin/busybox\";"
+         "    args = [ \"sh\" \"-c\" (\"PATH=\" + quote \"${packages.busybox}/bin\" + \" cp -r \" + quote \"${top}\" + \" \\\"$out\\\"\") ]; }")
+   "\n"))
+; §
+
+; --- obtaining it: a plan ---
+
+; What a directory is, once obtained: its path, as the engine gives it. Its name is its content.
+(record Made
+  (path String))
+
+(claim last-word-of (→ (List String) String))
+(define (last-word-of ws)
+  (match ws
+    (nil "")
+    ((:: w nil) w)
+    ((:: _ rest) (last-word-of rest))))
+
+(claim nix-args (→ String (List String)))
+(define (nix-args json)
+  (list "build" "--impure" "--no-link" "--print-out-paths" "--expr" nix-expression "--argstr" "dir" json))
+
+; §realize
+; Obtain a directory: checked before anything runs, then built, with every container it needs.
+(claim realize (→ Dir (Cmd Made)))
+(define (realize d)
+  (match (problem-of d)
+    ((just why) (fail why))
+    (nothing (bind (worded (ask (json-text (engine-json d))))
+                   (λ (json) (as (λ (out) (made (last-word-of (non-empty (split out "\n")))))
+                                 (output (exec "nix" (nix-args json)))))))))
+
+; Put what was made into a directory of the repository, over what is there.
+(claim export (→ Made String (Cmd Made)))
+(define (export m dest)
+  (then (output (exec "mkdir" (list "-p" dest)))
+        (then (output (exec "cp" (list "-rT" (Made.path m) dest)))
+              (as (λ (_) m) (output (exec "chmod" (list "-R" "u+w" dest)))))))
+
+; Whether the commands of a container all end well: a question, answered by trying.
+(claim passes? (→ Container (Cmd Bool)))
+(define (passes? c) (recover (as (λ (_) true) (realize (dir-of c "."))) (λ (_) (ret false))))
+; §
+
+; --- the application: the drawing, and how far it got ---
+
+(data State
+  (in-the-making)
+  (built Made)
+  (broken (List String)))         ; what the engine said
+
+(record Model
+  (drawn Dir)
+  (state State))
+
+(data Message
+  (got Made)
+  (failed String)
+  (again))                        ; g
+
+(claim making (→ Dir (Order Message Made)))
+(define (making d) (asking (realize d) got failed))
+
+(claim said-lines (→ String (List String)))
+(define (said-lines why) (non-empty (split why "\n")))
+
+; Built, it finishes with what it made: whoever opened it goes on. Broken, it stays, with what
+; the engine said, until g draws it again or the page is closed.
+(claim update (→ Model Message (Step Model Message Made)))
+(define (update m msg)
+  (match msg
+    ((got made-it) (step (model (Model.drawn m) (built made-it)) (list (finish made-it))))
+    ((failed why) (step (model (Model.drawn m) (broken (said-lines why))) nil))
+    (again (match (Model.state m)
+             ((broken _) (step (model (Model.drawn m) in-the-making) (list (making (Model.drawn m)))))
+             (_ (step m nil))))))
+
+(claim state-lines (→ State (List (Laid Message))))
+(define (state-lines s)
+  (match s
+    (in-the-making (list (laid note-line nothing (list (span caution "in the making")) nil)))
+    ((built made-it) (list (laid note-line nothing (list (span good "made ") (span muted (Made.path made-it))) nil)))
+    ((broken ls) (:: (laid note-line nothing (list (span bad "broken: g draws it again")) nil)
+                     (map (λ (l) (laid detail-line nothing (list (span muted (concat "  " l))) nil)) ls)))))
+
+(claim render (→ Model (Page Message)))
+(define (render m)
+  (page (:: (laid heading-line nothing (list (span neutral "Disegno")) nil)
+            (++ (map (λ (l) (laid row-line nothing (list (span neutral l)) nil)) (drawing 0 (Model.drawn m)))
+                (state-lines (Model.state m))))
+        nil))
+
+; §app
+; The drawing of D, obtained: it finishes with what was made. (open (disegno d)) from any plan.
+(claim disegno (→ Dir (App Model Message Made)))
+(define (disegno d)
+  (app (step (model d in-the-making) (list (making d)))
+       update
+       render
+       (λ (_ _) again)
+       (λ (_) (list (on-revert "g")))))
+; §
+
+; --- facts ---
+
+; §example
+(claim go-build (→ Dir String Dir))
+(define (go-build src target)
+  (pipe container
+        (with-tool (package "go"))
+        (with-env "CGO_ENABLED" "0")
+        (with-dir "src" src)
+        (with-workdir "src")
+        (with-exec (list "go" "build" "-o" "../out/app" target))
+        (dir-of "out")))
+
+; The binary, then a container that only checks it runs: what one made, the other uses.
+(claim api Dir)
+(define api (go-build (host ".") "./cmd/api"))
+
+(claim smoke Container)
+(define smoke
+  (pipe container
+        (with-dir "bin" api)
+        (with-exec (list "bin/app" "--version"))))
+; §
+
+(claim drawn
+  (≡ (drawing 0 (dir-of smoke "."))
+     (list "dir-of \".\""
+           "  container"
+           "  dir \"bin\""
+           "    dir-of \"out\""
+           "      container"
+           "      tool"
+           "        package \"go\""
+           "      env CGO_ENABLED=0"
+           "      dir \"src\""
+           "        host \".\""
+           "      workdir \"src\""
+           "      exec go build -o ../out/app ./cmd/api"
+           "  exec bin/app --version")))
+(define drawn auto)
+
+(claim fine (≡ (problem-of api) nothing))
+(define fine auto)
+
+(claim not-above (≡ (problem-of (dir-of container "../etc")) (just "../etc: a path inside, below its root")))
+(define not-above auto)
+
+(claim not-a-variable
+  (≡ (problem-of (dir-of (with-env container "A-B" "x") ".")) (just "A-B: not the name of a variable")))
+(define not-a-variable auto)
+
+; The engine reads it so: a container is what is done in it, in order.
+(claim read-so
+  (≡ (engine-json (dir-of (with-exec (with-dir container "src" (host ".")) (list "make")) "out"))
+     (object (list (member "of" (array (list (object (list (member "dir" (text "src")) (member "from" (object (list (member "host" (text ".")))))))
+                                             (object (list (member "exec" (array (list (text "make")))))))))
+                   (member "path" (text "out"))))))
+(define read-so auto)
+
+; --- sessions, on a world made here ---
+
+; The engine as a fake: what it makes is /nix/store/0000-disegno; BROKEN, it fails, as Nix does.
+(claim engine (→ Bool World))
+(define (engine broken r)
+  (given
+   (match r
+     ((json-text _) (just (text "{}")))
+     ((run-proc (exec program _))
+      (just (if (and broken (same? program "nix"))
+                (items-datum (list (number 1) (text "") (text "error: builder failed\n> go: no go.mod")))
+                (items-datum (list (number 0) (text (if (same? program "nix") "/nix/store/0000-disegno\n" "")) (text ""))))))
+     (_ nothing))))
+
+; §sessions
+(claim made-and-finished
+  (≡ (session (disegno api) (engine false) nil)
+     "Disegno\ndir-of \"out\"\n  container\n  tool\n    package \"go\"\n  env CGO_ENABLED=0\n  dir \"src\"\n    host \".\"\n  workdir \"src\"\n  exec go build -o ../out/app ./cmd/api\nmade /nix/store/0000-disegno\n» finished"))
+(define made-and-finished auto)
+
+; Opened by a plan: it goes on with what was made, and here puts it into the repository.
+(claim opened-and-exported
+  (≡ (outcome-of (bind (open (disegno api)) (λ (m) (export m "bin"))) (engine false))
+     (just (made "/nix/store/0000-disegno"))))
+(define opened-and-exported auto)
+
+; Broken, it does not finish: it waits, with what went wrong, for a person.
+(claim broken-waits
+  (≡ (session (disegno api) (engine true) nil)
+     "Disegno\ndir-of \"out\"\n  container\n  tool\n    package \"go\"\n  env CGO_ENABLED=0\n  dir \"src\"\n    host \".\"\n  workdir \"src\"\n  exec go build -o ../out/app ./cmd/api\nbroken: g draws it again\n  1: error: builder failed\n  > go: no go.mod"))
+(define broken-waits auto)
+
+(claim nobody-goes-on
+  (≡ (outcome-of (open (disegno api)) (engine true)) nothing))
+(define nobody-goes-on auto)
+
+; Wrong before anything runs: the engine is never asked.
+(claim refused-first
+  (≡ (outcome-of (recover (as (λ (m) (Made.path m)) (realize (dir-of container "/etc"))) (λ (why) (ret why))) (engine false))
+     (just "/etc: a path inside, below its root")))
+(define refused-first auto)
+; §

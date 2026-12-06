@@ -17,7 +17,7 @@ BOTTEGA ?= ../bottega
 SDK       = datum position command fake-buffer keys request
 MESTICA   = boundary remote plan emacs maildir json decimal shell
 AFFRESCO  = app layout session tavola parete
-ON_TOP    = harpoon commands jira stacks stacks-git stacks-view limes mail banco
+ON_TOP    = harpoon commands jira stacks stacks-git stacks-view limes mail banco disegno
 COMPILED  = $(foreach m,$(SDK),lisp/scalpello-sdk-$(m).el) \
             $(foreach m,$(MESTICA),lisp/scalpello-mestica-$(m).el) \
             $(foreach m,$(AFFRESCO),lisp/scalpello-affresco-$(m).el) \

@@ -15,7 +15,11 @@
 ;; - processes, Proc: run, as the plan (ended LINE) of mestica/shell.bot;
 ;; - anything else: computed, and written as a term.
 ;;
-;; The answer is data: ("declared" NAME…), ("value" TERM TYPE) or ("ran" CODE OUTPUT ERRORS).
+;; (load "FILE") is a line too: FILE holds declarations, and they count as written here, then
+;; and at every line after, read again each time: change the file, and the next line sees it.
+;;
+;; The answer is data: ("declared" NAME…), ("loaded" FILE NAME…), ("value" TERM TYPE) or
+;; ("ran" CODE OUTPUT ERRORS).
 ;; A line the kernel refuses, or whose plan fails, refuses the request, with why.
 
 ;;; Code:
@@ -30,13 +34,50 @@
 (defconst scalpello-line-words
   '("bottega/lib/text" "scalpello/sdk/datum" "scalpello/sdk/request" "scalpello/mestica/plan"
     "scalpello/mestica/boundary" "scalpello/mestica/json" "scalpello/mestica/emacs"
-    "scalpello/mestica/shell")
-  "The modules in scope on a line: the language, the SDK, the words of a shell.")
+    "scalpello/mestica/shell" "scalpello/core/disegno")
+  "The modules in scope on a line: the language, the SDK, a shell's words, disegno.")
+
+(defun scalpello-line-forms (text)
+  "The forms of TEXT at the top, each as it is written; comments and #! left out.
+A claim and the form after it, its define, are one."
+  (with-temp-buffer
+    (insert text)
+    (let ((table (make-syntax-table lisp-data-mode-syntax-table)))
+      (modify-syntax-entry ?\[ "(]" table)
+      (modify-syntax-entry ?\] ")[" table)
+      (set-syntax-table table))
+    (goto-char (point-min))
+    ;; #!/usr/bin/env banco: for the shell that started it, not a form
+    (when (looking-at-p "#!") (forward-line 1))
+    (let (forms)
+      (while (progn (forward-comment (buffer-size)) (not (eobp)))
+        (let ((start (point)))
+          (forward-sexp)
+          ;; a claim waits for its define: they are one
+          (when (save-excursion (goto-char start) (looking-at-p "(claim\\_>"))
+            (forward-comment (buffer-size))
+            (forward-sexp))
+          (push (buffer-substring-no-properties start (point)) forms)))
+      (nreverse forms))))
+
+(defun scalpello-line--loaded (line)
+  "The file LINE loads, if it is (load \"FILE\"): its full name."
+  (pcase (ignore-errors (car (read-from-string line)))
+    (`(load ,(and file (pred stringp))) (expand-file-name file))))
+
+(defun scalpello-line--expanded (declaration)
+  "DECLARATION as the kernel reads it: a (load FILE) is what FILE holds, now."
+  (let ((file (scalpello-line--loaded declaration)))
+    (if file
+        (with-temp-buffer
+          (let ((coding-system-for-read 'utf-8)) (insert-file-contents file))
+          (mapconcat #'identity (scalpello-line-forms (buffer-string)) "\n"))
+      declaration)))
 
 (defun scalpello-line--module (declarations)
   "The module a line is written after: the words, then DECLARATIONS."
   (concat "(require " (mapconcat #'identity scalpello-line-words " ") ")\n"
-          (mapconcat #'identity declarations "\n") "\n"))
+          (mapconcat #'scalpello-line--expanded declarations "\n") "\n"))
 
 (defun scalpello-line-carry (declarations text ask give refuse)
   "Carry out TEXT, a line after DECLARATIONS; GIVE what it did, as Lisp data.
@@ -44,9 +85,21 @@ ASK carries out each request of its plan, as (ask R GIVE REFUSE); REFUSE
 says why the kernel refused it, or why its plan failed."
   (require 'bottega)
   (require 'bottega-line)
-  (let ((module (scalpello-line--module declarations)))
+  (let ((module (scalpello-line--module declarations))
+        (file (scalpello-line--loaded text)))
     (condition-case err
-        (pcase (bottega-line nil module text)
+        (pcase (if file
+                   ;; a file of declarations: as if they were written here, one after the other
+                   (let ((forms (with-temp-buffer
+                                  (let ((coding-system-for-read 'utf-8)) (insert-file-contents file))
+                                  (scalpello-line-forms (buffer-string)))))
+                     (pcase (bottega-line nil module (mapconcat #'identity forms "\n"))
+                       (`(declaration . ,named) `(loaded ,file . ,named))
+                       (_ (signal 'bottega-error
+                                  (list (format "%s: only declarations; a script runs with banco SCRIPT" file))))))
+                 (bottega-line nil module text))
+          (`(loaded ,file . ,named)
+           (funcall give (cons "loaded" (cons file (delete-dups (mapcar (lambda (n) (format "%s" (cadr n))) named))))))
           (`(declaration . ,named)
            (funcall give (cons "declared" (delete-dups (mapcar (lambda (n) (format "%s" (cadr n))) named)))))
           (`(expression ,type ,head ,shape ,inner ,inner-shape)

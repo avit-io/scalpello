@@ -2,12 +2,16 @@
 (require scalpello/core/banco scalpello/affresco/tavola)
 ; Banco, hung on C-z SPC b: core/banco.bot. Its need is shell, which is what a person can do at
 ; a shell: a line runs what the person wrote. It keeps every session as a script, in a
-; directory the person chooses. No agent may open it.
+; directory the person chooses. An agent may open it, through lisp/scalpello-mcp.el, only if the
+; person set agents to yes (affresco/tavola.bot, agent-may-open?): then it writes lines as a
+; person does, each checked by the kernel, and can load the definitions it finds in a
+; repository, (load "k8s.banco"), and work with them.
 
 ; §tavola
 (claim tavola Tavola)
 (define tavola
   (tavola-of "banco" "A shell where a line is a term of bottega" "b"
-             (list shell (root "sessions" "where the sessions are kept, as scripts"))
+             (list shell (root "sessions" "where the sessions are kept, as scripts")
+                   agent (setting "agents" "whether an agent may write lines here, as you can: yes or no" (text "no")))
              banco))
 ; §

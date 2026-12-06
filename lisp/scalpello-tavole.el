@@ -216,7 +216,8 @@ With ANOTHER, in a buffer of its own, even if it is open already."
 (defun scalpello-tavole-for-agents ()
   "The tavole an agent may open, as `scalpello-mcp-apps' lists applications."
   (cl-loop for (name . tavola) in scalpello-tavole
-           when (scalpello-affresco-tavola-declared-agent? (scalpello-affresco-tavola-Tavola.needs tavola))
+           when (let ((needs (scalpello-affresco-tavola-Tavola.needs tavola)))
+                  (scalpello-affresco-tavola-agent-may-open? needs (scalpello-tavole--given name needs)))
            collect (let ((name name))
                      (cons name (cons (scalpello-affresco-tavola-Tavola.says tavola)
                                       (lambda () (scalpello-tavola-open name)))))))
