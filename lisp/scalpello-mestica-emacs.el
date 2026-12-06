@@ -99,7 +99,7 @@
     ((and (consp a_60) (eq (car a_60) 'none)) (list nil))
     ((and (consp a_60) (eq (car a_60) 'cell) (consp (nth 1 a_60)) (eq (car (nth 1 a_60)) 'text))
       (let* ((s_61 (nth 1 (nth 1 a_60))) (s_62 (nth 2 a_60)))
-        (scalpello-mestica-emacs--texts-of/match1187
+        (scalpello-mestica-emacs--texts-of/match1173
           s_61
           s_62
           (list 'cell (list 'text s_61) s_62)
@@ -112,7 +112,7 @@
       'bind
       s_70
       (lambda (d_71)
-        (scalpello-mestica-emacs--read-as/match1502 s_68 s_69 s_70 d_71 (funcall s_68 d_71))))))
+        (scalpello-mestica-emacs--read-as/match1488 s_68 s_69 s_70 d_71 (funcall s_68 d_71))))))
 
 (defun scalpello-mestica-emacs--text-of (a_72)
   (cond
@@ -144,19 +144,19 @@
   (let* ((s_92 a_88) (s_93 a_89))
     (list 'bind s_93 (lambda (a_94) (list 'ret (funcall s_92 a_94))))))
 
-(defun scalpello-mestica-emacs--texts-of/match1187 (a_95 _a_96 _a_97 a_98)
+(defun scalpello-mestica-emacs--texts-of/match1173 (a_95 _a_96 _a_97 a_98)
   (cond
     ((null a_98) nil)
     ((consp a_98) (let* ((s_102 a_95) (s_105 (car a_98))) (list (cons s_102 s_105))))
-    (t (error "bottega: texts-of/match1187 has no case for these arguments"))))
+    (t (error "bottega: texts-of/match1173 has no case for these arguments"))))
 
-(defun scalpello-mestica-emacs--read-as/match1502 (_a_106 a_107 _a_108 _a_109 a_110)
+(defun scalpello-mestica-emacs--read-as/match1488 (_a_106 a_107 _a_108 _a_109 a_110)
   (cond
     ((null a_110)
       (let* ((s_113 a_107))
         (list 'fail (scalpello-mestica-emacs--concat "the answer is not " s_113))))
     ((consp a_110) (let* ((s_121 (car a_110))) (list 'ret s_121)))
-    (t (error "bottega: read-as/match1502 has no case for these arguments"))))
+    (t (error "bottega: read-as/match1488 has no case for these arguments"))))
 
 (defun scalpello-mestica-emacs--parsed-with (a_122 a_123 a_124 a_125 a_126 a_127 a_128)
   (cond

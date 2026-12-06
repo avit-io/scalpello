@@ -35,7 +35,7 @@
     ((and (consp a_16) (eq (car a_16) 'none)) (list nil))
     ((and (consp a_16) (eq (car a_16) 'cell))
       (let* ((s_17 (nth 1 a_16)) (s_18 (nth 2 a_16)))
-        (scalpello-mestica-json--list-of/match976
+        (scalpello-mestica-json--list-of/match962
           s_17
           s_18
           (list 'cell s_17 s_18)
@@ -94,11 +94,11 @@
   (let* ((s_44 a_42) (s_45 a_43))
     (scalpello-mestica-json--not (scalpello-mestica-json--distinct? s_44 s_45))))
 
-(defun scalpello-mestica-json--list-of/match976 (a_46 _a_47 _a_48 a_49)
+(defun scalpello-mestica-json--list-of/match962 (a_46 _a_47 _a_48 a_49)
   (cond
     ((null a_49) nil)
     ((consp a_49) (let* ((s_53 a_46) (s_56 (car a_49))) (list (cons s_53 s_56))))
-    (t (error "bottega: list-of/match976 has no case for these arguments"))))
+    (t (error "bottega: list-of/match962 has no case for these arguments"))))
 
 (defun scalpello-mestica-json--distinct? (a b) (not (string= a b)))
 

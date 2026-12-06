@@ -237,11 +237,6 @@
 (define (marked id l)
   (if (same? id (letter-id l)) (letter (Letter.stored l) (Letter.parsed l) true) l))
 
-; Every letter of the inbox, the one marked seen. (Not written (map (marked id)): the backend binds
-; the erased type arguments of a partial application, and Emacs's compiler rejects them unused.)
-(claim mark-in (→ String (List Letter) (List Letter)))
-(define (mark-in id ls) (map (marked id) ls))
-
 (claim without (→ String (List Letter) (List Letter)))
 (define (without id ls)
   (match ls
@@ -290,7 +285,7 @@
     ((re-read box) (step (model (now box (Model.mail m)) (Model.warning m) (Model.opened m)) nil))
     ((not-read why) (saying (with-mail m (lost why (Model.mail m))) (concat "the mail cannot be read: " why)))
     ((open id) (with-letter m id (opening c m id)))
-    ((marked-seen id) (step (with-mail m (amend (on-inbox (mark-in id)) (Model.mail m))) nil))
+    ((marked-seen id) (step (with-mail m (amend (on-inbox (map (marked id))) (Model.mail m))) nil))
     ((archive id) (with-letter m id (λ (l) (step m (list (asking (archiving c (Letter.stored l)) archived said))))))
     ((archived id) (saying (with-mail m (amend (on-inbox (without id)) (Model.mail m))) "archived"))
     ((reply id) (with-letter m id (λ (l) (doing m (replying c l)))))

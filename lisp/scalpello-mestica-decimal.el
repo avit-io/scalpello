@@ -73,7 +73,7 @@
             t
             (scalpello-mestica-decimal-Scanning.scale s_12)
             (scalpello-mestica-decimal-Scanning.any s_12))))
-      (scalpello-mestica-decimal--next-char/match1068
+      (scalpello-mestica-decimal--next-char/match1054
         s_11
         s_12
         (scalpello-mestica-decimal-digit s_11)))))
@@ -133,7 +133,7 @@
 
 (defun scalpello-mestica-decimal-with-exponent (a_37 a_38)
   (let* ((s_39 a_37) (s_40 a_38))
-    (scalpello-mestica-decimal--with-exponent/match1212
+    (scalpello-mestica-decimal--with-exponent/match1198
       s_39
       s_40
       s_39
@@ -152,7 +152,7 @@
 
 (defun scalpello-mestica-decimal-decimal-from (a_41)
   (let* ((s_42 a_41))
-    (scalpello-mestica-decimal--decimal-from/match1266
+    (scalpello-mestica-decimal--decimal-from/match1252
       s_42
       (scalpello-mestica-decimal--split s_42 "e"))))
 
@@ -182,159 +182,145 @@
             s_55))))
     (t (error "bottega: div-from has no case for these arguments"))))
 
-(defun scalpello-mestica-decimal-top-bit (a_56 a_57)
-  (cond
-    ((eql a_56 0) 0)
-    ((> a_56 0)
-      (let* ((s_59 (1- a_56)) (s_60 a_57))
-        (if (scalpello-mestica-decimal--≤? (scalpello-mestica-decimal-two-to (1+ s_59)) s_60)
-          (1+ s_59)
-          (scalpello-mestica-decimal-top-bit s_59 s_60))))
-    (t (error "bottega: top-bit has no case for these arguments"))))
-
-(defun scalpello-mestica-decimal-div-floor (a_61 a_62)
-  (let* ((s_63 a_61) (s_64 a_62))
-    (if (scalpello-mestica-decimal--nat=? s_64 0)
+(defun scalpello-mestica-decimal-div-floor (a_56 a_57)
+  (let* ((s_58 a_56) (s_59 a_57))
+    (if (scalpello-mestica-decimal--nat=? s_59 0)
       0
-      (scalpello-mestica-decimal-div-from
-        (scalpello-mestica-decimal-top-bit 160 s_63)
-        s_63
-        s_64
-        0))))
+      (scalpello-mestica-decimal-div-from 160 s_58 s_59 0))))
 
-(defun scalpello-mestica-decimal-div-ceiling (a_65 a_66)
-  (let* ((s_67 a_65) (s_68 a_66))
+(defun scalpello-mestica-decimal-div-ceiling (a_60 a_61)
+  (let* ((s_62 a_60) (s_63 a_61))
     (scalpello-mestica-decimal-div-floor
-      (scalpello-mestica-decimal--+ s_67 (scalpello-mestica-decimal--∸ s_68 1))
-      s_68)))
+      (scalpello-mestica-decimal--+ s_62 (scalpello-mestica-decimal--∸ s_63 1))
+      s_63)))
 
-(defun scalpello-mestica-decimal-div-round (a_69 a_70)
-  (let* ((s_71 a_69) (s_72 a_70))
+(defun scalpello-mestica-decimal-div-round (a_64 a_65)
+  (let* ((s_66 a_64) (s_67 a_65))
     (scalpello-mestica-decimal-div-floor
-      (scalpello-mestica-decimal--+ (scalpello-mestica-decimal--* s_71 2) s_72)
-      (scalpello-mestica-decimal--* s_72 2))))
+      (scalpello-mestica-decimal--+ (scalpello-mestica-decimal--* s_66 2) s_67)
+      (scalpello-mestica-decimal--* s_67 2))))
 
-(defun scalpello-mestica-decimal-times-up (a_73 a_74)
-  (let* ((s_75 a_73) (s_76 a_74))
+(defun scalpello-mestica-decimal-times-up (a_68 a_69)
+  (let* ((s_70 a_68) (s_71 a_69))
     (scalpello-mestica-decimal-div-ceiling
-      (scalpello-mestica-decimal--* (scalpello-mestica-decimal-Decimal.digits s_76) s_75)
-      (scalpello-mestica-decimal-Decimal.unit s_76))))
+      (scalpello-mestica-decimal--* (scalpello-mestica-decimal-Decimal.digits s_71) s_70)
+      (scalpello-mestica-decimal-Decimal.unit s_71))))
 
-(defun scalpello-mestica-decimal-times-round (a_77 a_78)
-  (let* ((s_79 a_77) (s_80 a_78))
+(defun scalpello-mestica-decimal-times-round (a_72 a_73)
+  (let* ((s_74 a_72) (s_75 a_73))
     (scalpello-mestica-decimal-div-round
-      (scalpello-mestica-decimal--* (scalpello-mestica-decimal-Decimal.digits s_80) s_79)
-      (scalpello-mestica-decimal-Decimal.unit s_80))))
+      (scalpello-mestica-decimal--* (scalpello-mestica-decimal-Decimal.digits s_75) s_74)
+      (scalpello-mestica-decimal-Decimal.unit s_75))))
 
-(defun scalpello-mestica-decimal-ratio-round (a_81 a_82 a_83)
-  (let* ((s_84 a_81) (s_85 a_82) (s_86 a_83))
+(defun scalpello-mestica-decimal-ratio-round (a_76 a_77 a_78)
+  (let* ((s_79 a_76) (s_80 a_77) (s_81 a_78))
     (scalpello-mestica-decimal-div-round
       (scalpello-mestica-decimal--*
         (scalpello-mestica-decimal--*
-          (scalpello-mestica-decimal-Decimal.digits s_85)
-          (scalpello-mestica-decimal-Decimal.unit s_86))
-        s_84)
+          (scalpello-mestica-decimal-Decimal.digits s_80)
+          (scalpello-mestica-decimal-Decimal.unit s_81))
+        s_79)
       (scalpello-mestica-decimal--*
-        (scalpello-mestica-decimal-Decimal.digits s_86)
-        (scalpello-mestica-decimal-Decimal.unit s_85)))))
+        (scalpello-mestica-decimal-Decimal.digits s_81)
+        (scalpello-mestica-decimal-Decimal.unit s_80)))))
 
-(defun scalpello-mestica-decimal-positive? (a_87)
-  (let* ((s_88 a_87))
+(defun scalpello-mestica-decimal-positive? (a_82)
+  (let* ((s_83 a_82))
     (scalpello-mestica-decimal--not
-      (scalpello-mestica-decimal--nat=? (scalpello-mestica-decimal-Decimal.digits s_88) 0))))
+      (scalpello-mestica-decimal--nat=? (scalpello-mestica-decimal-Decimal.digits s_83) 0))))
 
-(defun scalpello-mestica-decimal-Decimal.digits (a_89)
+(defun scalpello-mestica-decimal-Decimal.digits (a_84)
   (cond
-    ((and (consp a_89) (eq (car a_89) 'decimal)) (let* ((s_90 (nth 1 a_89))) s_90))
+    ((and (consp a_84) (eq (car a_84) 'decimal)) (let* ((s_85 (nth 1 a_84))) s_85))
     (t (error "bottega: Decimal.digits has no case for these arguments"))))
 
-(defun scalpello-mestica-decimal-Decimal.scale (a_93)
+(defun scalpello-mestica-decimal-Decimal.scale (a_88)
   (cond
-    ((and (consp a_93) (eq (car a_93) 'decimal)) (let* ((s_95 (nth 2 a_93))) s_95))
+    ((and (consp a_88) (eq (car a_88) 'decimal)) (let* ((s_90 (nth 2 a_88))) s_90))
     (t (error "bottega: Decimal.scale has no case for these arguments"))))
 
-(defun scalpello-mestica-decimal-Decimal.unit (a_97)
+(defun scalpello-mestica-decimal-Decimal.unit (a_92)
   (cond
-    ((and (consp a_97) (eq (car a_97) 'decimal)) (let* ((s_100 (nth 3 a_97))) s_100))
+    ((and (consp a_92) (eq (car a_92) 'decimal)) (let* ((s_95 (nth 3 a_92))) s_95))
     (t (error "bottega: Decimal.unit has no case for these arguments"))))
 
-(defun scalpello-mestica-decimal-Scanning.acc (a_101)
+(defun scalpello-mestica-decimal-Scanning.acc (a_96)
   (cond
-    ((and (consp a_101) (eq (car a_101) 'scanning)) (let* ((s_102 (nth 1 a_101))) s_102))
+    ((and (consp a_96) (eq (car a_96) 'scanning)) (let* ((s_97 (nth 1 a_96))) s_97))
     (t (error "bottega: Scanning.acc has no case for these arguments"))))
 
-(defun scalpello-mestica-decimal-Scanning.any (a_106)
+(defun scalpello-mestica-decimal-Scanning.any (a_101)
   (cond
-    ((and (consp a_106) (eq (car a_106) 'scanning)) (let* ((s_110 (nth 4 a_106))) s_110))
+    ((and (consp a_101) (eq (car a_101) 'scanning)) (let* ((s_105 (nth 4 a_101))) s_105))
     (t (error "bottega: Scanning.any has no case for these arguments"))))
 
-(defun scalpello-mestica-decimal-Scanning.dot (a_111)
+(defun scalpello-mestica-decimal-Scanning.dot (a_106)
   (cond
-    ((and (consp a_111) (eq (car a_111) 'scanning)) (let* ((s_113 (nth 2 a_111))) s_113))
+    ((and (consp a_106) (eq (car a_106) 'scanning)) (let* ((s_108 (nth 2 a_106))) s_108))
     (t (error "bottega: Scanning.dot has no case for these arguments"))))
 
-(defun scalpello-mestica-decimal-Scanning.scale (a_116)
+(defun scalpello-mestica-decimal-Scanning.scale (a_111)
   (cond
-    ((and (consp a_116) (eq (car a_116) 'scanning)) (let* ((s_119 (nth 3 a_116))) s_119))
+    ((and (consp a_111) (eq (car a_111) 'scanning)) (let* ((s_114 (nth 3 a_111))) s_114))
     (t (error "bottega: Scanning.scale has no case for these arguments"))))
 
-(defun scalpello-mestica-decimal--* (a_121 a_122) (* a_121 a_122))
+(defun scalpello-mestica-decimal--* (a_116 a_117) (* a_116 a_117))
 
-(defun scalpello-mestica-decimal--same? (a_123 a_124)
-  (let* ((s_125 a_123) (s_126 a_124))
-    (scalpello-mestica-decimal--not (scalpello-mestica-decimal--distinct? s_125 s_126))))
+(defun scalpello-mestica-decimal--same? (a_118 a_119)
+  (let* ((s_120 a_118) (s_121 a_119))
+    (scalpello-mestica-decimal--not (scalpello-mestica-decimal--distinct? s_120 s_121))))
 
-(defun scalpello-mestica-decimal--+ (a_127 a_128) (+ a_127 a_128))
+(defun scalpello-mestica-decimal--+ (a_122 a_123) (+ a_122 a_123))
 
-(defun scalpello-mestica-decimal--next-char/match1068 (_a_129 a_130 a_131)
+(defun scalpello-mestica-decimal--next-char/match1054 (_a_124 a_125 a_126)
   (cond
-    ((null a_131) nil)
-    ((consp a_131)
-      (let* ((s_135 a_130) (s_136 (car a_131)))
-        (list (scalpello-mestica-decimal-after-digit s_135 s_136))))
-    (t (error "bottega: next-char/match1068 has no case for these arguments"))))
+    ((null a_126) nil)
+    ((consp a_126)
+      (let* ((s_130 a_125) (s_131 (car a_126)))
+        (list (scalpello-mestica-decimal-after-digit s_130 s_131))))
+    (t (error "bottega: next-char/match1054 has no case for these arguments"))))
 
 (defun scalpello-mestica-decimal--substring (s a b)
   (let* ((n (length s)) (a (min a n))) (substring s a (max a (min b n)))))
 
 (defun scalpello-mestica-decimal--string-length (s) (length s))
 
-(defun scalpello-mestica-decimal--with-exponent/match1212 (_a_141 a_142 a_143 a_144)
+(defun scalpello-mestica-decimal--with-exponent/match1198 (_a_136 a_137 a_138 a_139)
   (cond
-    ((and (consp a_143) (consp a_144))
-      (let* ((s_146 a_142) (s_147 (car a_143)) (s_148 (car a_144)))
-        (if (scalpello-mestica-decimal--nat=? (scalpello-mestica-decimal-Decimal.scale s_148) 0)
+    ((and (consp a_138) (consp a_139))
+      (let* ((s_141 a_137) (s_142 (car a_138)) (s_143 (car a_139)))
+        (if (scalpello-mestica-decimal--nat=? (scalpello-mestica-decimal-Decimal.scale s_143) 0)
           (list
             (scalpello-mestica-decimal-shifted
-              s_147
+              s_142
               (scalpello-mestica-decimal--same?
-                (scalpello-mestica-decimal--substring s_146 0 1)
+                (scalpello-mestica-decimal--substring s_141 0 1)
                 "-")
-              (scalpello-mestica-decimal-Decimal.digits s_148)))
+              (scalpello-mestica-decimal-Decimal.digits s_143)))
           nil)))
     (t nil)))
 
 (defun scalpello-mestica-decimal--split (s sep) (split-string s (regexp-quote sep)))
 
-(defun scalpello-mestica-decimal--decimal-from/match1266 (_a_155 a_156)
+(defun scalpello-mestica-decimal--decimal-from/match1252 (_a_150 a_151)
   (cond
-    ((and (consp a_156) (null (cdr a_156)))
-      (let* ((s_158 (car a_156))) (scalpello-mestica-decimal-plain-decimal s_158)))
-    ((and (consp a_156) (consp (cdr a_156)) (null (cdr (cdr a_156))))
-      (let* ((s_160 (car a_156)) (s_161 (car (cdr a_156))))
+    ((and (consp a_151) (null (cdr a_151)))
+      (let* ((s_153 (car a_151))) (scalpello-mestica-decimal-plain-decimal s_153)))
+    ((and (consp a_151) (consp (cdr a_151)) (null (cdr (cdr a_151))))
+      (let* ((s_155 (car a_151)) (s_156 (car (cdr a_151))))
         (scalpello-mestica-decimal-with-exponent
-          (scalpello-mestica-decimal-plain-decimal s_160)
-          s_161)))
+          (scalpello-mestica-decimal-plain-decimal s_155)
+          s_156)))
     (t nil)))
 
-(defun scalpello-mestica-decimal--≤? (a_164 a_165) (<= a_164 a_165))
+(defun scalpello-mestica-decimal--≤? (a_159 a_160) (<= a_159 a_160))
 
-(defun scalpello-mestica-decimal--nat=? (a_166 a_167) (= a_166 a_167))
+(defun scalpello-mestica-decimal--nat=? (a_161 a_162) (= a_161 a_162))
 
-(defun scalpello-mestica-decimal--∸ (a_168 a_169) (max 0 (- a_168 a_169)))
+(defun scalpello-mestica-decimal--∸ (a_163 a_164) (max 0 (- a_163 a_164)))
 
-(defun scalpello-mestica-decimal--not (a_170)
-  (cond (a_170 nil) ((not a_170) t) (t (error "bottega: not has no case for these arguments"))))
+(defun scalpello-mestica-decimal--not (a_165)
+  (cond (a_165 nil) ((not a_165) t) (t (error "bottega: not has no case for these arguments"))))
 
 (defun scalpello-mestica-decimal--distinct? (a b) (not (string= a b)))
 

@@ -127,7 +127,7 @@
       'view
       s_66
       (scalpello-sdk-fake-buffer--within s_66 s_67)
-      (scalpello-sdk-fake-buffer--observe/match1193 s_66 s_67 s_68 s_69 s_70 s_68)
+      (scalpello-sdk-fake-buffer--observe/match1179 s_66 s_67 s_68 s_69 s_70 s_68)
       (scalpello-sdk-fake-buffer--region-between
         s_66
         (scalpello-sdk-fake-buffer--within s_66 s_69)
@@ -135,7 +135,7 @@
 
 (defun scalpello-sdk-fake-buffer--execute (a_71 a_72)
   (let* ((s_73 a_71) (s_74 a_72))
-    (scalpello-sdk-fake-buffer--execute/match1997
+    (scalpello-sdk-fake-buffer--execute/match1983
       s_73
       s_74
       (scalpello-sdk-fake-buffer--touches-of s_74 s_73))))
@@ -144,13 +144,13 @@
   (let* ((s_77 a_75) (s_78 a_76))
     (list 'pos s_77 (if (scalpello-sdk-fake-buffer--≤? s_78 s_77) s_78 s_77) (list 'tt))))
 
-(defun scalpello-sdk-fake-buffer--observe/match1193 (a_79 _a_80 _a_81 _a_82 _a_83 a_84)
+(defun scalpello-sdk-fake-buffer--observe/match1179 (a_79 _a_80 _a_81 _a_82 _a_83 a_84)
   (cond
     ((null a_84) nil)
     ((consp a_84)
       (let* ((s_90 a_79) (s_95 (car a_84)))
         (list (scalpello-sdk-fake-buffer--within s_90 s_95))))
-    (t (error "bottega: observe/match1193 has no case for these arguments"))))
+    (t (error "bottega: observe/match1179 has no case for these arguments"))))
 
 (defun scalpello-sdk-fake-buffer--region-between (a_96 a_97 a_98)
   (let* ((s_99 a_96) (s_100 a_97) (s_101 a_98))
@@ -172,19 +172,19 @@
           (scalpello-sdk-fake-buffer--touches-of s_107 s_109))))
     (t (error "bottega: touches-of has no case for these arguments"))))
 
-(defun scalpello-sdk-fake-buffer--execute/match1997 (a_110 a_111 a_112)
+(defun scalpello-sdk-fake-buffer--execute/match1983 (a_110 a_111 a_112)
   (cond
     ((null a_112) (cons (list 'message "no mark: there is no region") nil))
     ((consp a_112)
       (let* ((s_115 a_110) (s_116 a_111) (s_117 (car a_112)))
-        (scalpello-sdk-fake-buffer--execute/match1997/match2021
+        (scalpello-sdk-fake-buffer--execute/match1983/match2007
           s_115
           s_116
           s_117
           (scalpello-sdk-fake-buffer--make-plan
             (scalpello-sdk-fake-buffer--View.size s_116)
             s_117))))
-    (t (error "bottega: execute/match1997 has no case for these arguments"))))
+    (t (error "bottega: execute/match1983 has no case for these arguments"))))
 
 (defun scalpello-sdk-fake-buffer--≤? (a_118 a_119) (<= a_118 a_119))
 
@@ -234,7 +234,7 @@
           (list 'plan s_162 (scalpello-sdk-fake-buffer--sort-touches s_162 nil s_163) ok_164)))
       (lambda (_x_165) nil))))
 
-(defun scalpello-sdk-fake-buffer--execute/match1997/match2021 (_a_166 a_167 _a_168 a_169)
+(defun scalpello-sdk-fake-buffer--execute/match1983/match2007 (_a_166 a_167 _a_168 a_169)
   (cond
     ((null a_169) (cons (list 'message "two edits touch the same span") nil))
     ((consp a_169)
@@ -244,11 +244,11 @@
           (scalpello-sdk-fake-buffer--Plan.touches
             (scalpello-sdk-fake-buffer--View.size s_174)
             s_176))))
-    (t (error "bottega: execute/match1997/match2021 has no case for these arguments"))))
+    (t (error "bottega: execute/match1983/match2007 has no case for these arguments"))))
 
 (defun scalpello-sdk-fake-buffer--between (a_177 a_178 a_179 a_180)
   (let* ((s_181 a_177) (s_182 a_178) (s_183 a_179) (s_184 a_180))
-    (scalpello-sdk-fake-buffer--between/match1523
+    (scalpello-sdk-fake-buffer--between/match1509
       s_181
       s_182
       s_183
@@ -318,19 +318,19 @@
             (scalpello-sdk-fake-buffer--View.line s_217)))))
     ((and (consp a_212) (eq (car a_212) 'region-start))
       (let* ((s_218 a_211))
-        (scalpello-sdk-fake-buffer--locate/match1286
+        (scalpello-sdk-fake-buffer--locate/match1272
           s_218
           (list 'region-start)
           (scalpello-sdk-fake-buffer--View.mark s_218))))
     ((and (consp a_212) (eq (car a_212) 'region-end))
       (let* ((s_219 a_211))
-        (scalpello-sdk-fake-buffer--locate/match1312
+        (scalpello-sdk-fake-buffer--locate/match1298
           s_219
           (list 'region-end)
           (scalpello-sdk-fake-buffer--View.mark s_219))))
     ((and (consp a_212) (eq (car a_212) 'before))
       (let* ((s_220 a_211) (s_221 (nth 1 a_212)) (s_222 (nth 2 a_212)))
-        (scalpello-sdk-fake-buffer--locate/match1338
+        (scalpello-sdk-fake-buffer--locate/match1324
           s_220
           s_221
           s_222
@@ -338,7 +338,7 @@
           (scalpello-sdk-fake-buffer--locate s_220 s_222))))
     ((and (consp a_212) (eq (car a_212) 'after))
       (let* ((s_223 a_211) (s_224 (nth 1 a_212)) (s_225 (nth 2 a_212)))
-        (scalpello-sdk-fake-buffer--locate/match1370
+        (scalpello-sdk-fake-buffer--locate/match1356
           s_223
           s_224
           s_225
@@ -348,19 +348,19 @@
       (let* ((s_226 a_211) (s_227 (nth 1 a_212))) (list (funcall s_227 s_226))))
     (t (error "bottega: locate has no case for these arguments"))))
 
-(defun scalpello-sdk-fake-buffer--between/match1523 (a_228 a_229 a_230 a_231 a_232)
+(defun scalpello-sdk-fake-buffer--between/match1509 (a_228 a_229 a_230 a_231 a_232)
   (cond
     ((null a_232) nil)
     ((consp a_232)
       (let* ((s_237 a_228) (s_238 a_229) (s_239 a_230) (s_240 a_231) (s_241 (car a_232)))
-        (scalpello-sdk-fake-buffer--between/match1523/match1542
+        (scalpello-sdk-fake-buffer--between/match1509/match1528
           s_237
           s_238
           s_239
           s_240
           s_241
           (scalpello-sdk-fake-buffer--locate s_237 s_239))))
-    (t (error "bottega: between/match1523 has no case for these arguments"))))
+    (t (error "bottega: between/match1509 has no case for these arguments"))))
 
 (defun scalpello-sdk-fake-buffer--insert-touch (a_242 a_243 a_244)
   (cond
@@ -436,7 +436,7 @@
     ((and (consp a_299) (eq (car a_299) 'view)) (let* ((s_302 (nth 3 a_299))) s_302))
     (t (error "bottega: View.mark has no case for these arguments"))))
 
-(defun scalpello-sdk-fake-buffer--locate/match1286 (a_304 _a_305 a_306)
+(defun scalpello-sdk-fake-buffer--locate/match1272 (a_304 _a_305 a_306)
   (cond
     ((null a_306) nil)
     ((consp a_306)
@@ -448,9 +448,9 @@
               (scalpello-sdk-fake-buffer--View.size s_309)
               s_311
               (scalpello-sdk-fake-buffer--View.point s_309))))))
-    (t (error "bottega: locate/match1286 has no case for these arguments"))))
+    (t (error "bottega: locate/match1272 has no case for these arguments"))))
 
-(defun scalpello-sdk-fake-buffer--locate/match1312 (a_312 _a_313 a_314)
+(defun scalpello-sdk-fake-buffer--locate/match1298 (a_312 _a_313 a_314)
   (cond
     ((null a_314) nil)
     ((consp a_314)
@@ -462,9 +462,9 @@
               (scalpello-sdk-fake-buffer--View.size s_317)
               s_319
               (scalpello-sdk-fake-buffer--View.point s_317))))))
-    (t (error "bottega: locate/match1312 has no case for these arguments"))))
+    (t (error "bottega: locate/match1298 has no case for these arguments"))))
 
-(defun scalpello-sdk-fake-buffer--locate/match1338 (a_320 a_321 _a_322 _a_323 a_324)
+(defun scalpello-sdk-fake-buffer--locate/match1324 (a_320 a_321 _a_322 _a_323 a_324)
   (cond
     ((null a_324) nil)
     ((consp a_324)
@@ -474,9 +474,9 @@
             (scalpello-sdk-fake-buffer--View.size s_329)
             s_330
             s_333))))
-    (t (error "bottega: locate/match1338 has no case for these arguments"))))
+    (t (error "bottega: locate/match1324 has no case for these arguments"))))
 
-(defun scalpello-sdk-fake-buffer--locate/match1370 (a_334 a_335 _a_336 _a_337 a_338)
+(defun scalpello-sdk-fake-buffer--locate/match1356 (a_334 a_335 _a_336 _a_337 a_338)
   (cond
     ((null a_338) nil)
     ((consp a_338)
@@ -486,9 +486,9 @@
             (scalpello-sdk-fake-buffer--View.size s_343)
             s_344
             s_347))))
-    (t (error "bottega: locate/match1370 has no case for these arguments"))))
+    (t (error "bottega: locate/match1356 has no case for these arguments"))))
 
-(defun scalpello-sdk-fake-buffer--between/match1523/match1542 (a_348 _a_349 _a_350 a_351 a_352 a_353)
+(defun scalpello-sdk-fake-buffer--between/match1509/match1528 (a_348 _a_349 _a_350 a_351 a_352 a_353)
   (cond
     ((null a_353) nil)
     ((consp a_353)
@@ -502,7 +502,7 @@
               s_363
               s_364)
             s_362))))
-    (t (error "bottega: between/match1523/match1542 has no case for these arguments"))))
+    (t (error "bottega: between/match1509/match1528 has no case for these arguments"))))
 
 (defun scalpello-sdk-fake-buffer--goes-first? (a_365 a_366 a_367)
   (let* ((s_368 a_365) (s_369 a_366) (s_370 a_367))

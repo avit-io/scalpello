@@ -279,7 +279,7 @@
 
 (defun scalpello-mail-core-still-to? (a_125 a_126)
   (let* ((s_127 a_125) (s_128 a_126))
-    (scalpello-mail-core--still-to?/match6608
+    (scalpello-mail-core--still-to?/match6622
       s_127
       s_128
       (scalpello-mail-core--parsed-from s_128))))
@@ -309,7 +309,7 @@
 
 (defun scalpello-mail-core-in-the-mail (a_143)
   (let* ((s_144 a_143))
-    (scalpello-mail-core--in-the-mail/match6689 s_144 (scalpello-mail-core--known s_144))))
+    (scalpello-mail-core--in-the-mail/match6703 s_144 (scalpello-mail-core--known s_144))))
 
 (defun scalpello-mail-core-marked (a_145 a_146)
   (let* ((s_147 a_145) (s_148 a_146))
@@ -321,220 +321,216 @@
         t)
       s_148)))
 
-(defun scalpello-mail-core-mark-in (a_149 a_150)
-  (let* ((s_151 a_149) (s_152 a_150))
-    (scalpello-mail-core--map (lambda (a_153) (scalpello-mail-core-marked s_151 a_153)) s_152)))
-
-(defun scalpello-mail-core-without (a_154 a_155)
+(defun scalpello-mail-core-without (a_149 a_150)
   (cond
-    ((null a_155) nil)
-    ((consp a_155)
-      (let* ((s_157 a_154) (s_158 (car a_155)) (s_159 (cdr a_155)))
-        (if (scalpello-mail-core--same? s_157 (scalpello-mail-core-letter-id s_158))
-          (scalpello-mail-core-without s_157 s_159)
-          (cons s_158 (scalpello-mail-core-without s_157 s_159)))))
+    ((null a_150) nil)
+    ((consp a_150)
+      (let* ((s_152 a_149) (s_153 (car a_150)) (s_154 (cdr a_150)))
+        (if (scalpello-mail-core--same? s_152 (scalpello-mail-core-letter-id s_153))
+          (scalpello-mail-core-without s_152 s_154)
+          (cons s_153 (scalpello-mail-core-without s_152 s_154)))))
     (t (error "bottega: without has no case for these arguments"))))
 
-(defun scalpello-mail-core-on-inbox (a_160 a_161)
-  (let* ((s_162 a_160) (s_163 a_161))
+(defun scalpello-mail-core-on-inbox (a_155 a_156)
+  (let* ((s_157 a_155) (s_158 a_156))
     (list
       'mailbox
-      (funcall s_162 (scalpello-mail-core-Mailbox.inbox s_163))
-      (scalpello-mail-core-Mailbox.drafts s_163))))
+      (funcall s_157 (scalpello-mail-core-Mailbox.inbox s_158))
+      (scalpello-mail-core-Mailbox.drafts s_158))))
 
-(defun scalpello-mail-core-with-mail (a_164 a_165)
-  (let* ((s_166 a_164) (s_167 a_165))
+(defun scalpello-mail-core-with-mail (a_159 a_160)
+  (let* ((s_161 a_159) (s_162 a_160))
     (list
       'model
-      s_167
-      (scalpello-mail-core-Model.warning s_166)
-      (scalpello-mail-core-Model.opened s_166))))
+      s_162
+      (scalpello-mail-core-Model.warning s_161)
+      (scalpello-mail-core-Model.opened s_161))))
 
-(defun scalpello-mail-core-saying (a_168 a_169)
-  (let* ((s_170 a_168) (s_171 a_169)) (list 'step s_170 (cons (list 'say s_171) nil))))
+(defun scalpello-mail-core-saying (a_163 a_164)
+  (let* ((s_165 a_163) (s_166 a_164)) (list 'step s_165 (cons (list 'say s_166) nil))))
 
-(defun scalpello-mail-core-doing (a_172 a_173)
-  (let* ((s_174 a_172) (s_175 a_173))
+(defun scalpello-mail-core-doing (a_167 a_168)
+  (let* ((s_169 a_167) (s_170 a_168))
     (list
       'step
-      s_174
+      s_169
       (cons
         (scalpello-mail-core--asking
-          s_175
-          (lambda (a_176) (list 'said a_176))
-          (lambda (a_177) (list 'said a_177)))
+          s_170
+          (lambda (a_171) (list 'said a_171))
+          (lambda (a_172) (list 'said a_172)))
         nil))))
 
-(defun scalpello-mail-core-with-letter (a_178 a_179 a_180)
-  (let* ((s_181 a_178) (s_182 a_179) (s_183 a_180))
-    (scalpello-mail-core--with-letter/match6921
-      s_181
-      s_182
-      s_183
+(defun scalpello-mail-core-with-letter (a_173 a_174 a_175)
+  (let* ((s_176 a_173) (s_177 a_174) (s_178 a_175))
+    (scalpello-mail-core--with-letter/match6913
+      s_176
+      s_177
+      s_178
       (scalpello-mail-core-find-in
-        s_182
-        (scalpello-mail-core-in-the-mail (scalpello-mail-core-Model.mail s_181))))))
+        s_177
+        (scalpello-mail-core-in-the-mail (scalpello-mail-core-Model.mail s_176))))))
 
-(defun scalpello-mail-core-opening (a_184 a_185 a_186 a_187)
-  (let* ((s_188 a_184) (s_189 a_185) (s_190 a_186) (s_191 a_187))
+(defun scalpello-mail-core-opening (a_179 a_180 a_181 a_182)
+  (let* ((s_183 a_179) (s_184 a_180) (s_185 a_181) (s_186 a_182))
     (list
       'step
       (list
         'model
-        (scalpello-mail-core-Model.mail s_189)
-        (scalpello-mail-core-Model.warning s_189)
-        (scalpello-mail-core--toggle s_190 (scalpello-mail-core-Model.opened s_189)))
-      (if (scalpello-mail-core-Letter.seen s_191)
+        (scalpello-mail-core-Model.mail s_184)
+        (scalpello-mail-core-Model.warning s_184)
+        (scalpello-mail-core--toggle s_185 (scalpello-mail-core-Model.opened s_184)))
+      (if (scalpello-mail-core-Letter.seen s_186)
         nil
         (cons
           (scalpello-mail-core--asking
             (scalpello-mail-core--move-letter
-              (scalpello-mail-core-Config.root s_188)
-              (scalpello-mail-core-Letter.stored s_191)
-              (scalpello-mail-core--Stored.folder (scalpello-mail-core-Letter.stored s_191))
+              (scalpello-mail-core-Config.root s_183)
+              (scalpello-mail-core-Letter.stored s_186)
+              (scalpello-mail-core--Stored.folder (scalpello-mail-core-Letter.stored s_186))
               "S")
-            (lambda (_x_192) (list 'marked-seen s_190))
-            (lambda (a_193) (list 'said a_193)))
+            (lambda (_x_187) (list 'marked-seen s_185))
+            (lambda (a_188) (list 'said a_188)))
           nil)))))
 
-(defun scalpello-mail-core-to-send (a_194 a_195 a_196)
-  (let* ((s_197 a_194) (s_198 a_195) (s_199 a_196))
-    (scalpello-mail-core--to-send/match7039
-      s_197
-      s_198
-      s_199
-      (scalpello-mail-core--Parsed.to (scalpello-mail-core-Letter.parsed s_199)))))
+(defun scalpello-mail-core-to-send (a_189 a_190 a_191)
+  (let* ((s_192 a_189) (s_193 a_190) (s_194 a_191))
+    (scalpello-mail-core--to-send/match7031
+      s_192
+      s_193
+      s_194
+      (scalpello-mail-core--Parsed.to (scalpello-mail-core-Letter.parsed s_194)))))
 
-(defun scalpello-mail-core-update (a_200 a_201 a_202)
+(defun scalpello-mail-core-update (a_195 a_196 a_197)
   (cond
-    ((and (consp a_202) (eq (car a_202) 'arrived))
-      (let* ((s_204 a_201) (s_205 (nth 1 a_202)) (s_206 (nth 2 a_202)))
+    ((and (consp a_197) (eq (car a_197) 'arrived))
+      (let* ((s_199 a_196) (s_200 (nth 1 a_197)) (s_201 (nth 2 a_197)))
         (list
           'step
           (list
             'model
-            (scalpello-mail-core--now s_205 (scalpello-mail-core-Model.mail s_204))
-            s_206
-            (scalpello-mail-core-Model.opened s_204))
+            (scalpello-mail-core--now s_200 (scalpello-mail-core-Model.mail s_199))
+            s_201
+            (scalpello-mail-core-Model.opened s_199))
           nil)))
-    ((and (consp a_202) (eq (car a_202) 're-read))
-      (let* ((s_208 a_201) (s_209 (nth 1 a_202)))
+    ((and (consp a_197) (eq (car a_197) 're-read))
+      (let* ((s_203 a_196) (s_204 (nth 1 a_197)))
         (list
           'step
           (list
             'model
-            (scalpello-mail-core--now s_209 (scalpello-mail-core-Model.mail s_208))
-            (scalpello-mail-core-Model.warning s_208)
-            (scalpello-mail-core-Model.opened s_208))
+            (scalpello-mail-core--now s_204 (scalpello-mail-core-Model.mail s_203))
+            (scalpello-mail-core-Model.warning s_203)
+            (scalpello-mail-core-Model.opened s_203))
           nil)))
-    ((and (consp a_202) (eq (car a_202) 'not-read))
-      (let* ((s_211 a_201) (s_212 (nth 1 a_202)))
+    ((and (consp a_197) (eq (car a_197) 'not-read))
+      (let* ((s_206 a_196) (s_207 (nth 1 a_197)))
         (scalpello-mail-core-saying
           (scalpello-mail-core-with-mail
-            s_211
-            (scalpello-mail-core--lost s_212 (scalpello-mail-core-Model.mail s_211)))
-          (scalpello-mail-core--concat "the mail cannot be read: " s_212))))
-    ((and (consp a_202) (eq (car a_202) 'open))
-      (let* ((s_213 a_200) (s_214 a_201) (s_215 (nth 1 a_202)))
+            s_206
+            (scalpello-mail-core--lost s_207 (scalpello-mail-core-Model.mail s_206)))
+          (scalpello-mail-core--concat "the mail cannot be read: " s_207))))
+    ((and (consp a_197) (eq (car a_197) 'open))
+      (let* ((s_208 a_195) (s_209 a_196) (s_210 (nth 1 a_197)))
         (scalpello-mail-core-with-letter
-          s_214
-          s_215
-          (lambda (a_216) (scalpello-mail-core-opening s_213 s_214 s_215 a_216)))))
-    ((and (consp a_202) (eq (car a_202) 'marked-seen))
-      (let* ((s_218 a_201) (s_219 (nth 1 a_202)))
+          s_209
+          s_210
+          (lambda (a_211) (scalpello-mail-core-opening s_208 s_209 s_210 a_211)))))
+    ((and (consp a_197) (eq (car a_197) 'marked-seen))
+      (let* ((s_213 a_196) (s_214 (nth 1 a_197)))
         (list
           'step
           (scalpello-mail-core-with-mail
-            s_218
+            s_213
             (scalpello-mail-core--amend
-              (let ((p_221 (lambda (a_220) (scalpello-mail-core-mark-in s_219 a_220))))
-                (lambda (a_222) (scalpello-mail-core-on-inbox p_221 a_222)))
-              (scalpello-mail-core-Model.mail s_218)))
+              (let ((p_218 (let ((p_216 (lambda (a_215) (scalpello-mail-core-marked s_214 a_215)))) (lambda (a_217) (scalpello-mail-core--map p_216 a_217)))))
+                (lambda (a_219) (scalpello-mail-core-on-inbox p_218 a_219)))
+              (scalpello-mail-core-Model.mail s_213)))
           nil)))
-    ((and (consp a_202) (eq (car a_202) 'archive))
-      (let* ((s_223 a_200) (s_224 a_201) (s_225 (nth 1 a_202)))
+    ((and (consp a_197) (eq (car a_197) 'archive))
+      (let* ((s_220 a_195) (s_221 a_196) (s_222 (nth 1 a_197)))
         (scalpello-mail-core-with-letter
-          s_224
-          s_225
-          (lambda (l_226)
+          s_221
+          s_222
+          (lambda (l_223)
             (list
               'step
-              s_224
+              s_221
               (cons
                 (scalpello-mail-core--asking
                   (scalpello-mail-core-archiving
-                    s_223
-                    (scalpello-mail-core-Letter.stored l_226))
-                  (lambda (a_227) (list 'archived a_227))
-                  (lambda (a_228) (list 'said a_228)))
+                    s_220
+                    (scalpello-mail-core-Letter.stored l_223))
+                  (lambda (a_224) (list 'archived a_224))
+                  (lambda (a_225) (list 'said a_225)))
                 nil))))))
-    ((and (consp a_202) (eq (car a_202) 'archived))
-      (let* ((s_230 a_201) (s_231 (nth 1 a_202)))
+    ((and (consp a_197) (eq (car a_197) 'archived))
+      (let* ((s_227 a_196) (s_228 (nth 1 a_197)))
         (scalpello-mail-core-saying
           (scalpello-mail-core-with-mail
-            s_230
+            s_227
             (scalpello-mail-core--amend
-              (let ((p_233 (lambda (a_232) (scalpello-mail-core-without s_231 a_232))))
-                (lambda (a_234) (scalpello-mail-core-on-inbox p_233 a_234)))
-              (scalpello-mail-core-Model.mail s_230)))
+              (let ((p_230 (lambda (a_229) (scalpello-mail-core-without s_228 a_229))))
+                (lambda (a_231) (scalpello-mail-core-on-inbox p_230 a_231)))
+              (scalpello-mail-core-Model.mail s_227)))
           "archived")))
-    ((and (consp a_202) (eq (car a_202) 'reply))
-      (let* ((s_235 a_200) (s_236 a_201) (s_237 (nth 1 a_202)))
+    ((and (consp a_197) (eq (car a_197) 'reply))
+      (let* ((s_232 a_195) (s_233 a_196) (s_234 (nth 1 a_197)))
         (scalpello-mail-core-with-letter
-          s_236
-          s_237
-          (lambda (l_238)
-            (scalpello-mail-core-doing s_236 (scalpello-mail-core-replying s_235 l_238))))))
-    ((and (consp a_202) (eq (car a_202) 'write))
-      (let* ((s_239 a_200) (s_240 a_201))
-        (scalpello-mail-core-doing s_240 (scalpello-mail-core-writing s_239))))
-    ((and (consp a_202) (eq (car a_202) 'edit))
-      (let* ((s_241 a_200) (s_242 a_201) (s_243 (nth 1 a_202)))
+          s_233
+          s_234
+          (lambda (l_235)
+            (scalpello-mail-core-doing s_233 (scalpello-mail-core-replying s_232 l_235))))))
+    ((and (consp a_197) (eq (car a_197) 'write))
+      (let* ((s_236 a_195) (s_237 a_196))
+        (scalpello-mail-core-doing s_237 (scalpello-mail-core-writing s_236))))
+    ((and (consp a_197) (eq (car a_197) 'edit))
+      (let* ((s_238 a_195) (s_239 a_196) (s_240 (nth 1 a_197)))
         (scalpello-mail-core-with-letter
-          s_242
-          s_243
-          (lambda (l_244)
+          s_239
+          s_240
+          (lambda (l_241)
             (list
               'step
-              s_242
+              s_239
               (cons
                 (scalpello-mail-core--asking
                   (scalpello-mail-core--edited
                     (scalpello-mail-core--place-of
-                      (scalpello-mail-core-Config.root s_241)
-                      (scalpello-mail-core-Letter.stored l_244)))
-                  (lambda (_x_245) (list 'said ""))
-                  (lambda (a_246) (list 'said a_246)))
+                      (scalpello-mail-core-Config.root s_238)
+                      (scalpello-mail-core-Letter.stored l_241)))
+                  (lambda (_x_242) (list 'said ""))
+                  (lambda (a_243) (list 'said a_243)))
                 nil))))))
-    ((and (consp a_202) (eq (car a_202) 'send))
-      (let* ((s_247 a_200) (s_248 a_201) (s_249 (nth 1 a_202)))
+    ((and (consp a_197) (eq (car a_197) 'send))
+      (let* ((s_244 a_195) (s_245 a_196) (s_246 (nth 1 a_197)))
         (scalpello-mail-core-with-letter
-          s_248
-          s_249
-          (lambda (a_250) (scalpello-mail-core-to-send s_247 s_248 a_250)))))
-    ((and (consp a_202) (eq (car a_202) 'said))
-      (let* ((s_252 a_201) (s_253 (nth 1 a_202)))
-        (if (scalpello-mail-core--same? s_253 "")
-          (list 'step s_252 nil)
-          (scalpello-mail-core-saying s_252 s_253))))
-    ((and (consp a_202) (eq (car a_202) 'changed))
-      (let* ((s_254 a_200) (s_255 a_201))
-        (list 'step s_255 (cons (scalpello-mail-core-read-again s_254) nil))))
-    ((and (consp a_202) (eq (car a_202) 'reload))
-      (let* ((s_256 a_200) (s_257 a_201))
-        (list 'step s_257 (cons (scalpello-mail-core-sync-and-read s_256) nil))))
+          s_245
+          s_246
+          (lambda (a_247) (scalpello-mail-core-to-send s_244 s_245 a_247)))))
+    ((and (consp a_197) (eq (car a_197) 'said))
+      (let* ((s_249 a_196) (s_250 (nth 1 a_197)))
+        (if (scalpello-mail-core--same? s_250 "")
+          (list 'step s_249 nil)
+          (scalpello-mail-core-saying s_249 s_250))))
+    ((and (consp a_197) (eq (car a_197) 'changed))
+      (let* ((s_251 a_195) (s_252 a_196))
+        (list 'step s_252 (cons (scalpello-mail-core-read-again s_251) nil))))
+    ((and (consp a_197) (eq (car a_197) 'reload))
+      (let* ((s_253 a_195) (s_254 a_196))
+        (list 'step s_254 (cons (scalpello-mail-core-sync-and-read s_253) nil))))
     (t (error "bottega: update has no case for these arguments"))))
 
-(defun scalpello-mail-core-body-items (a_258 a_259 a_260)
+(defun scalpello-mail-core-body-items (a_255 a_256 a_257)
   (cond
-    ((null a_260) nil)
-    ((consp a_260)
-      (let* ((s_263 a_258) (s_264 a_259) (s_265 (car a_260)) (s_266 (cdr a_260)))
-        (if (scalpello-mail-core--nat=? s_264 41)
+    ((null a_257) nil)
+    ((consp a_257)
+      (let* ((s_260 a_255) (s_261 a_256) (s_262 (car a_257)) (s_263 (cdr a_257)))
+        (if (scalpello-mail-core--nat=? s_261 41)
           (cons
             (list
               'item
-              (scalpello-mail-core--concat s_263 "/more")
+              (scalpello-mail-core--concat s_260 "/more")
               (cons (scalpello-mail-core--toned (list 'muted) "...") nil)
               nil)
             nil)
@@ -542,104 +538,104 @@
             (list
               'item
               (scalpello-mail-core--concat
-                s_263
-                (scalpello-mail-core--concat "/" (scalpello-mail-core--show s_264)))
-              (cons (scalpello-mail-core--plain s_265) nil)
+                s_260
+                (scalpello-mail-core--concat "/" (scalpello-mail-core--show s_261)))
+              (cons (scalpello-mail-core--plain s_262) nil)
               nil)
-            (scalpello-mail-core-body-items s_263 (1+ s_264) s_266)))))
+            (scalpello-mail-core-body-items s_260 (1+ s_261) s_263)))))
     (t (error "bottega: body-items has no case for these arguments"))))
 
-(defun scalpello-mail-core-the-text (a_267)
-  (let* ((s_268 a_267))
+(defun scalpello-mail-core-the-text (a_264)
+  (let* ((s_265 a_264))
     (scalpello-mail-core-body-items
-      (scalpello-mail-core-letter-id s_268)
+      (scalpello-mail-core-letter-id s_265)
       1
       (scalpello-mail-core--split
-        (scalpello-mail-core--Parsed.body (scalpello-mail-core-Letter.parsed s_268))
+        (scalpello-mail-core--Parsed.body (scalpello-mail-core-Letter.parsed s_265))
         "\n"))))
 
-(defun scalpello-mail-core-seen-tone (a_269)
-  (let* ((s_270 a_269)) (if s_270 (list 'muted) (list 'neutral))))
+(defun scalpello-mail-core-seen-tone (a_266)
+  (let* ((s_267 a_266)) (if s_267 (list 'muted) (list 'neutral))))
 
-(defun scalpello-mail-core-letter-entry (a_271)
-  (let* ((s_272 a_271))
+(defun scalpello-mail-core-letter-entry (a_268)
+  (let* ((s_269 a_268))
     (list
       'entry
       (list
         'item
-        (scalpello-mail-core-letter-id s_272)
+        (scalpello-mail-core-letter-id s_269)
         (cons
           (scalpello-mail-core--toned
-            (scalpello-mail-core-seen-tone (scalpello-mail-core-Letter.seen s_272))
-            (scalpello-mail-core--Parsed.date (scalpello-mail-core-Letter.parsed s_272)))
+            (scalpello-mail-core-seen-tone (scalpello-mail-core-Letter.seen s_269))
+            (scalpello-mail-core--Parsed.date (scalpello-mail-core-Letter.parsed s_269)))
           (cons
             (scalpello-mail-core--toned
-              (scalpello-mail-core-seen-tone (scalpello-mail-core-Letter.seen s_272))
-              (scalpello-mail-core--Parsed.from (scalpello-mail-core-Letter.parsed s_272)))
+              (scalpello-mail-core-seen-tone (scalpello-mail-core-Letter.seen s_269))
+              (scalpello-mail-core--Parsed.from (scalpello-mail-core-Letter.parsed s_269)))
             (cons
               (scalpello-mail-core--toned
-                (scalpello-mail-core-seen-tone (scalpello-mail-core-Letter.seen s_272))
-                (scalpello-mail-core--Parsed.subject (scalpello-mail-core-Letter.parsed s_272)))
+                (scalpello-mail-core-seen-tone (scalpello-mail-core-Letter.seen s_269))
+                (scalpello-mail-core--Parsed.subject (scalpello-mail-core-Letter.parsed s_269)))
               nil)))
         (cons
-          (list 'action "RET" "read" (list 'open (scalpello-mail-core-letter-id s_272)))
+          (list 'action "RET" "read" (list 'open (scalpello-mail-core-letter-id s_269)))
           (cons
-            (list 'action "a" "archive" (list 'archive (scalpello-mail-core-letter-id s_272)))
+            (list 'action "a" "archive" (list 'archive (scalpello-mail-core-letter-id s_269)))
             (cons
-              (list 'action "r" "reply" (list 'reply (scalpello-mail-core-letter-id s_272)))
+              (list 'action "r" "reply" (list 'reply (scalpello-mail-core-letter-id s_269)))
               nil))))
-      (scalpello-mail-core-the-text s_272))))
+      (scalpello-mail-core-the-text s_269))))
 
-(defun scalpello-mail-core-draft-entry (a_273)
-  (let* ((s_274 a_273))
+(defun scalpello-mail-core-draft-entry (a_270)
+  (let* ((s_271 a_270))
     (list
       'entry
       (list
         'item
-        (scalpello-mail-core-letter-id s_274)
+        (scalpello-mail-core-letter-id s_271)
         (cons
           (scalpello-mail-core--plain
             (scalpello-mail-core-joined
-              (scalpello-mail-core--Parsed.to (scalpello-mail-core-Letter.parsed s_274))))
+              (scalpello-mail-core--Parsed.to (scalpello-mail-core-Letter.parsed s_271))))
           (cons
             (scalpello-mail-core--plain
-              (scalpello-mail-core--Parsed.subject (scalpello-mail-core-Letter.parsed s_274)))
+              (scalpello-mail-core--Parsed.subject (scalpello-mail-core-Letter.parsed s_271)))
             nil))
         (cons
-          (list 'action "RET" "read" (list 'open (scalpello-mail-core-letter-id s_274)))
+          (list 'action "RET" "read" (list 'open (scalpello-mail-core-letter-id s_271)))
           (cons
-            (list 'action "e" "edit" (list 'edit (scalpello-mail-core-letter-id s_274)))
+            (list 'action "e" "edit" (list 'edit (scalpello-mail-core-letter-id s_271)))
             (cons
-              (list 'action "s" "send" (list 'send (scalpello-mail-core-letter-id s_274)))
+              (list 'action "s" "send" (list 'send (scalpello-mail-core-letter-id s_271)))
               nil))))
-      (scalpello-mail-core-the-text s_274))))
+      (scalpello-mail-core-the-text s_271))))
 
-(defun scalpello-mail-core-unseen (a_275)
+(defun scalpello-mail-core-unseen (a_272)
   (cond
-    ((null a_275) 0)
-    ((consp a_275)
-      (let* ((s_276 (car a_275)) (s_277 (cdr a_275)))
-        (if (scalpello-mail-core-Letter.seen s_276)
-          (scalpello-mail-core-unseen s_277)
-          (1+ (scalpello-mail-core-unseen s_277)))))
+    ((null a_272) 0)
+    ((consp a_272)
+      (let* ((s_273 (car a_272)) (s_274 (cdr a_272)))
+        (if (scalpello-mail-core-Letter.seen s_273)
+          (scalpello-mail-core-unseen s_274)
+          (1+ (scalpello-mail-core-unseen s_274)))))
     (t (error "bottega: unseen has no case for these arguments"))))
 
-(defun scalpello-mail-core-warned (a_278 a_279)
+(defun scalpello-mail-core-warned (a_275 a_276)
   (cond
-    ((null a_279) (let* ((s_280 a_278)) s_280))
-    ((consp a_279)
-      (let* ((s_281 a_278) (s_282 (car a_279)))
+    ((null a_276) (let* ((s_277 a_275)) s_277))
+    ((consp a_276)
+      (let* ((s_278 a_275) (s_279 (car a_276)))
         (scalpello-mail-core--concat
-          s_281
+          s_278
           (scalpello-mail-core--concat
             " (not synchronized: "
-            (scalpello-mail-core--concat s_282 ")")))))
+            (scalpello-mail-core--concat s_279 ")")))))
     (t (error "bottega: warned has no case for these arguments"))))
 
-(defun scalpello-mail-core-headline (a_283 a_284)
-  (let* ((s_285 a_283) (s_286 a_284))
+(defun scalpello-mail-core-headline (a_280 a_281)
+  (let* ((s_282 a_280) (s_283 a_281))
     (scalpello-mail-core--toned
-      (if (scalpello-mail-core--nat=? (scalpello-mail-core-unseen (scalpello-mail-core-Mailbox.inbox s_285)) 0)
+      (if (scalpello-mail-core--nat=? (scalpello-mail-core-unseen (scalpello-mail-core-Mailbox.inbox s_282)) 0)
         (list 'muted)
         (list 'neutral))
       (scalpello-mail-core-warned
@@ -647,18 +643,18 @@
           "Inbox: "
           (scalpello-mail-core--concat
             (scalpello-mail-core--show
-              (scalpello-mail-core-unseen (scalpello-mail-core-Mailbox.inbox s_285)))
+              (scalpello-mail-core-unseen (scalpello-mail-core-Mailbox.inbox s_282)))
             (scalpello-mail-core--concat
               " unseen, of "
               (scalpello-mail-core--show
-                (scalpello-mail-core--length (scalpello-mail-core-Mailbox.inbox s_285))))))
-        s_286))))
+                (scalpello-mail-core--length (scalpello-mail-core-Mailbox.inbox s_282))))))
+        s_283))))
 
-(defun scalpello-mail-core-drafts-blocks (a_287 a_288)
+(defun scalpello-mail-core-drafts-blocks (a_284 a_285)
   (cond
-    ((null a_287) nil)
+    ((null a_284) nil)
     (t
-      (let* ((s_290 a_287) (s_291 a_288))
+      (let* ((s_287 a_284) (s_288 a_285))
         (cons
           (list 'heading (scalpello-mail-core--plain "Drafts"))
           (cons
@@ -666,97 +662,97 @@
               'table
               nil
               (scalpello-mail-core--map
-                (lambda (a_292) (scalpello-mail-core-draft-entry a_292))
-                s_290)
-              s_291)
+                (lambda (a_289) (scalpello-mail-core-draft-entry a_289))
+                s_287)
+              s_288)
             nil))))))
 
-(defun scalpello-mail-core-mail-blocks (a_293 a_294 a_295)
-  (let* ((s_296 a_293) (s_297 a_294) (s_298 a_295))
+(defun scalpello-mail-core-mail-blocks (a_290 a_291 a_292)
+  (let* ((s_293 a_290) (s_294 a_291) (s_295 a_292))
     (cons
-      (list 'heading (scalpello-mail-core-headline s_296 s_297))
+      (list 'heading (scalpello-mail-core-headline s_293 s_294))
       (cons
         (list
           'table
           nil
           (scalpello-mail-core--map
-            (lambda (a_299) (scalpello-mail-core-letter-entry a_299))
-            (scalpello-mail-core-Mailbox.inbox s_296))
-          s_298)
-        (scalpello-mail-core-drafts-blocks (scalpello-mail-core-Mailbox.drafts s_296) s_298)))))
+            (lambda (a_296) (scalpello-mail-core-letter-entry a_296))
+            (scalpello-mail-core-Mailbox.inbox s_293))
+          s_295)
+        (scalpello-mail-core-drafts-blocks (scalpello-mail-core-Mailbox.drafts s_293) s_295)))))
 
-(defun scalpello-mail-core-blocks (a_300)
-  (let* ((s_301 a_300))
-    (scalpello-mail-core--blocks/match7611 s_301 (scalpello-mail-core-Model.mail s_301))))
+(defun scalpello-mail-core-blocks (a_297)
+  (let* ((s_298 a_297))
+    (scalpello-mail-core--blocks/match7609 s_298 (scalpello-mail-core-Model.mail s_298))))
 
-(defun scalpello-mail-core-render (a_302)
-  (let* ((s_303 a_302))
+(defun scalpello-mail-core-render (a_299)
+  (let* ((s_300 a_299))
     (scalpello-mail-core--lay-out
       (list
         'layout
-        (scalpello-mail-core-blocks s_303)
+        (scalpello-mail-core-blocks s_300)
         (cons (list 'action "w" "write" (list 'write)) nil)))))
 
-(defun scalpello-mail-core-folder-watch (a_304 a_305 a_306)
-  (let* ((s_307 a_304) (s_308 a_305) (s_309 a_306))
+(defun scalpello-mail-core-folder-watch (a_301 a_302 a_303)
+  (let* ((s_304 a_301) (s_305 a_302) (s_306 a_303))
     (list
       'listen
       "changed"
       "files/watch"
-      (cons s_307 (scalpello-mail-core--++ s_308 (cons s_309 nil))))))
+      (cons s_304 (scalpello-mail-core--++ s_305 (cons s_306 nil))))))
 
-(defun scalpello-mail-core-listening (a_310 _a_311)
-  (let* ((s_312 a_310))
+(defun scalpello-mail-core-listening (a_307 _a_308)
+  (let* ((s_309 a_307))
     (cons
       (scalpello-mail-core--on-revert "reload")
       (cons
         (scalpello-mail-core-folder-watch
-          (scalpello-mail-core-Config.root s_312)
-          (scalpello-mail-core-Config.inbox s_312)
+          (scalpello-mail-core-Config.root s_309)
+          (scalpello-mail-core-Config.inbox s_309)
           "new")
         (cons
           (scalpello-mail-core-folder-watch
-            (scalpello-mail-core-Config.root s_312)
-            (scalpello-mail-core-Config.inbox s_312)
+            (scalpello-mail-core-Config.root s_309)
+            (scalpello-mail-core-Config.inbox s_309)
             "cur")
           (cons
             (scalpello-mail-core-folder-watch
-              (scalpello-mail-core-Config.root s_312)
-              (scalpello-mail-core-Config.drafts s_312)
+              (scalpello-mail-core-Config.root s_309)
+              (scalpello-mail-core-Config.drafts s_309)
               "cur")
             nil))))))
 
-(defun scalpello-mail-core-heard (a_314 _a_315)
-  (let* ((s_316 a_314))
-    (if (scalpello-mail-core--same? s_316 "reload") (list 'reload) (list 'changed))))
+(defun scalpello-mail-core-heard (a_311 _a_312)
+  (let* ((s_313 a_311))
+    (if (scalpello-mail-core--same? s_313 "reload") (list 'reload) (list 'changed))))
 
-(defun scalpello-mail-core-mail-for (a_318)
-  (let* ((s_319 a_318))
+(defun scalpello-mail-core-mail-for (a_315)
+  (let* ((s_316 a_315))
     (list
       'app
       (list
         'step
         (list 'model (list 'waiting) nil nil)
-        (cons (scalpello-mail-core-sync-and-read s_319) nil))
-      (lambda (a_320) (lambda (a_321) (scalpello-mail-core-update s_319 a_320 a_321)))
-      (lambda (a_322) (scalpello-mail-core-render a_322))
-      (lambda (a_323) (lambda (a_324) (scalpello-mail-core-heard a_323 a_324)))
-      (lambda (a_325) (scalpello-mail-core-listening s_319 a_325)))))
+        (cons (scalpello-mail-core-sync-and-read s_316) nil))
+      (lambda (a_317) (lambda (a_318) (scalpello-mail-core-update s_316 a_317 a_318)))
+      (lambda (a_319) (scalpello-mail-core-render a_319))
+      (lambda (a_320) (lambda (a_321) (scalpello-mail-core-heard a_320 a_321)))
+      (lambda (a_322) (scalpello-mail-core-listening s_316 a_322)))))
 
-(defun scalpello-mail-core-mail-on (a_326 a_327 a_328 a_329 a_330 a_331 a_332)
-  (let* ((s_333 a_326) (s_334 a_327) (s_335 a_328) (s_336 a_329) (s_337 a_330) (s_338 a_331) (s_339 a_332))
-    (scalpello-mail-core-mail-for (list 'config s_333 s_334 s_335 s_336 s_337 s_338 s_339))))
+(defun scalpello-mail-core-mail-on (a_323 a_324 a_325 a_326 a_327 a_328 a_329)
+  (let* ((s_330 a_323) (s_331 a_324) (s_332 a_325) (s_333 a_326) (s_334 a_327) (s_335 a_328) (s_336 a_329))
+    (scalpello-mail-core-mail-for (list 'config s_330 s_331 s_332 s_333 s_334 s_335 s_336))))
 
-(defun scalpello-mail-core-asked-whether (a_340 a_341)
-  (let* ((s_342 a_340) (s_343 a_341))
+(defun scalpello-mail-core-asked-whether (a_337 a_338)
+  (let* ((s_339 a_337) (s_340 a_338))
     (list
       'in-person
-      (scalpello-mail-core-send-question s_342 s_343)
+      (scalpello-mail-core-send-question s_339 s_340)
       (cons "send" (cons "keep" nil)))))
 
-(defun scalpello-mail-core-reading-draft (a_344 a_345)
-  (let* ((s_346 a_344) (s_347 a_345))
-    (list 'read-file (scalpello-mail-core--place-of s_346 s_347))))
+(defun scalpello-mail-core-reading-draft (a_341 a_342)
+  (let* ((s_343 a_341) (s_344 a_342))
+    (list 'read-file (scalpello-mail-core--place-of s_343 s_344))))
 
 (defun scalpello-mail-core-here ()
   (list
@@ -769,41 +765,41 @@
     "me@avit.io"
     nil))
 
-(defun scalpello-mail-core-names (a_348)
-  (let* ((s_349 a_348))
+(defun scalpello-mail-core-names (a_345)
+  (let* ((s_346 a_345))
     (scalpello-mail-core--items-datum
-      (scalpello-mail-core--map (lambda (a_350) (list 'text a_350)) s_349))))
+      (scalpello-mail-core--map (lambda (a_347) (list 'text a_347)) s_346))))
 
-(defun scalpello-mail-core-a-parsed (a_351 a_352 a_353 a_354 a_355 a_356 a_357)
-  (let* ((s_358 a_351) (s_359 a_352) (s_360 a_353) (s_361 a_354) (s_362 a_355) (s_363 a_356) (s_364 a_357))
+(defun scalpello-mail-core-a-parsed (a_348 a_349 a_350 a_351 a_352 a_353 a_354)
+  (let* ((s_355 a_348) (s_356 a_349) (s_357 a_350) (s_358 a_351) (s_359 a_352) (s_360 a_353) (s_361 a_354))
     (scalpello-mail-core--items-datum
       (cons
-        (list 'text s_358)
+        (list 'text s_355)
         (cons
-          (scalpello-mail-core-names (cons s_359 nil))
+          (scalpello-mail-core-names (cons s_356 nil))
           (cons
-            (list 'text s_360)
+            (list 'text s_357)
             (cons
-              (list 'text s_361)
+              (list 'text s_358)
               (cons
-                (list 'number s_362)
-                (cons (list 'text s_363) (cons (list 'text s_364) nil))))))))))
+                (list 'number s_359)
+                (cons (list 'text s_360) (cons (list 'text s_361) nil))))))))))
 
-(defun scalpello-mail-core-listing (a_365)
-  (let* ((s_366 a_365))
-    (if (scalpello-mail-core-same-texts? s_366 (cons "INBOX" (cons "new" nil)))
+(defun scalpello-mail-core-listing (a_362)
+  (let* ((s_363 a_362))
+    (if (scalpello-mail-core-same-texts? s_363 (cons "INBOX" (cons "new" nil)))
       (scalpello-mail-core-names (cons "1.a.host" nil))
-      (if (scalpello-mail-core-same-texts? s_366 (cons "INBOX" (cons "cur" nil)))
+      (if (scalpello-mail-core-same-texts? s_363 (cons "INBOX" (cons "cur" nil)))
         (scalpello-mail-core-names (cons "2.b.host:2,S" nil))
-        (if (scalpello-mail-core-same-texts? s_366 (cons "Drafts" (cons "cur" nil)))
+        (if (scalpello-mail-core-same-texts? s_363 (cons "Drafts" (cons "cur" nil)))
           (scalpello-mail-core-names (cons "9.c.host:2,DS" nil))
-          (if (scalpello-mail-core-same-texts? s_366 (cons "Archive" (cons "cur" nil)))
+          (if (scalpello-mail-core-same-texts? s_363 (cons "Archive" (cons "cur" nil)))
             (scalpello-mail-core-names (cons "2.b.host:2,S" nil))
             (list 'none)))))))
 
-(defun scalpello-mail-core-parsing (a_367)
-  (let* ((s_368 a_367))
-    (if (scalpello-mail-core--same? s_368 "the fresco")
+(defun scalpello-mail-core-parsing (a_364)
+  (let* ((s_365 a_364))
+    (if (scalpello-mail-core--same? s_365 "the fresco")
       (scalpello-mail-core-a-parsed
         "anna@bottega.it"
         "me@avit.io"
@@ -812,7 +808,7 @@
         2
         "<fresco@bottega.it>"
         "The plaster is ready.\nCome tomorrow.")
-      (if (scalpello-mail-core--same? s_368 "the run")
+      (if (scalpello-mail-core--same? s_365 "the run")
         (scalpello-mail-core-a-parsed
           "ci@github.com"
           "me@avit.io"
@@ -830,65 +826,65 @@
           ""
           "I will be there.")))))
 
-(defun scalpello-mail-core-file-text (a_369)
-  (let* ((s_370 a_369))
+(defun scalpello-mail-core-file-text (a_366)
+  (let* ((s_367 a_366))
     (list
       'text
-      (if (scalpello-mail-core--same? s_370 "1.a.host")
+      (if (scalpello-mail-core--same? s_367 "1.a.host")
         "the fresco"
-        (if (scalpello-mail-core--same? s_370 "2.b.host:2,S") "the run" "the draft")))))
+        (if (scalpello-mail-core--same? s_367 "2.b.host:2,S") "the run" "the draft")))))
 
-(defun scalpello-mail-core-last-step (a_371)
+(defun scalpello-mail-core-last-step (a_368)
   (cond
-    ((null a_371) "")
-    ((and (consp a_371) (null (cdr a_371))) (let* ((s_372 (car a_371))) s_372))
-    ((consp a_371) (let* ((s_374 (cdr a_371))) (scalpello-mail-core-last-step s_374)))
+    ((null a_368) "")
+    ((and (consp a_368) (null (cdr a_368))) (let* ((s_369 (car a_368))) s_369))
+    ((consp a_368) (let* ((s_371 (cdr a_368))) (scalpello-mail-core-last-step s_371)))
     (t (error "bottega: last-step has no case for these arguments"))))
 
-(defun scalpello-mail-core-a-morning (a_375)
+(defun scalpello-mail-core-a-morning (a_372)
   (cond
-    ((and (consp a_375) (eq (car a_375) 'list-files))
-      (let* ((s_376 (nth 1 a_375)))
+    ((and (consp a_372) (eq (car a_372) 'list-files))
+      (let* ((s_373 (nth 1 a_372)))
         (list
-          (list 'gives (scalpello-mail-core-listing (scalpello-mail-core--Place.steps s_376))))))
-    ((and (consp a_375) (eq (car a_375) 'read-file))
-      (let* ((s_377 (nth 1 a_375)))
+          (list 'gives (scalpello-mail-core-listing (scalpello-mail-core--Place.steps s_373))))))
+    ((and (consp a_372) (eq (car a_372) 'read-file))
+      (let* ((s_374 (nth 1 a_372)))
         (list
           (list
             'gives
             (scalpello-mail-core-file-text
-              (scalpello-mail-core-last-step (scalpello-mail-core--Place.steps s_377)))))))
-    ((and (consp a_375) (eq (car a_375) 'parse-letter))
-      (let* ((s_378 (nth 1 a_375))) (list (list 'gives (scalpello-mail-core-parsing s_378)))))
-    ((and (consp a_375) (eq (car a_375) 'compose-letter))
+              (scalpello-mail-core-last-step (scalpello-mail-core--Place.steps s_374)))))))
+    ((and (consp a_372) (eq (car a_372) 'parse-letter))
+      (let* ((s_375 (nth 1 a_372))) (list (list 'gives (scalpello-mail-core-parsing s_375)))))
+    ((and (consp a_372) (eq (car a_372) 'compose-letter))
       (list (list 'gives (list 'text "the reply"))))
-    ((and (consp a_375) (eq (car a_375) 'fresh-name))
+    ((and (consp a_372) (eq (car a_372) 'fresh-name))
       (list (list 'gives (list 'text "10.d.host"))))
-    ((and (consp a_375) (eq (car a_375) 'enter))
-      (let* ((s_384 (nth 1 a_375)))
-        (list (list 'gives (list 'text (scalpello-mail-core--concat "an answer to " s_384))))))
-    ((and (consp a_375) (eq (car a_375) 'in-person) (null (nth 2 a_375))) nil)
-    ((and (consp a_375) (eq (car a_375) 'in-person) (consp (nth 2 a_375)))
-      (let* ((s_387 (car (nth 2 a_375)))) (list (list 'gives (list 'text s_387)))))
+    ((and (consp a_372) (eq (car a_372) 'enter))
+      (let* ((s_381 (nth 1 a_372)))
+        (list (list 'gives (list 'text (scalpello-mail-core--concat "an answer to " s_381))))))
+    ((and (consp a_372) (eq (car a_372) 'in-person) (null (nth 2 a_372))) nil)
+    ((and (consp a_372) (eq (car a_372) 'in-person) (consp (nth 2 a_372)))
+      (let* ((s_384 (car (nth 2 a_372)))) (list (list 'gives (list 'text s_384)))))
     (t (list (list 'gives (list 'none))))))
 
-(defun scalpello-mail-core-offline-agent (a_390)
+(defun scalpello-mail-core-offline-agent (a_387)
   (cond
-    ((and (consp a_390) (eq (car a_390) 'in-person))
-      (let* ((s_391 (nth 1 a_390)))
+    ((and (consp a_387) (eq (car a_387) 'in-person))
+      (let* ((s_388 (nth 1 a_387)))
         (list
           (list
             'refuses
             (scalpello-mail-core--concat
               "only a person can answer «"
-              (scalpello-mail-core--concat s_391 "»"))))))
-    ((and (consp a_390) (eq (car a_390) 'run-process))
+              (scalpello-mail-core--concat s_388 "»"))))))
+    ((and (consp a_387) (eq (car a_387) 'run-process))
       (list
         (list
           'gives
           (scalpello-mail-core--items-datum
             (cons (list 'number 1) (cons (list 'text "connecting\nno route to host\n") nil))))))
-    (t (let* ((s_395 a_390)) (scalpello-mail-core-a-morning s_395)))))
+    (t (let* ((s_392 a_387)) (scalpello-mail-core-a-morning s_392)))))
 
 (defun scalpello-mail-core-mail () (scalpello-mail-core-mail-for (scalpello-mail-core-here)))
 
@@ -904,927 +900,927 @@
       "me@avit.io"
       (cons "mbsync" (cons "-a" nil)))))
 
-(defun scalpello-mail-core-Config.archive (a_396)
+(defun scalpello-mail-core-Config.archive (a_393)
   (cond
-    ((and (consp a_396) (eq (car a_396) 'config)) (let* ((s_399 (nth 3 a_396))) s_399))
+    ((and (consp a_393) (eq (car a_393) 'config)) (let* ((s_396 (nth 3 a_393))) s_396))
     (t (error "bottega: Config.archive has no case for these arguments"))))
 
-(defun scalpello-mail-core-Config.drafts (a_404)
+(defun scalpello-mail-core-Config.drafts (a_401)
   (cond
-    ((and (consp a_404) (eq (car a_404) 'config)) (let* ((s_408 (nth 4 a_404))) s_408))
+    ((and (consp a_401) (eq (car a_401) 'config)) (let* ((s_405 (nth 4 a_401))) s_405))
     (t (error "bottega: Config.drafts has no case for these arguments"))))
 
-(defun scalpello-mail-core-Config.inbox (a_412)
+(defun scalpello-mail-core-Config.inbox (a_409)
   (cond
-    ((and (consp a_412) (eq (car a_412) 'config)) (let* ((s_414 (nth 2 a_412))) s_414))
+    ((and (consp a_409) (eq (car a_409) 'config)) (let* ((s_411 (nth 2 a_409))) s_411))
     (t (error "bottega: Config.inbox has no case for these arguments"))))
 
-(defun scalpello-mail-core-Config.me (a_420)
+(defun scalpello-mail-core-Config.me (a_417)
   (cond
-    ((and (consp a_420) (eq (car a_420) 'config)) (let* ((s_426 (nth 6 a_420))) s_426))
+    ((and (consp a_417) (eq (car a_417) 'config)) (let* ((s_423 (nth 6 a_417))) s_423))
     (t (error "bottega: Config.me has no case for these arguments"))))
 
-(defun scalpello-mail-core-Config.root (a_428)
+(defun scalpello-mail-core-Config.root (a_425)
   (cond
-    ((and (consp a_428) (eq (car a_428) 'config)) (let* ((s_429 (nth 1 a_428))) s_429))
+    ((and (consp a_425) (eq (car a_425) 'config)) (let* ((s_426 (nth 1 a_425))) s_426))
     (t (error "bottega: Config.root has no case for these arguments"))))
 
-(defun scalpello-mail-core-Config.sent (a_436)
+(defun scalpello-mail-core-Config.sent (a_433)
   (cond
-    ((and (consp a_436) (eq (car a_436) 'config)) (let* ((s_441 (nth 5 a_436))) s_441))
+    ((and (consp a_433) (eq (car a_433) 'config)) (let* ((s_438 (nth 5 a_433))) s_438))
     (t (error "bottega: Config.sent has no case for these arguments"))))
 
-(defun scalpello-mail-core-Config.sync (a_444)
+(defun scalpello-mail-core-Config.sync (a_441)
   (cond
-    ((and (consp a_444) (eq (car a_444) 'config)) (let* ((s_451 (nth 7 a_444))) s_451))
+    ((and (consp a_441) (eq (car a_441) 'config)) (let* ((s_448 (nth 7 a_441))) s_448))
     (t (error "bottega: Config.sync has no case for these arguments"))))
 
-(defun scalpello-mail-core-Letter.parsed (a_452)
+(defun scalpello-mail-core-Letter.parsed (a_449)
   (cond
-    ((and (consp a_452) (eq (car a_452) 'letter)) (let* ((s_454 (nth 2 a_452))) s_454))
+    ((and (consp a_449) (eq (car a_449) 'letter)) (let* ((s_451 (nth 2 a_449))) s_451))
     (t (error "bottega: Letter.parsed has no case for these arguments"))))
 
-(defun scalpello-mail-core-Letter.seen (a_456)
+(defun scalpello-mail-core-Letter.seen (a_453)
   (cond
-    ((and (consp a_456) (eq (car a_456) 'letter)) (let* ((s_459 (nth 3 a_456))) s_459))
+    ((and (consp a_453) (eq (car a_453) 'letter)) (let* ((s_456 (nth 3 a_453))) s_456))
     (t (error "bottega: Letter.seen has no case for these arguments"))))
 
-(defun scalpello-mail-core-Letter.stored (a_460)
+(defun scalpello-mail-core-Letter.stored (a_457)
   (cond
-    ((and (consp a_460) (eq (car a_460) 'letter)) (let* ((s_461 (nth 1 a_460))) s_461))
+    ((and (consp a_457) (eq (car a_457) 'letter)) (let* ((s_458 (nth 1 a_457))) s_458))
     (t (error "bottega: Letter.stored has no case for these arguments"))))
 
-(defun scalpello-mail-core-Mailbox.drafts (a_464)
+(defun scalpello-mail-core-Mailbox.drafts (a_461)
   (cond
-    ((and (consp a_464) (eq (car a_464) 'mailbox)) (let* ((s_466 (nth 2 a_464))) s_466))
+    ((and (consp a_461) (eq (car a_461) 'mailbox)) (let* ((s_463 (nth 2 a_461))) s_463))
     (t (error "bottega: Mailbox.drafts has no case for these arguments"))))
 
-(defun scalpello-mail-core-Mailbox.inbox (a_467)
+(defun scalpello-mail-core-Mailbox.inbox (a_464)
   (cond
-    ((and (consp a_467) (eq (car a_467) 'mailbox)) (let* ((s_468 (nth 1 a_467))) s_468))
+    ((and (consp a_464) (eq (car a_464) 'mailbox)) (let* ((s_465 (nth 1 a_464))) s_465))
     (t (error "bottega: Mailbox.inbox has no case for these arguments"))))
 
-(defun scalpello-mail-core-Model.mail (a_470)
+(defun scalpello-mail-core-Model.mail (a_467)
   (cond
-    ((and (consp a_470) (eq (car a_470) 'model)) (let* ((s_471 (nth 1 a_470))) s_471))
+    ((and (consp a_467) (eq (car a_467) 'model)) (let* ((s_468 (nth 1 a_467))) s_468))
     (t (error "bottega: Model.mail has no case for these arguments"))))
 
-(defun scalpello-mail-core-Model.opened (a_474)
+(defun scalpello-mail-core-Model.opened (a_471)
   (cond
-    ((and (consp a_474) (eq (car a_474) 'model)) (let* ((s_477 (nth 3 a_474))) s_477))
+    ((and (consp a_471) (eq (car a_471) 'model)) (let* ((s_474 (nth 3 a_471))) s_474))
     (t (error "bottega: Model.opened has no case for these arguments"))))
 
-(defun scalpello-mail-core-Model.warning (a_478)
+(defun scalpello-mail-core-Model.warning (a_475)
   (cond
-    ((and (consp a_478) (eq (car a_478) 'model)) (let* ((s_480 (nth 2 a_478))) s_480))
+    ((and (consp a_475) (eq (car a_475) 'model)) (let* ((s_477 (nth 2 a_475))) s_477))
     (t (error "bottega: Model.warning has no case for these arguments"))))
 
-(defun scalpello-mail-core--stored-id (a_482)
-  (let* ((s_483 a_482)) (scalpello-mail-core--id-of (scalpello-mail-core--Stored.name s_483))))
+(defun scalpello-mail-core--stored-id (a_479)
+  (let* ((s_480 a_479)) (scalpello-mail-core--id-of (scalpello-mail-core--Stored.name s_480))))
 
-(defun scalpello-mail-core--Parsed.time (a_484)
+(defun scalpello-mail-core--Parsed.time (a_481)
   (cond
-    ((and (consp a_484) (eq (car a_484) 'parsed)) (let* ((s_489 (nth 5 a_484))) s_489))
+    ((and (consp a_481) (eq (car a_481) 'parsed)) (let* ((s_486 (nth 5 a_481))) s_486))
     (t (error "bottega: Parsed.time has no case for these arguments"))))
 
-(defun scalpello-mail-core--<? (a_492 a_493) (< a_492 a_493))
+(defun scalpello-mail-core--<? (a_489 a_490) (< a_489 a_490))
 
-(defun scalpello-mail-core--seen-stored? (a_494)
-  (let* ((s_495 a_494))
-    (if (scalpello-mail-core--same? (scalpello-mail-core--Stored.sub s_495) "cur")
+(defun scalpello-mail-core--seen-stored? (a_491)
+  (let* ((s_492 a_491))
+    (if (scalpello-mail-core--same? (scalpello-mail-core--Stored.sub s_492) "cur")
       (scalpello-mail-core--contains?
-        (scalpello-mail-core--flags-of (scalpello-mail-core--Stored.name s_495))
+        (scalpello-mail-core--flags-of (scalpello-mail-core--Stored.name s_492))
         "S")
       nil)))
 
-(defun scalpello-mail-core--read-letter (a_496 a_497)
-  (let* ((s_498 a_496) (s_499 a_497))
+(defun scalpello-mail-core--read-letter (a_493 a_494)
+  (let* ((s_495 a_493) (s_496 a_494))
     (list
       'bind
-      (scalpello-mail-core--text-in (scalpello-mail-core--place-of s_498 s_499))
-      (lambda (a_500) (scalpello-mail-core--letter-in a_500)))))
+      (scalpello-mail-core--text-in (scalpello-mail-core--place-of s_495 s_496))
+      (lambda (a_497) (scalpello-mail-core--letter-in a_497)))))
 
-(defun scalpello-mail-core--as (a_501 a_502)
-  (let* ((s_505 a_501) (s_506 a_502))
-    (list 'bind s_506 (lambda (a_507) (list 'ret (funcall s_505 a_507))))))
+(defun scalpello-mail-core--as (a_498 a_499)
+  (let* ((s_502 a_498) (s_503 a_499))
+    (list 'bind s_503 (lambda (a_504) (list 'ret (funcall s_502 a_504))))))
 
-(defun scalpello-mail-core--stored-in (a_508 a_509)
-  (let* ((s_510 a_508) (s_511 a_509))
+(defun scalpello-mail-core--stored-in (a_505 a_506)
+  (let* ((s_507 a_505) (s_508 a_506))
     (list
       'bind
       (scalpello-mail-core--names-in
-        (list 'place s_510 (scalpello-mail-core--++ s_511 (cons "new" nil))))
-      (lambda (fresh_512)
+        (list 'place s_507 (scalpello-mail-core--++ s_508 (cons "new" nil))))
+      (lambda (fresh_509)
         (scalpello-mail-core--as
-          (lambda (looked_513)
+          (lambda (looked_510)
             (scalpello-mail-core--++
-              (scalpello-mail-core--in-sub s_511 "new" fresh_512)
-              (scalpello-mail-core--in-sub s_511 "cur" looked_513)))
+              (scalpello-mail-core--in-sub s_508 "new" fresh_509)
+              (scalpello-mail-core--in-sub s_508 "cur" looked_510)))
           (scalpello-mail-core--names-in
-            (list 'place s_510 (scalpello-mail-core--++ s_511 (cons "cur" nil)))))))))
+            (list 'place s_507 (scalpello-mail-core--++ s_508 (cons "cur" nil)))))))))
 
-(defun scalpello-mail-core--map (a_514 a_515)
+(defun scalpello-mail-core--map (a_511 a_512)
   (cond
-    ((null a_515) nil)
-    ((consp a_515)
-      (let* ((s_521 a_514) (s_522 (car a_515)) (s_523 (cdr a_515)))
-        (cons (funcall s_521 s_522) (scalpello-mail-core--map s_521 s_523))))
+    ((null a_512) nil)
+    ((consp a_512)
+      (let* ((s_518 a_511) (s_519 (car a_512)) (s_520 (cdr a_512)))
+        (cons (funcall s_518 s_519) (scalpello-mail-core--map s_518 s_520))))
     (t (error "bottega: map has no case for these arguments"))))
 
-(defun scalpello-mail-core--each (a_524)
+(defun scalpello-mail-core--each (a_521)
   (cond
-    ((null a_524) (list 'ret nil))
-    ((consp a_524)
-      (let* ((s_527 (car a_524)) (s_528 (cdr a_524)))
+    ((null a_521) (list 'ret nil))
+    ((consp a_521)
+      (let* ((s_524 (car a_521)) (s_525 (cdr a_521)))
         (list
           'bind
-          s_527
-          (lambda (a_529)
+          s_524
+          (lambda (a_526)
             (scalpello-mail-core--as
-              (lambda (more_530) (cons a_529 more_530))
-              (scalpello-mail-core--each s_528))))))
+              (lambda (more_527) (cons a_526 more_527))
+              (scalpello-mail-core--each s_525))))))
     (t (error "bottega: each has no case for these arguments"))))
 
-(defun scalpello-mail-core--same? (a_531 a_532)
-  (let* ((s_533 a_531) (s_534 a_532))
-    (scalpello-mail-core--not (scalpello-mail-core--distinct? s_533 s_534))))
+(defun scalpello-mail-core--same? (a_528 a_529)
+  (let* ((s_530 a_528) (s_531 a_529))
+    (scalpello-mail-core--not (scalpello-mail-core--distinct? s_530 s_531))))
 
-(defun scalpello-mail-core--Ran.code (a_535)
+(defun scalpello-mail-core--Ran.code (a_532)
   (cond
-    ((and (consp a_535) (eq (car a_535) 'ran)) (let* ((s_536 (nth 1 a_535))) s_536))
+    ((and (consp a_532) (eq (car a_532) 'ran)) (let* ((s_533 (nth 1 a_532))) s_533))
     (t (error "bottega: Ran.code has no case for these arguments"))))
 
-(defun scalpello-mail-core--nat=? (a_538 a_539) (= a_538 a_539))
+(defun scalpello-mail-core--nat=? (a_535 a_536) (= a_535 a_536))
 
-(defun scalpello-mail-core--Ran.output (a_540)
+(defun scalpello-mail-core--Ran.output (a_537)
   (cond
-    ((and (consp a_540) (eq (car a_540) 'ran)) (let* ((s_542 (nth 2 a_540))) s_542))
+    ((and (consp a_537) (eq (car a_537) 'ran)) (let* ((s_539 (nth 2 a_537))) s_539))
     (t (error "bottega: Ran.output has no case for these arguments"))))
 
 (defun scalpello-mail-core--split (s sep) (split-string s (regexp-quote sep)))
 
-(defun scalpello-mail-core--running (a_545 a_546)
-  (let* ((s_547 a_545) (s_548 a_546))
+(defun scalpello-mail-core--running (a_542 a_543)
+  (let* ((s_544 a_542) (s_545 a_543))
     (scalpello-mail-core--read-as
-      (lambda (a_549) (scalpello-mail-core--ran-from a_549))
+      (lambda (a_546) (scalpello-mail-core--ran-from a_546))
       "the end of a process"
-      (list 'ask (list 'run-process s_547 s_548)))))
+      (list 'ask (list 'run-process s_544 s_545)))))
 
-(defun scalpello-mail-core--asking (a_550 a_551 a_552)
-  (let* ((s_555 a_550) (s_556 a_551) (s_557 a_552))
+(defun scalpello-mail-core--asking (a_547 a_548 a_549)
+  (let* ((s_552 a_547) (s_553 a_548) (s_554 a_549))
     (list
       'perform
       (list
         'recover
-        (scalpello-mail-core--as s_556 s_555)
-        (lambda (why_558) (list 'ret (funcall s_557 why_558)))))))
+        (scalpello-mail-core--as s_553 s_552)
+        (lambda (why_555) (list 'ret (funcall s_554 why_555)))))))
 
-(defun scalpello-mail-core--move-letter (a_559 a_560 a_561 a_562)
-  (let* ((s_563 a_559) (s_564 a_560) (s_565 a_561) (s_566 a_562))
+(defun scalpello-mail-core--move-letter (a_556 a_557 a_558 a_559)
+  (let* ((s_560 a_556) (s_561 a_557) (s_562 a_558) (s_563 a_559))
     (scalpello-mail-core--as
-      (lambda (_x_567)
+      (lambda (_x_564)
         (list
           'stored
-          s_565
+          s_562
           "cur"
-          (scalpello-mail-core--flagged (scalpello-mail-core--Stored.name s_564) s_566)))
-      (list 'ask (scalpello-mail-core--moving s_563 s_564 s_565 s_566)))))
+          (scalpello-mail-core--flagged (scalpello-mail-core--Stored.name s_561) s_563)))
+      (list 'ask (scalpello-mail-core--moving s_560 s_561 s_562 s_563)))))
 
-(defun scalpello-mail-core--find-letter (a_568 a_569 a_570)
-  (let* ((s_571 a_568) (s_572 a_569) (s_573 a_570))
+(defun scalpello-mail-core--find-letter (a_565 a_566 a_567)
+  (let* ((s_568 a_565) (s_569 a_566) (s_570 a_567))
     (scalpello-mail-core--as
-      (lambda (ss_574) (scalpello-mail-core--with-id s_573 ss_574))
+      (lambda (ss_571) (scalpello-mail-core--with-id s_570 ss_571))
       (list
         'bind
         (scalpello-mail-core--each
           (scalpello-mail-core--map
-            (lambda (a_575) (scalpello-mail-core--stored-in s_571 a_575))
-            s_572))
-        (lambda (sss_576) (list 'ret (scalpello-mail-core--concat-all sss_576)))))))
+            (lambda (a_572) (scalpello-mail-core--stored-in s_568 a_572))
+            s_569))
+        (lambda (sss_573) (list 'ret (scalpello-mail-core--concat-all sss_573)))))))
 
-(defun scalpello-mail-core--guard (a_577 a_578 a_579 a_580)
-  (let* ((s_583 a_577) (s_584 a_578) (s_585 a_579) (s_586 a_580))
+(defun scalpello-mail-core--guard (a_574 a_575 a_576 a_577)
+  (let* ((s_580 a_574) (s_581 a_575) (s_582 a_576) (s_583 a_577))
     (list
       'bind
-      s_583
-      (lambda (a_587) (if (funcall s_584 a_587) (funcall s_586 a_587) (list 'fail s_585))))))
+      s_580
+      (lambda (a_584) (if (funcall s_581 a_584) (funcall s_583 a_584) (list 'fail s_582))))))
 
-(defun scalpello-mail-core--then (a_588 a_589)
-  (let* ((s_592 a_588) (s_593 a_589)) (list 'bind s_592 (lambda (_x_594) s_593))))
+(defun scalpello-mail-core--then (a_585 a_586)
+  (let* ((s_589 a_585) (s_590 a_586)) (list 'bind s_589 (lambda (_x_591) s_590))))
 
 (defun scalpello-mail-core--concat (a b) (concat a b))
 
-(defun scalpello-mail-core--composed (a_597 a_598 a_599 a_600 a_601)
-  (let* ((s_602 a_597) (s_603 a_598) (s_604 a_599) (s_605 a_600) (s_606 a_601))
+(defun scalpello-mail-core--composed (a_594 a_595 a_596 a_597 a_598)
+  (let* ((s_599 a_594) (s_600 a_595) (s_601 a_596) (s_602 a_597) (s_603 a_598))
     (scalpello-mail-core--read-as
-      (lambda (a_607) (scalpello-mail-core--text-of a_607))
+      (lambda (a_604) (scalpello-mail-core--text-of a_604))
       "a letter"
-      (list 'ask (list 'compose-letter s_602 s_603 s_604 s_605 s_606)))))
+      (list 'ask (list 'compose-letter s_599 s_600 s_601 s_602 s_603)))))
 
-(defun scalpello-mail-core--put-letter (a_608 a_609 a_610 a_611)
-  (let* ((s_612 a_608) (s_613 a_609) (s_614 a_610) (s_615 a_611))
+(defun scalpello-mail-core--put-letter (a_605 a_606 a_607 a_608)
+  (let* ((s_609 a_605) (s_610 a_606) (s_611 a_607) (s_612 a_608))
     (list
       'bind
       (scalpello-mail-core--a-fresh-name)
-      (lambda (n_616)
+      (lambda (n_613)
         (scalpello-mail-core--as
-          (lambda (_x_617)
+          (lambda (_x_614)
             (list
               'stored
-              s_613
+              s_610
               "cur"
-              (scalpello-mail-core--concat n_616 (scalpello-mail-core--concat ":2," s_614))))
+              (scalpello-mail-core--concat n_613 (scalpello-mail-core--concat ":2," s_611))))
           (scalpello-mail-core--written
             (list
               'place
-              s_612
+              s_609
               (scalpello-mail-core--++
-                s_613
+                s_610
                 (cons
                   "cur"
                   (cons
                     (scalpello-mail-core--concat
-                      n_616
-                      (scalpello-mail-core--concat ":2," s_614))
+                      n_613
+                      (scalpello-mail-core--concat ":2," s_611))
                     nil))))
-            s_615))))))
+            s_612))))))
 
 (defun scalpello-mail-core--substring (s a b)
   (let* ((n (length s)) (a (min a n))) (substring s a (max a (min b n)))))
 
-(defun scalpello-mail-core--Parsed.from (a_621)
+(defun scalpello-mail-core--Parsed.from (a_618)
   (cond
-    ((and (consp a_621) (eq (car a_621) 'parsed)) (let* ((s_622 (nth 1 a_621))) s_622))
+    ((and (consp a_618) (eq (car a_618) 'parsed)) (let* ((s_619 (nth 1 a_618))) s_619))
     (t (error "bottega: Parsed.from has no case for these arguments"))))
 
-(defun scalpello-mail-core--worded (a_629)
-  (let* ((s_630 a_629))
+(defun scalpello-mail-core--worded (a_626)
+  (let* ((s_627 a_626))
     (list
       'bind
-      s_630
-      (lambda (d_631) (scalpello-mail-core--worded/match1457 s_630 d_631 d_631)))))
+      s_627
+      (lambda (d_628) (scalpello-mail-core--worded/match1443 s_627 d_628 d_628)))))
 
-(defun scalpello-mail-core--Parsed.subject (a_632)
+(defun scalpello-mail-core--Parsed.subject (a_629)
   (cond
-    ((and (consp a_632) (eq (car a_632) 'parsed)) (let* ((s_635 (nth 3 a_632))) s_635))
+    ((and (consp a_629) (eq (car a_629) 'parsed)) (let* ((s_632 (nth 3 a_629))) s_632))
     (t (error "bottega: Parsed.subject has no case for these arguments"))))
 
-(defun scalpello-mail-core--Parsed.message-id (a_640)
+(defun scalpello-mail-core--Parsed.message-id (a_637)
   (cond
-    ((and (consp a_640) (eq (car a_640) 'parsed)) (let* ((s_646 (nth 6 a_640))) s_646))
+    ((and (consp a_637) (eq (car a_637) 'parsed)) (let* ((s_643 (nth 6 a_637))) s_643))
     (t (error "bottega: Parsed.message-id has no case for these arguments"))))
 
-(defun scalpello-mail-core--place-of (a_648 a_649)
-  (let* ((s_650 a_648) (s_651 a_649))
+(defun scalpello-mail-core--place-of (a_645 a_646)
+  (let* ((s_647 a_645) (s_648 a_646))
     (list
       'place
-      s_650
+      s_647
       (scalpello-mail-core--++
-        (scalpello-mail-core--Stored.folder s_651)
+        (scalpello-mail-core--Stored.folder s_648)
         (cons
-          (scalpello-mail-core--Stored.sub s_651)
-          (cons (scalpello-mail-core--Stored.name s_651) nil))))))
+          (scalpello-mail-core--Stored.sub s_648)
+          (cons (scalpello-mail-core--Stored.name s_648) nil))))))
 
-(defun scalpello-mail-core--moving (a_652 a_653 a_654 a_655)
-  (let* ((s_656 a_652) (s_657 a_653) (s_658 a_654) (s_659 a_655))
+(defun scalpello-mail-core--moving (a_649 a_650 a_651 a_652)
+  (let* ((s_653 a_649) (s_654 a_650) (s_655 a_651) (s_656 a_652))
     (list
       'move-file
-      s_656
+      s_653
       (scalpello-mail-core--++
-        (scalpello-mail-core--Stored.folder s_657)
+        (scalpello-mail-core--Stored.folder s_654)
         (cons
-          (scalpello-mail-core--Stored.sub s_657)
-          (cons (scalpello-mail-core--Stored.name s_657) nil)))
+          (scalpello-mail-core--Stored.sub s_654)
+          (cons (scalpello-mail-core--Stored.name s_654) nil)))
       (scalpello-mail-core--++
-        s_658
+        s_655
         (cons
           "cur"
           (cons
-            (scalpello-mail-core--flagged (scalpello-mail-core--Stored.name s_657) s_659)
+            (scalpello-mail-core--flagged (scalpello-mail-core--Stored.name s_654) s_656)
             nil))))))
 
-(defun scalpello-mail-core--parsed-from (a_660)
+(defun scalpello-mail-core--parsed-from (a_657)
   (cond
-    ((and (consp a_660) (eq (car a_660) 'cell) (consp (nth 1 a_660)) (eq (car (nth 1 a_660)) 'text) (consp (nth 2 a_660)) (eq (car (nth 2 a_660)) 'cell) (consp (nth 2 (nth 2 a_660))) (eq (car (nth 2 (nth 2 a_660))) 'cell) (consp (nth 1 (nth 2 (nth 2 a_660)))) (eq (car (nth 1 (nth 2 (nth 2 a_660)))) 'text) (consp (nth 2 (nth 2 (nth 2 a_660)))) (eq (car (nth 2 (nth 2 (nth 2 a_660)))) 'cell) (consp (nth 1 (nth 2 (nth 2 (nth 2 a_660))))) (eq (car (nth 1 (nth 2 (nth 2 (nth 2 a_660))))) 'text) (consp (nth 2 (nth 2 (nth 2 (nth 2 a_660))))) (eq (car (nth 2 (nth 2 (nth 2 (nth 2 a_660))))) 'cell) (consp (nth 1 (nth 2 (nth 2 (nth 2 (nth 2 a_660)))))) (eq (car (nth 1 (nth 2 (nth 2 (nth 2 (nth 2 a_660)))))) 'number) (consp (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 a_660)))))) (eq (car (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 a_660)))))) 'cell) (consp (nth 1 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 a_660))))))) (eq (car (nth 1 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 a_660))))))) 'text) (consp (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 a_660))))))) (eq (car (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 a_660))))))) 'cell) (consp (nth 1 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 a_660)))))))) (eq (car (nth 1 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 a_660)))))))) 'text) (consp (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 a_660)))))))) (eq (car (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 a_660)))))))) 'none))
-      (let* ((s_661 (nth 1 (nth 1 a_660))) (s_662 (nth 1 (nth 2 a_660))) (s_663 (nth 1 (nth 1 (nth 2 (nth 2 a_660))))) (s_664 (nth 1 (nth 1 (nth 2 (nth 2 (nth 2 a_660)))))) (s_665 (nth 1 (nth 1 (nth 2 (nth 2 (nth 2 (nth 2 a_660))))))) (s_666 (nth 1 (nth 1 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 a_660)))))))) (s_667 (nth 1 (nth 1 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 a_660))))))))))
+    ((and (consp a_657) (eq (car a_657) 'cell) (consp (nth 1 a_657)) (eq (car (nth 1 a_657)) 'text) (consp (nth 2 a_657)) (eq (car (nth 2 a_657)) 'cell) (consp (nth 2 (nth 2 a_657))) (eq (car (nth 2 (nth 2 a_657))) 'cell) (consp (nth 1 (nth 2 (nth 2 a_657)))) (eq (car (nth 1 (nth 2 (nth 2 a_657)))) 'text) (consp (nth 2 (nth 2 (nth 2 a_657)))) (eq (car (nth 2 (nth 2 (nth 2 a_657)))) 'cell) (consp (nth 1 (nth 2 (nth 2 (nth 2 a_657))))) (eq (car (nth 1 (nth 2 (nth 2 (nth 2 a_657))))) 'text) (consp (nth 2 (nth 2 (nth 2 (nth 2 a_657))))) (eq (car (nth 2 (nth 2 (nth 2 (nth 2 a_657))))) 'cell) (consp (nth 1 (nth 2 (nth 2 (nth 2 (nth 2 a_657)))))) (eq (car (nth 1 (nth 2 (nth 2 (nth 2 (nth 2 a_657)))))) 'number) (consp (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 a_657)))))) (eq (car (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 a_657)))))) 'cell) (consp (nth 1 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 a_657))))))) (eq (car (nth 1 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 a_657))))))) 'text) (consp (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 a_657))))))) (eq (car (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 a_657))))))) 'cell) (consp (nth 1 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 a_657)))))))) (eq (car (nth 1 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 a_657)))))))) 'text) (consp (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 a_657)))))))) (eq (car (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 a_657)))))))) 'none))
+      (let* ((s_658 (nth 1 (nth 1 a_657))) (s_659 (nth 1 (nth 2 a_657))) (s_660 (nth 1 (nth 1 (nth 2 (nth 2 a_657))))) (s_661 (nth 1 (nth 1 (nth 2 (nth 2 (nth 2 a_657)))))) (s_662 (nth 1 (nth 1 (nth 2 (nth 2 (nth 2 (nth 2 a_657))))))) (s_663 (nth 1 (nth 1 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 a_657)))))))) (s_664 (nth 1 (nth 1 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 (nth 2 a_657))))))))))
         (scalpello-mail-core--parsed-with
+          s_658
+          (scalpello-mail-core--texts-of s_659)
+          s_660
           s_661
-          (scalpello-mail-core--texts-of s_662)
+          s_662
           s_663
-          s_664
-          s_665
-          s_666
-          s_667)))
+          s_664)))
     (t nil)))
 
-(defun scalpello-mail-core--still-to?/match6608 (a_669 _a_670 a_671)
+(defun scalpello-mail-core--still-to?/match6622 (a_666 _a_667 a_668)
   (cond
-    ((null a_671) nil)
-    ((consp a_671)
-      (let* ((s_674 a_669) (s_676 (car a_671)))
-        (scalpello-mail-core-same-texts? (scalpello-mail-core--Parsed.to s_676) s_674)))
-    (t (error "bottega: still-to?/match6608 has no case for these arguments"))))
+    ((null a_668) nil)
+    ((consp a_668)
+      (let* ((s_671 a_666) (s_673 (car a_668)))
+        (scalpello-mail-core-same-texts? (scalpello-mail-core--Parsed.to s_673) s_671)))
+    (t (error "bottega: still-to?/match6622 has no case for these arguments"))))
 
-(defun scalpello-mail-core--same-datum? (a_677 a_678)
+(defun scalpello-mail-core--same-datum? (a_674 a_675)
   (cond
-    ((and (consp a_677) (eq (car a_677) 'none) (consp a_678) (eq (car a_678) 'none)) t)
-    ((and (consp a_677) (eq (car a_677) 'text) (consp a_678) (eq (car a_678) 'text))
-      (let* ((s_679 (nth 1 a_677)) (s_680 (nth 1 a_678)))
-        (scalpello-mail-core--same? s_679 s_680)))
-    ((and (consp a_677) (eq (car a_677) 'number) (consp a_678) (eq (car a_678) 'number))
-      (let* ((s_681 (nth 1 a_677)) (s_682 (nth 1 a_678)))
-        (scalpello-mail-core--nat=? s_681 s_682)))
-    ((and (consp a_677) (eq (car a_677) 'cell) (consp a_678) (eq (car a_678) 'cell))
-      (let* ((s_683 (nth 1 a_677)) (s_684 (nth 2 a_677)) (s_685 (nth 1 a_678)) (s_686 (nth 2 a_678)))
-        (if (scalpello-mail-core--same-datum? s_683 s_685)
-          (scalpello-mail-core--same-datum? s_684 s_686)
+    ((and (consp a_674) (eq (car a_674) 'none) (consp a_675) (eq (car a_675) 'none)) t)
+    ((and (consp a_674) (eq (car a_674) 'text) (consp a_675) (eq (car a_675) 'text))
+      (let* ((s_676 (nth 1 a_674)) (s_677 (nth 1 a_675)))
+        (scalpello-mail-core--same? s_676 s_677)))
+    ((and (consp a_674) (eq (car a_674) 'number) (consp a_675) (eq (car a_675) 'number))
+      (let* ((s_678 (nth 1 a_674)) (s_679 (nth 1 a_675)))
+        (scalpello-mail-core--nat=? s_678 s_679)))
+    ((and (consp a_674) (eq (car a_674) 'cell) (consp a_675) (eq (car a_675) 'cell))
+      (let* ((s_680 (nth 1 a_674)) (s_681 (nth 2 a_674)) (s_682 (nth 1 a_675)) (s_683 (nth 2 a_675)))
+        (if (scalpello-mail-core--same-datum? s_680 s_682)
+          (scalpello-mail-core--same-datum? s_681 s_683)
           nil)))
     (t nil)))
 
-(defun scalpello-mail-core--Parsed.to (a_689)
+(defun scalpello-mail-core--Parsed.to (a_686)
   (cond
-    ((and (consp a_689) (eq (car a_689) 'parsed)) (let* ((s_691 (nth 2 a_689))) s_691))
+    ((and (consp a_686) (eq (car a_686) 'parsed)) (let* ((s_688 (nth 2 a_686))) s_688))
     (t (error "bottega: Parsed.to has no case for these arguments"))))
 
-(defun scalpello-mail-core--known (a_697)
+(defun scalpello-mail-core--known (a_694)
   (cond
-    ((and (consp a_697) (eq (car a_697) 'fresh)) (let* ((s_699 (nth 1 a_697))) (list s_699)))
-    ((and (consp a_697) (eq (car a_697) 'stale)) (let* ((s_701 (nth 1 a_697))) (list s_701)))
+    ((and (consp a_694) (eq (car a_694) 'fresh)) (let* ((s_696 (nth 1 a_694))) (list s_696)))
+    ((and (consp a_694) (eq (car a_694) 'stale)) (let* ((s_698 (nth 1 a_694))) (list s_698)))
     (t nil)))
 
-(defun scalpello-mail-core--in-the-mail/match6689 (_a_705 a_706)
+(defun scalpello-mail-core--in-the-mail/match6703 (_a_702 a_703)
   (cond
-    ((null a_706) nil)
-    ((consp a_706)
-      (let* ((s_709 (car a_706)))
+    ((null a_703) nil)
+    ((consp a_703)
+      (let* ((s_706 (car a_703)))
         (scalpello-mail-core--++
-          (scalpello-mail-core-Mailbox.inbox s_709)
-          (scalpello-mail-core-Mailbox.drafts s_709))))
-    (t (error "bottega: in-the-mail/match6689 has no case for these arguments"))))
+          (scalpello-mail-core-Mailbox.inbox s_706)
+          (scalpello-mail-core-Mailbox.drafts s_706))))
+    (t (error "bottega: in-the-mail/match6703 has no case for these arguments"))))
 
-(defun scalpello-mail-core--with-letter/match6921 (a_710 _a_711 a_712 a_713)
+(defun scalpello-mail-core--with-letter/match6913 (a_707 _a_708 a_709 a_710)
   (cond
-    ((null a_713) (let* ((s_714 a_710)) (list 'step s_714 nil)))
-    ((consp a_713) (let* ((s_719 a_712) (s_720 (car a_713))) (funcall s_719 s_720)))
-    (t (error "bottega: with-letter/match6921 has no case for these arguments"))))
+    ((null a_710) (let* ((s_711 a_707)) (list 'step s_711 nil)))
+    ((consp a_710) (let* ((s_716 a_709) (s_717 (car a_710))) (funcall s_716 s_717)))
+    (t (error "bottega: with-letter/match6913 has no case for these arguments"))))
 
-(defun scalpello-mail-core--toggle (a_721 a_722)
+(defun scalpello-mail-core--toggle (a_718 a_719)
   (cond
-    ((null a_722) (let* ((s_723 a_721)) (list s_723)))
-    ((consp a_722)
-      (let* ((s_724 a_721) (s_725 (car a_722)))
-        (if (scalpello-mail-core--same? s_725 s_724) nil (list s_724))))
+    ((null a_719) (let* ((s_720 a_718)) (list s_720)))
+    ((consp a_719)
+      (let* ((s_721 a_718) (s_722 (car a_719)))
+        (if (scalpello-mail-core--same? s_722 s_721) nil (list s_721))))
     (t (error "bottega: toggle has no case for these arguments"))))
 
-(defun scalpello-mail-core--Stored.folder (a_726)
+(defun scalpello-mail-core--Stored.folder (a_723)
   (cond
-    ((and (consp a_726) (eq (car a_726) 'stored)) (let* ((s_727 (nth 1 a_726))) s_727))
+    ((and (consp a_723) (eq (car a_723) 'stored)) (let* ((s_724 (nth 1 a_723))) s_724))
     (t (error "bottega: Stored.folder has no case for these arguments"))))
 
-(defun scalpello-mail-core--to-send/match7039 (a_730 a_731 a_732 a_733)
+(defun scalpello-mail-core--to-send/match7031 (a_727 a_728 a_729 a_730)
   (cond
-    ((null a_733)
-      (let* ((s_735 a_731)) (scalpello-mail-core-saying s_735 "the draft has no recipient")))
+    ((null a_730)
+      (let* ((s_732 a_728)) (scalpello-mail-core-saying s_732 "the draft has no recipient")))
     (t
-      (let* ((s_737 a_730) (s_738 a_731) (s_739 a_732))
-        (scalpello-mail-core-doing s_738 (scalpello-mail-core-sending s_737 s_739))))))
+      (let* ((s_734 a_727) (s_735 a_728) (s_736 a_729))
+        (scalpello-mail-core-doing s_735 (scalpello-mail-core-sending s_734 s_736))))))
 
-(defun scalpello-mail-core--now (a_741 _a_742) (let* ((s_744 a_741)) (list 'fresh s_744)))
+(defun scalpello-mail-core--now (a_738 _a_739) (let* ((s_741 a_738)) (list 'fresh s_741)))
 
-(defun scalpello-mail-core--lost (a_746 a_747)
+(defun scalpello-mail-core--lost (a_743 a_744)
   (cond
-    ((and (consp a_747) (eq (car a_747) 'fresh))
-      (let* ((s_749 a_746) (s_750 (nth 1 a_747))) (list 'stale s_750 s_749)))
-    ((and (consp a_747) (eq (car a_747) 'stale))
-      (let* ((s_752 a_746) (s_753 (nth 1 a_747))) (list 'stale s_753 s_752)))
-    (t (let* ((s_756 a_746)) (list 'unread s_756)))))
+    ((and (consp a_744) (eq (car a_744) 'fresh))
+      (let* ((s_746 a_743) (s_747 (nth 1 a_744))) (list 'stale s_747 s_746)))
+    ((and (consp a_744) (eq (car a_744) 'stale))
+      (let* ((s_749 a_743) (s_750 (nth 1 a_744))) (list 'stale s_750 s_749)))
+    (t (let* ((s_753 a_743)) (list 'unread s_753)))))
 
-(defun scalpello-mail-core--amend (a_758 a_759)
+(defun scalpello-mail-core--amend (a_755 a_756)
   (cond
-    ((and (consp a_759) (eq (car a_759) 'fresh))
-      (let* ((s_761 a_758) (s_762 (nth 1 a_759))) (list 'fresh (funcall s_761 s_762))))
-    ((and (consp a_759) (eq (car a_759) 'stale))
-      (let* ((s_764 a_758) (s_765 (nth 1 a_759)) (s_766 (nth 2 a_759)))
-        (list 'stale (funcall s_764 s_765) s_766)))
-    (t (let* ((s_769 a_759)) s_769))))
+    ((and (consp a_756) (eq (car a_756) 'fresh))
+      (let* ((s_758 a_755) (s_759 (nth 1 a_756))) (list 'fresh (funcall s_758 s_759))))
+    ((and (consp a_756) (eq (car a_756) 'stale))
+      (let* ((s_761 a_755) (s_762 (nth 1 a_756)) (s_763 (nth 2 a_756)))
+        (list 'stale (funcall s_761 s_762) s_763)))
+    (t (let* ((s_766 a_756)) s_766))))
 
-(defun scalpello-mail-core--edited (a_770)
-  (let* ((s_771 a_770)) (list 'ask (list 'edit-file s_771))))
+(defun scalpello-mail-core--edited (a_767)
+  (let* ((s_768 a_767)) (list 'ask (list 'edit-file s_768))))
 
-(defun scalpello-mail-core--toned (a_772 a_773)
-  (let* ((s_774 a_772) (s_775 a_773)) (list 'span s_774 s_775)))
+(defun scalpello-mail-core--toned (a_769 a_770)
+  (let* ((s_771 a_769) (s_772 a_770)) (list 'span s_771 s_772)))
 
 (defun scalpello-mail-core--show (n) (number-to-string n))
 
-(defun scalpello-mail-core--plain (a_777)
-  (let* ((s_778 a_777)) (list 'span (list 'neutral) s_778)))
+(defun scalpello-mail-core--plain (a_774)
+  (let* ((s_775 a_774)) (list 'span (list 'neutral) s_775)))
 
-(defun scalpello-mail-core--Parsed.body (a_779)
+(defun scalpello-mail-core--Parsed.body (a_776)
   (cond
-    ((and (consp a_779) (eq (car a_779) 'parsed)) (let* ((s_786 (nth 7 a_779))) s_786))
+    ((and (consp a_776) (eq (car a_776) 'parsed)) (let* ((s_783 (nth 7 a_776))) s_783))
     (t (error "bottega: Parsed.body has no case for these arguments"))))
 
-(defun scalpello-mail-core--Parsed.date (a_787)
+(defun scalpello-mail-core--Parsed.date (a_784)
   (cond
-    ((and (consp a_787) (eq (car a_787) 'parsed)) (let* ((s_791 (nth 4 a_787))) s_791))
+    ((and (consp a_784) (eq (car a_784) 'parsed)) (let* ((s_788 (nth 4 a_784))) s_788))
     (t (error "bottega: Parsed.date has no case for these arguments"))))
 
-(defun scalpello-mail-core--length (a_795)
+(defun scalpello-mail-core--length (a_792)
   (cond
-    ((null a_795) 0)
-    ((consp a_795)
-      (let* ((s_799 (cdr a_795)))
-        (scalpello-mail-core--+ 1 (scalpello-mail-core--length s_799))))
+    ((null a_792) 0)
+    ((consp a_792)
+      (let* ((s_796 (cdr a_792)))
+        (scalpello-mail-core--+ 1 (scalpello-mail-core--length s_796))))
     (t (error "bottega: length has no case for these arguments"))))
 
-(defun scalpello-mail-core--blocks/match7611 (a_800 a_801)
+(defun scalpello-mail-core--blocks/match7609 (a_797 a_798)
   (cond
-    ((and (consp a_801) (eq (car a_801) 'waiting))
+    ((and (consp a_798) (eq (car a_798) 'waiting))
       (cons (list 'heading (scalpello-mail-core--toned (list 'muted) "Mail: reading...")) nil))
-    ((and (consp a_801) (eq (car a_801) 'unread))
-      (let* ((s_804 (nth 1 a_801)))
+    ((and (consp a_798) (eq (car a_798) 'unread))
+      (let* ((s_801 (nth 1 a_798)))
         (cons
           (list
             'heading
             (scalpello-mail-core--toned
               (list 'bad)
-              (scalpello-mail-core--concat "The mail cannot be read: " s_804)))
+              (scalpello-mail-core--concat "The mail cannot be read: " s_801)))
           nil)))
-    ((and (consp a_801) (eq (car a_801) 'fresh))
-      (let* ((s_805 a_800) (s_806 (nth 1 a_801)))
+    ((and (consp a_798) (eq (car a_798) 'fresh))
+      (let* ((s_802 a_797) (s_803 (nth 1 a_798)))
         (scalpello-mail-core-mail-blocks
-          s_806
-          (scalpello-mail-core-Model.warning s_805)
-          (scalpello-mail-core-Model.opened s_805))))
-    ((and (consp a_801) (eq (car a_801) 'stale))
-      (let* ((s_807 a_800) (s_808 (nth 1 a_801)) (s_809 (nth 2 a_801)))
+          s_803
+          (scalpello-mail-core-Model.warning s_802)
+          (scalpello-mail-core-Model.opened s_802))))
+    ((and (consp a_798) (eq (car a_798) 'stale))
+      (let* ((s_804 a_797) (s_805 (nth 1 a_798)) (s_806 (nth 2 a_798)))
         (scalpello-mail-core-mail-blocks
-          s_808
-          (list s_809)
-          (scalpello-mail-core-Model.opened s_807))))
-    (t (error "bottega: blocks/match7611 has no case for these arguments"))))
+          s_805
+          (list s_806)
+          (scalpello-mail-core-Model.opened s_804))))
+    (t (error "bottega: blocks/match7609 has no case for these arguments"))))
 
-(defun scalpello-mail-core--lay-out (a_810)
-  (let* ((s_812 a_810))
+(defun scalpello-mail-core--lay-out (a_807)
+  (let* ((s_809 a_807))
     (list
       'page
-      (scalpello-mail-core--lay-blocks (scalpello-mail-core--Layout.blocks s_812))
-      (scalpello-mail-core--Layout.anywhere s_812))))
+      (scalpello-mail-core--lay-blocks (scalpello-mail-core--Layout.blocks s_809))
+      (scalpello-mail-core--Layout.anywhere s_809))))
 
-(defun scalpello-mail-core--++ (a_813 a_814)
+(defun scalpello-mail-core--++ (a_810 a_811)
   (cond
-    ((null a_813) (let* ((s_816 a_814)) s_816))
-    ((consp a_813)
-      (let* ((s_818 (car a_813)) (s_819 (cdr a_813)) (s_820 a_814))
-        (cons s_818 (scalpello-mail-core--++ s_819 s_820))))
+    ((null a_810) (let* ((s_813 a_811)) s_813))
+    ((consp a_810)
+      (let* ((s_815 (car a_810)) (s_816 (cdr a_810)) (s_817 a_811))
+        (cons s_815 (scalpello-mail-core--++ s_816 s_817))))
     (t (error "bottega: ++ has no case for these arguments"))))
 
-(defun scalpello-mail-core--on-revert (a_821)
-  (let* ((s_822 a_821)) (list 'listen s_822 "emacs/revert" nil)))
+(defun scalpello-mail-core--on-revert (a_818)
+  (let* ((s_819 a_818)) (list 'listen s_819 "emacs/revert" nil)))
 
-(defun scalpello-mail-core--items-datum (a_823)
+(defun scalpello-mail-core--items-datum (a_820)
   (cond
-    ((null a_823) (list 'none))
-    ((consp a_823)
-      (let* ((s_824 (car a_823)) (s_825 (cdr a_823)))
-        (list 'cell s_824 (scalpello-mail-core--items-datum s_825))))
+    ((null a_820) (list 'none))
+    ((consp a_820)
+      (let* ((s_821 (car a_820)) (s_822 (cdr a_820)))
+        (list 'cell s_821 (scalpello-mail-core--items-datum s_822))))
     (t (error "bottega: items-datum has no case for these arguments"))))
 
-(defun scalpello-mail-core--Place.steps (a_826)
+(defun scalpello-mail-core--Place.steps (a_823)
   (cond
-    ((and (consp a_826) (eq (car a_826) 'place)) (let* ((s_828 (nth 2 a_826))) s_828))
+    ((and (consp a_823) (eq (car a_823) 'place)) (let* ((s_825 (nth 2 a_823))) s_825))
     (t (error "bottega: Place.steps has no case for these arguments"))))
 
-(defun scalpello-mail-core--Stored.name (a_829)
+(defun scalpello-mail-core--Stored.name (a_826)
   (cond
-    ((and (consp a_829) (eq (car a_829) 'stored)) (let* ((s_832 (nth 3 a_829))) s_832))
+    ((and (consp a_826) (eq (car a_826) 'stored)) (let* ((s_829 (nth 3 a_826))) s_829))
     (t (error "bottega: Stored.name has no case for these arguments"))))
 
-(defun scalpello-mail-core--id-of (a_833)
-  (let* ((s_834 a_833))
-    (scalpello-mail-core--id-of/match2482 s_834 (scalpello-mail-core--split s_834 ":2,"))))
+(defun scalpello-mail-core--id-of (a_830)
+  (let* ((s_831 a_830))
+    (scalpello-mail-core--id-of/match2484 s_831 (scalpello-mail-core--split s_831 ":2,"))))
 
-(defun scalpello-mail-core--Stored.sub (a_835)
+(defun scalpello-mail-core--Stored.sub (a_832)
   (cond
-    ((and (consp a_835) (eq (car a_835) 'stored)) (let* ((s_837 (nth 2 a_835))) s_837))
+    ((and (consp a_832) (eq (car a_832) 'stored)) (let* ((s_834 (nth 2 a_832))) s_834))
     (t (error "bottega: Stored.sub has no case for these arguments"))))
 
-(defun scalpello-mail-core--flags-of (a_839)
-  (let* ((s_840 a_839))
-    (scalpello-mail-core--flags-of/match2494 s_840 (scalpello-mail-core--split s_840 ":2,"))))
+(defun scalpello-mail-core--flags-of (a_836)
+  (let* ((s_837 a_836))
+    (scalpello-mail-core--flags-of/match2496 s_837 (scalpello-mail-core--split s_837 ":2,"))))
 
 (defun scalpello-mail-core--contains? (s x) (and (string-search x s) t))
 
-(defun scalpello-mail-core--text-in (a_843)
+(defun scalpello-mail-core--text-in (a_840)
+  (let* ((s_841 a_840))
+    (scalpello-mail-core--read-as
+      (lambda (a_842) (scalpello-mail-core--text-of a_842))
+      "a text"
+      (list 'ask (list 'read-file s_841)))))
+
+(defun scalpello-mail-core--letter-in (a_843)
   (let* ((s_844 a_843))
     (scalpello-mail-core--read-as
-      (lambda (a_845) (scalpello-mail-core--text-of a_845))
-      "a text"
-      (list 'ask (list 'read-file s_844)))))
+      (lambda (a_845) (scalpello-mail-core--parsed-from a_845))
+      "a letter"
+      (list 'ask (list 'parse-letter s_844)))))
 
-(defun scalpello-mail-core--letter-in (a_846)
+(defun scalpello-mail-core--names-in (a_846)
   (let* ((s_847 a_846))
     (scalpello-mail-core--read-as
-      (lambda (a_848) (scalpello-mail-core--parsed-from a_848))
-      "a letter"
-      (list 'ask (list 'parse-letter s_847)))))
-
-(defun scalpello-mail-core--names-in (a_849)
-  (let* ((s_850 a_849))
-    (scalpello-mail-core--read-as
-      (lambda (a_851) (scalpello-mail-core--texts-of a_851))
+      (lambda (a_848) (scalpello-mail-core--texts-of a_848))
       "a list of names"
-      (list 'ask (list 'list-files s_850)))))
+      (list 'ask (list 'list-files s_847)))))
 
-(defun scalpello-mail-core--in-sub (a_852 a_853 a_854)
+(defun scalpello-mail-core--in-sub (a_849 a_850 a_851)
   (cond
-    ((null a_854) nil)
-    ((consp a_854)
-      (let* ((s_857 a_852) (s_858 a_853) (s_859 (car a_854)) (s_860 (cdr a_854)))
-        (cons (list 'stored s_857 s_858 s_859) (scalpello-mail-core--in-sub s_857 s_858 s_860))))
+    ((null a_851) nil)
+    ((consp a_851)
+      (let* ((s_854 a_849) (s_855 a_850) (s_856 (car a_851)) (s_857 (cdr a_851)))
+        (cons (list 'stored s_854 s_855 s_856) (scalpello-mail-core--in-sub s_854 s_855 s_857))))
     (t (error "bottega: in-sub has no case for these arguments"))))
 
 (defun scalpello-mail-core--distinct? (a b) (not (string= a b)))
 
-(defun scalpello-mail-core--not (a_863)
-  (cond (a_863 nil) ((not a_863) t) (t (error "bottega: not has no case for these arguments"))))
+(defun scalpello-mail-core--not (a_860)
+  (cond (a_860 nil) ((not a_860) t) (t (error "bottega: not has no case for these arguments"))))
 
-(defun scalpello-mail-core--ran-from (a_864)
+(defun scalpello-mail-core--ran-from (a_861)
   (cond
-    ((and (consp a_864) (eq (car a_864) 'cell) (consp (nth 1 a_864)) (eq (car (nth 1 a_864)) 'number) (consp (nth 2 a_864)) (eq (car (nth 2 a_864)) 'cell) (consp (nth 1 (nth 2 a_864))) (eq (car (nth 1 (nth 2 a_864))) 'text) (consp (nth 2 (nth 2 a_864))) (eq (car (nth 2 (nth 2 a_864))) 'none))
-      (let* ((s_865 (nth 1 (nth 1 a_864))) (s_866 (nth 1 (nth 1 (nth 2 a_864)))))
-        (list (list 'ran s_865 s_866))))
+    ((and (consp a_861) (eq (car a_861) 'cell) (consp (nth 1 a_861)) (eq (car (nth 1 a_861)) 'number) (consp (nth 2 a_861)) (eq (car (nth 2 a_861)) 'cell) (consp (nth 1 (nth 2 a_861))) (eq (car (nth 1 (nth 2 a_861))) 'text) (consp (nth 2 (nth 2 a_861))) (eq (car (nth 2 (nth 2 a_861))) 'none))
+      (let* ((s_862 (nth 1 (nth 1 a_861))) (s_863 (nth 1 (nth 1 (nth 2 a_861)))))
+        (list (list 'ran s_862 s_863))))
     (t nil)))
 
-(defun scalpello-mail-core--read-as (a_868 a_869 a_870)
-  (let* ((s_872 a_868) (s_873 a_869) (s_874 a_870))
+(defun scalpello-mail-core--read-as (a_865 a_866 a_867)
+  (let* ((s_869 a_865) (s_870 a_866) (s_871 a_867))
     (list
       'bind
-      s_874
-      (lambda (d_875)
-        (scalpello-mail-core--read-as/match1502 s_872 s_873 s_874 d_875 (funcall s_872 d_875))))))
+      s_871
+      (lambda (d_872)
+        (scalpello-mail-core--read-as/match1488 s_869 s_870 s_871 d_872 (funcall s_869 d_872))))))
 
-(defun scalpello-mail-core--flagged (a_876 a_877)
-  (let* ((s_878 a_876) (s_879 a_877))
+(defun scalpello-mail-core--flagged (a_873 a_874)
+  (let* ((s_875 a_873) (s_876 a_874))
     (scalpello-mail-core--concat
-      (scalpello-mail-core--id-of s_878)
+      (scalpello-mail-core--id-of s_875)
       (scalpello-mail-core--concat
         ":2,"
         (scalpello-mail-core--keep-flags
-          (scalpello-mail-core--flags-of s_878)
-          s_879
+          (scalpello-mail-core--flags-of s_875)
+          s_876
           (scalpello-mail-core--flag-order))))))
 
-(defun scalpello-mail-core--with-id (a_880 a_881)
+(defun scalpello-mail-core--with-id (a_877 a_878)
   (cond
-    ((null a_881) nil)
-    ((consp a_881)
-      (let* ((s_883 a_880) (s_884 (car a_881)) (s_885 (cdr a_881)))
-        (if (scalpello-mail-core--same? s_883 (scalpello-mail-core--stored-id s_884))
-          (list s_884)
-          (scalpello-mail-core--with-id s_883 s_885))))
+    ((null a_878) nil)
+    ((consp a_878)
+      (let* ((s_880 a_877) (s_881 (car a_878)) (s_882 (cdr a_878)))
+        (if (scalpello-mail-core--same? s_880 (scalpello-mail-core--stored-id s_881))
+          (list s_881)
+          (scalpello-mail-core--with-id s_880 s_882))))
     (t (error "bottega: with-id has no case for these arguments"))))
 
-(defun scalpello-mail-core--concat-all (a_886)
+(defun scalpello-mail-core--concat-all (a_883)
   (cond
-    ((null a_886) nil)
-    ((consp a_886)
-      (let* ((s_887 (car a_886)) (s_888 (cdr a_886)))
-        (scalpello-mail-core--++ s_887 (scalpello-mail-core--concat-all s_888))))
+    ((null a_883) nil)
+    ((consp a_883)
+      (let* ((s_884 (car a_883)) (s_885 (cdr a_883)))
+        (scalpello-mail-core--++ s_884 (scalpello-mail-core--concat-all s_885))))
     (t (error "bottega: concat-all has no case for these arguments"))))
 
-(defun scalpello-mail-core--text-of (a_889)
+(defun scalpello-mail-core--text-of (a_886)
   (cond
-    ((and (consp a_889) (eq (car a_889) 'text)) (let* ((s_890 (nth 1 a_889))) (list s_890)))
+    ((and (consp a_886) (eq (car a_886) 'text)) (let* ((s_887 (nth 1 a_886))) (list s_887)))
     (t nil)))
 
 (defun scalpello-mail-core--a-fresh-name ()
   (scalpello-mail-core--read-as
-    (lambda (a_892) (scalpello-mail-core--text-of a_892))
+    (lambda (a_889) (scalpello-mail-core--text-of a_889))
     "a name"
     (list 'ask (list 'fresh-name))))
 
-(defun scalpello-mail-core--written (a_893 a_894)
-  (let* ((s_895 a_893) (s_896 a_894)) (list 'ask (list 'write-file s_895 s_896))))
+(defun scalpello-mail-core--written (a_890 a_891)
+  (let* ((s_892 a_890) (s_893 a_891)) (list 'ask (list 'write-file s_892 s_893))))
 
-(defun scalpello-mail-core--worded/match1457 (_a_897 _a_898 a_899)
+(defun scalpello-mail-core--worded/match1443 (_a_894 _a_895 a_896)
   (cond
-    ((and (consp a_899) (eq (car a_899) 'text))
-      (let* ((s_902 (nth 1 a_899))) (list 'ret s_902)))
+    ((and (consp a_896) (eq (car a_896) 'text))
+      (let* ((s_899 (nth 1 a_896))) (list 'ret s_899)))
     (t (list 'fail "an answer in words was expected"))))
 
-(defun scalpello-mail-core--texts-of (a_906)
+(defun scalpello-mail-core--texts-of (a_903)
   (cond
-    ((and (consp a_906) (eq (car a_906) 'none)) (list nil))
-    ((and (consp a_906) (eq (car a_906) 'cell) (consp (nth 1 a_906)) (eq (car (nth 1 a_906)) 'text))
-      (let* ((s_907 (nth 1 (nth 1 a_906))) (s_908 (nth 2 a_906)))
-        (scalpello-mail-core--texts-of/match1187
-          s_907
-          s_908
-          (list 'cell (list 'text s_907) s_908)
-          (scalpello-mail-core--texts-of s_908))))
+    ((and (consp a_903) (eq (car a_903) 'none)) (list nil))
+    ((and (consp a_903) (eq (car a_903) 'cell) (consp (nth 1 a_903)) (eq (car (nth 1 a_903)) 'text))
+      (let* ((s_904 (nth 1 (nth 1 a_903))) (s_905 (nth 2 a_903)))
+        (scalpello-mail-core--texts-of/match1173
+          s_904
+          s_905
+          (list 'cell (list 'text s_904) s_905)
+          (scalpello-mail-core--texts-of s_905))))
     (t nil)))
 
-(defun scalpello-mail-core--parsed-with (a_910 a_911 a_912 a_913 a_914 a_915 a_916)
+(defun scalpello-mail-core--parsed-with (a_907 a_908 a_909 a_910 a_911 a_912 a_913)
   (cond
-    ((null a_911) nil)
-    ((consp a_911)
-      (let* ((s_923 a_910) (s_924 (car a_911)) (s_925 a_912) (s_926 a_913) (s_927 a_914) (s_928 a_915) (s_929 a_916))
-        (list (list 'parsed s_923 s_924 s_925 s_926 s_927 s_928 s_929))))
+    ((null a_908) nil)
+    ((consp a_908)
+      (let* ((s_920 a_907) (s_921 (car a_908)) (s_922 a_909) (s_923 a_910) (s_924 a_911) (s_925 a_912) (s_926 a_913))
+        (list (list 'parsed s_920 s_921 s_922 s_923 s_924 s_925 s_926))))
     (t (error "bottega: parsed-with has no case for these arguments"))))
 
-(defun scalpello-mail-core--+ (a_930 a_931) (+ a_930 a_931))
+(defun scalpello-mail-core--+ (a_927 a_928) (+ a_927 a_928))
 
-(defun scalpello-mail-core--Layout.blocks (a_932)
+(defun scalpello-mail-core--Layout.blocks (a_929)
   (cond
-    ((and (consp a_932) (eq (car a_932) 'layout)) (let* ((s_934 (nth 1 a_932))) s_934))
+    ((and (consp a_929) (eq (car a_929) 'layout)) (let* ((s_931 (nth 1 a_929))) s_931))
     (t (error "bottega: Layout.blocks has no case for these arguments"))))
 
-(defun scalpello-mail-core--lay-blocks (a_936)
+(defun scalpello-mail-core--lay-blocks (a_933)
   (cond
-    ((null a_936) nil)
-    ((consp a_936)
-      (let* ((s_939 (car a_936)) (s_940 (cdr a_936)))
+    ((null a_933) nil)
+    ((consp a_933)
+      (let* ((s_936 (car a_933)) (s_937 (cdr a_933)))
         (scalpello-mail-core--++
-          (scalpello-mail-core--lay-block s_939)
-          (scalpello-mail-core--lay-blocks s_940))))
+          (scalpello-mail-core--lay-block s_936)
+          (scalpello-mail-core--lay-blocks s_937))))
     (t (error "bottega: lay-blocks has no case for these arguments"))))
 
-(defun scalpello-mail-core--Layout.anywhere (a_941)
+(defun scalpello-mail-core--Layout.anywhere (a_938)
   (cond
-    ((and (consp a_941) (eq (car a_941) 'layout)) (let* ((s_944 (nth 2 a_941))) s_944))
+    ((and (consp a_938) (eq (car a_938) 'layout)) (let* ((s_941 (nth 2 a_938))) s_941))
     (t (error "bottega: Layout.anywhere has no case for these arguments"))))
 
-(defun scalpello-mail-core--id-of/match2482 (a_945 a_946)
+(defun scalpello-mail-core--id-of/match2484 (a_942 a_943)
   (cond
-    ((null a_946) (let* ((s_947 a_945)) s_947))
-    ((consp a_946) (let* ((s_949 (car a_946))) s_949))
-    (t (error "bottega: id-of/match2482 has no case for these arguments"))))
+    ((null a_943) (let* ((s_944 a_942)) s_944))
+    ((consp a_943) (let* ((s_946 (car a_943))) s_946))
+    (t (error "bottega: id-of/match2484 has no case for these arguments"))))
 
-(defun scalpello-mail-core--flags-of/match2494 (_a_951 a_952)
+(defun scalpello-mail-core--flags-of/match2496 (_a_948 a_949)
   (cond
-    ((and (consp a_952) (consp (cdr a_952))) (let* ((s_955 (car (cdr a_952)))) s_955))
+    ((and (consp a_949) (consp (cdr a_949))) (let* ((s_952 (car (cdr a_949)))) s_952))
     (t "")))
 
-(defun scalpello-mail-core--read-as/match1502 (_a_959 a_960 _a_961 _a_962 a_963)
+(defun scalpello-mail-core--read-as/match1488 (_a_956 a_957 _a_958 _a_959 a_960)
   (cond
-    ((null a_963)
-      (let* ((s_966 a_960))
-        (list 'fail (scalpello-mail-core--concat "the answer is not " s_966))))
-    ((consp a_963) (let* ((s_974 (car a_963))) (list 'ret s_974)))
-    (t (error "bottega: read-as/match1502 has no case for these arguments"))))
+    ((null a_960)
+      (let* ((s_963 a_957))
+        (list 'fail (scalpello-mail-core--concat "the answer is not " s_963))))
+    ((consp a_960) (let* ((s_971 (car a_960))) (list 'ret s_971)))
+    (t (error "bottega: read-as/match1488 has no case for these arguments"))))
 
 (defun scalpello-mail-core--flag-order ()
   (cons "D" (cons "F" (cons "P" (cons "R" (cons "S" (cons "T" nil)))))))
 
-(defun scalpello-mail-core--keep-flags (a_975 a_976 a_977)
+(defun scalpello-mail-core--keep-flags (a_972 a_973 a_974)
   (cond
-    ((null a_977) "")
-    ((consp a_977)
-      (let* ((s_980 a_975) (s_981 a_976) (s_982 (car a_977)) (s_983 (cdr a_977)))
+    ((null a_974) "")
+    ((consp a_974)
+      (let* ((s_977 a_972) (s_978 a_973) (s_979 (car a_974)) (s_980 (cdr a_974)))
         (scalpello-mail-core--concat
-          (if (if (scalpello-mail-core--contains? s_980 s_982) t (scalpello-mail-core--same? s_982 s_981))
-            s_982
+          (if (if (scalpello-mail-core--contains? s_977 s_979) t (scalpello-mail-core--same? s_979 s_978))
+            s_979
             "")
-          (scalpello-mail-core--keep-flags s_980 s_981 s_983))))
+          (scalpello-mail-core--keep-flags s_977 s_978 s_980))))
     (t (error "bottega: keep-flags has no case for these arguments"))))
 
-(defun scalpello-mail-core--texts-of/match1187 (a_984 _a_985 _a_986 a_987)
+(defun scalpello-mail-core--texts-of/match1173 (a_981 _a_982 _a_983 a_984)
   (cond
-    ((null a_987) nil)
-    ((consp a_987) (let* ((s_991 a_984) (s_994 (car a_987))) (list (cons s_991 s_994))))
-    (t (error "bottega: texts-of/match1187 has no case for these arguments"))))
+    ((null a_984) nil)
+    ((consp a_984) (let* ((s_988 a_981) (s_991 (car a_984))) (list (cons s_988 s_991))))
+    (t (error "bottega: texts-of/match1173 has no case for these arguments"))))
 
-(defun scalpello-mail-core--lay-block (a_995)
+(defun scalpello-mail-core--lay-block (a_992)
   (cond
-    ((and (consp a_995) (eq (car a_995) 'heading))
-      (let* ((s_997 (nth 1 a_995)))
-        (cons (list 'laid (list 'heading-line) nil (cons s_997 nil) nil) nil)))
-    ((and (consp a_995) (eq (car a_995) 'note))
-      (let* ((s_999 (nth 1 a_995)))
-        (cons (list 'laid (list 'note-line) nil (cons s_999 nil) nil) nil)))
-    ((and (consp a_995) (eq (car a_995) 'table))
-      (let* ((s_1001 (nth 1 a_995)) (s_1002 (nth 2 a_995)) (s_1003 (nth 3 a_995)))
+    ((and (consp a_992) (eq (car a_992) 'heading))
+      (let* ((s_994 (nth 1 a_992)))
+        (cons (list 'laid (list 'heading-line) nil (cons s_994 nil) nil) nil)))
+    ((and (consp a_992) (eq (car a_992) 'note))
+      (let* ((s_996 (nth 1 a_992)))
+        (cons (list 'laid (list 'note-line) nil (cons s_996 nil) nil) nil)))
+    ((and (consp a_992) (eq (car a_992) 'table))
+      (let* ((s_998 (nth 1 a_992)) (s_999 (nth 2 a_992)) (s_1000 (nth 3 a_992)))
         (scalpello-mail-core--++
           (scalpello-mail-core--header-if
-            (scalpello-mail-core--none-left? s_1001)
+            (scalpello-mail-core--none-left? s_998)
             (scalpello-mail-core--fill
               (scalpello-mail-core--widen
-                (scalpello-mail-core--widths (scalpello-mail-core--items-of s_1002))
-                (scalpello-mail-core--lengths s_1001))
-              s_1001))
+                (scalpello-mail-core--widths (scalpello-mail-core--items-of s_999))
+                (scalpello-mail-core--lengths s_998))
+              s_998))
           (scalpello-mail-core--lay-entries
             (scalpello-mail-core--widen
-              (scalpello-mail-core--widths (scalpello-mail-core--items-of s_1002))
-              (scalpello-mail-core--lengths s_1001))
-            s_1003
-            s_1002))))
+              (scalpello-mail-core--widths (scalpello-mail-core--items-of s_999))
+              (scalpello-mail-core--lengths s_998))
+            s_1000
+            s_999))))
     (t (error "bottega: lay-block has no case for these arguments"))))
 
-(defun scalpello-mail-core--none-left? (a_1004)
+(defun scalpello-mail-core--none-left? (a_1001)
   (cond
-    ((null a_1004) t)
-    ((consp a_1004) nil)
+    ((null a_1001) t)
+    ((consp a_1001) nil)
     (t (error "bottega: none-left? has no case for these arguments"))))
 
-(defun scalpello-mail-core--items-of (a_1007)
+(defun scalpello-mail-core--items-of (a_1004)
   (cond
-    ((null a_1007) nil)
-    ((consp a_1007)
-      (let* ((s_1010 (car a_1007)) (s_1011 (cdr a_1007)))
-        (cons (scalpello-mail-core--Entry.item s_1010) (scalpello-mail-core--items-of s_1011))))
+    ((null a_1004) nil)
+    ((consp a_1004)
+      (let* ((s_1007 (car a_1004)) (s_1008 (cdr a_1004)))
+        (cons (scalpello-mail-core--Entry.item s_1007) (scalpello-mail-core--items-of s_1008))))
     (t (error "bottega: items-of has no case for these arguments"))))
 
-(defun scalpello-mail-core--widths (a_1012)
+(defun scalpello-mail-core--widths (a_1009)
   (cond
-    ((null a_1012) nil)
-    ((consp a_1012)
-      (let* ((s_1015 (car a_1012)) (s_1016 (cdr a_1012)))
+    ((null a_1009) nil)
+    ((consp a_1009)
+      (let* ((s_1012 (car a_1009)) (s_1013 (cdr a_1009)))
         (scalpello-mail-core--widen
-          (scalpello-mail-core--widths s_1016)
-          (scalpello-mail-core--lengths (scalpello-mail-core--Item.cells s_1015)))))
+          (scalpello-mail-core--widths s_1013)
+          (scalpello-mail-core--lengths (scalpello-mail-core--Item.cells s_1012)))))
     (t (error "bottega: widths has no case for these arguments"))))
 
-(defun scalpello-mail-core--lengths (a_1017)
+(defun scalpello-mail-core--lengths (a_1014)
   (cond
-    ((null a_1017) nil)
-    ((consp a_1017)
-      (let* ((s_1018 (car a_1017)) (s_1019 (cdr a_1017)))
+    ((null a_1014) nil)
+    ((consp a_1014)
+      (let* ((s_1015 (car a_1014)) (s_1016 (cdr a_1014)))
         (cons
-          (scalpello-mail-core--string-length (scalpello-mail-core--Span.text s_1018))
-          (scalpello-mail-core--lengths s_1019))))
+          (scalpello-mail-core--string-length (scalpello-mail-core--Span.text s_1015))
+          (scalpello-mail-core--lengths s_1016))))
     (t (error "bottega: lengths has no case for these arguments"))))
 
-(defun scalpello-mail-core--widen (a_1020 a_1021)
+(defun scalpello-mail-core--widen (a_1017 a_1018)
   (cond
-    ((null a_1020) (let* ((s_1022 a_1021)) s_1022))
-    ((and (consp a_1020) (null a_1021))
-      (let* ((s_1023 (car a_1020)) (s_1024 (cdr a_1020))) (cons s_1023 s_1024)))
-    ((and (consp a_1020) (consp a_1021))
-      (let* ((s_1025 (car a_1020)) (s_1026 (cdr a_1020)) (s_1027 (car a_1021)) (s_1028 (cdr a_1021)))
+    ((null a_1017) (let* ((s_1019 a_1018)) s_1019))
+    ((and (consp a_1017) (null a_1018))
+      (let* ((s_1020 (car a_1017)) (s_1021 (cdr a_1017))) (cons s_1020 s_1021)))
+    ((and (consp a_1017) (consp a_1018))
+      (let* ((s_1022 (car a_1017)) (s_1023 (cdr a_1017)) (s_1024 (car a_1018)) (s_1025 (cdr a_1018)))
         (cons
-          (scalpello-mail-core--larger s_1025 s_1027)
-          (scalpello-mail-core--widen s_1026 s_1028))))
+          (scalpello-mail-core--larger s_1022 s_1024)
+          (scalpello-mail-core--widen s_1023 s_1025))))
     (t (error "bottega: widen has no case for these arguments"))))
 
-(defun scalpello-mail-core--fill (a_1029 a_1030)
+(defun scalpello-mail-core--fill (a_1026 a_1027)
   (cond
-    ((null a_1030) nil)
-    ((consp a_1030)
-      (let* ((s_1032 a_1029) (s_1033 (car a_1030)) (s_1034 (cdr a_1030)))
+    ((null a_1027) nil)
+    ((consp a_1027)
+      (let* ((s_1029 a_1026) (s_1030 (car a_1027)) (s_1031 (cdr a_1027)))
         (cons
           (scalpello-mail-core--filled
-            (scalpello-mail-core--none-left? s_1034)
-            (scalpello-mail-core--first-width s_1032)
-            s_1033)
-          (scalpello-mail-core--fill (scalpello-mail-core--other-widths s_1032) s_1034))))
+            (scalpello-mail-core--none-left? s_1031)
+            (scalpello-mail-core--first-width s_1029)
+            s_1030)
+          (scalpello-mail-core--fill (scalpello-mail-core--other-widths s_1029) s_1031))))
     (t (error "bottega: fill has no case for these arguments"))))
 
-(defun scalpello-mail-core--header-if (a_1035 a_1036)
+(defun scalpello-mail-core--header-if (a_1032 a_1033)
   (cond
-    (a_1035 nil)
-    ((not a_1035)
-      (let* ((s_1040 a_1036)) (cons (list 'laid (list 'header-line) nil s_1040 nil) nil)))
+    (a_1032 nil)
+    ((not a_1032)
+      (let* ((s_1037 a_1033)) (cons (list 'laid (list 'header-line) nil s_1037 nil) nil)))
     (t (error "bottega: header-if has no case for these arguments"))))
 
-(defun scalpello-mail-core--lay-entries (a_1041 a_1042 a_1043)
+(defun scalpello-mail-core--lay-entries (a_1038 a_1039 a_1040)
   (cond
-    ((null a_1043) nil)
-    ((consp a_1043)
-      (let* ((s_1048 a_1041) (s_1049 a_1042) (s_1050 (car a_1043)) (s_1051 (cdr a_1043)))
+    ((null a_1040) nil)
+    ((consp a_1040)
+      (let* ((s_1045 a_1038) (s_1046 a_1039) (s_1047 (car a_1040)) (s_1048 (cdr a_1040)))
         (cons
           (list
             'laid
             (list 'row-line)
-            (list (scalpello-mail-core--Item.id (scalpello-mail-core--Entry.item s_1050)))
+            (list (scalpello-mail-core--Item.id (scalpello-mail-core--Entry.item s_1047)))
             (scalpello-mail-core--fill
-              s_1048
-              (scalpello-mail-core--Item.cells (scalpello-mail-core--Entry.item s_1050)))
-            (scalpello-mail-core--Item.actions (scalpello-mail-core--Entry.item s_1050)))
+              s_1045
+              (scalpello-mail-core--Item.cells (scalpello-mail-core--Entry.item s_1047)))
+            (scalpello-mail-core--Item.actions (scalpello-mail-core--Entry.item s_1047)))
           (scalpello-mail-core--++
             (scalpello-mail-core--details-if
               (scalpello-mail-core--open?
-                (scalpello-mail-core--Item.id (scalpello-mail-core--Entry.item s_1050))
-                s_1049)
-              (scalpello-mail-core--Entry.details s_1050))
-            (scalpello-mail-core--lay-entries s_1048 s_1049 s_1051)))))
+                (scalpello-mail-core--Item.id (scalpello-mail-core--Entry.item s_1047))
+                s_1046)
+              (scalpello-mail-core--Entry.details s_1047))
+            (scalpello-mail-core--lay-entries s_1045 s_1046 s_1048)))))
     (t (error "bottega: lay-entries has no case for these arguments"))))
 
-(defun scalpello-mail-core--Entry.item (a_1052)
+(defun scalpello-mail-core--Entry.item (a_1049)
   (cond
-    ((and (consp a_1052) (eq (car a_1052) 'entry)) (let* ((s_1054 (nth 1 a_1052))) s_1054))
+    ((and (consp a_1049) (eq (car a_1049) 'entry)) (let* ((s_1051 (nth 1 a_1049))) s_1051))
     (t (error "bottega: Entry.item has no case for these arguments"))))
 
-(defun scalpello-mail-core--Item.cells (a_1056)
+(defun scalpello-mail-core--Item.cells (a_1053)
   (cond
-    ((and (consp a_1056) (eq (car a_1056) 'item)) (let* ((s_1059 (nth 2 a_1056))) s_1059))
+    ((and (consp a_1053) (eq (car a_1053) 'item)) (let* ((s_1056 (nth 2 a_1053))) s_1056))
     (t (error "bottega: Item.cells has no case for these arguments"))))
 
-(defun scalpello-mail-core--Span.text (a_1061)
+(defun scalpello-mail-core--Span.text (a_1058)
   (cond
-    ((and (consp a_1061) (eq (car a_1061) 'span)) (let* ((s_1063 (nth 2 a_1061))) s_1063))
+    ((and (consp a_1058) (eq (car a_1058) 'span)) (let* ((s_1060 (nth 2 a_1058))) s_1060))
     (t (error "bottega: Span.text has no case for these arguments"))))
 
 (defun scalpello-mail-core--string-length (s) (length s))
 
-(defun scalpello-mail-core--larger (a_1065 a_1066)
-  (let* ((s_1067 a_1065) (s_1068 a_1066))
-    (if (scalpello-mail-core--≤? s_1067 s_1068) s_1068 s_1067)))
+(defun scalpello-mail-core--larger (a_1062 a_1063)
+  (let* ((s_1064 a_1062) (s_1065 a_1063))
+    (if (scalpello-mail-core--≤? s_1064 s_1065) s_1065 s_1064)))
 
-(defun scalpello-mail-core--first-width (a_1069)
+(defun scalpello-mail-core--first-width (a_1066)
   (cond
-    ((null a_1069) 0)
-    ((consp a_1069) (let* ((s_1070 (car a_1069))) s_1070))
+    ((null a_1066) 0)
+    ((consp a_1066) (let* ((s_1067 (car a_1066))) s_1067))
     (t (error "bottega: first-width has no case for these arguments"))))
 
-(defun scalpello-mail-core--filled (a_1072 a_1073 a_1074)
+(defun scalpello-mail-core--filled (a_1069 a_1070 a_1071)
   (cond
-    (a_1072 (let* ((s_1076 a_1074)) s_1076))
-    ((not a_1072)
-      (let* ((s_1077 a_1073) (s_1078 a_1074))
+    (a_1069 (let* ((s_1073 a_1071)) s_1073))
+    ((not a_1069)
+      (let* ((s_1074 a_1070) (s_1075 a_1071))
         (list
           'span
-          (scalpello-mail-core--Span.tone s_1078)
+          (scalpello-mail-core--Span.tone s_1075)
           (scalpello-mail-core--concat
-            (scalpello-mail-core--Span.text s_1078)
+            (scalpello-mail-core--Span.text s_1075)
             (scalpello-mail-core--spaces
               (scalpello-mail-core--+
                 (scalpello-mail-core--gap)
                 (scalpello-mail-core--∸
-                  s_1077
-                  (scalpello-mail-core--string-length (scalpello-mail-core--Span.text s_1078)))))))))
+                  s_1074
+                  (scalpello-mail-core--string-length (scalpello-mail-core--Span.text s_1075)))))))))
     (t (error "bottega: filled has no case for these arguments"))))
 
-(defun scalpello-mail-core--other-widths (a_1079)
+(defun scalpello-mail-core--other-widths (a_1076)
   (cond
-    ((null a_1079) nil)
-    ((consp a_1079) (let* ((s_1081 (cdr a_1079))) s_1081))
+    ((null a_1076) nil)
+    ((consp a_1076) (let* ((s_1078 (cdr a_1076))) s_1078))
     (t (error "bottega: other-widths has no case for these arguments"))))
 
-(defun scalpello-mail-core--Item.id (a_1082)
+(defun scalpello-mail-core--Item.id (a_1079)
   (cond
-    ((and (consp a_1082) (eq (car a_1082) 'item)) (let* ((s_1084 (nth 1 a_1082))) s_1084))
+    ((and (consp a_1079) (eq (car a_1079) 'item)) (let* ((s_1081 (nth 1 a_1079))) s_1081))
     (t (error "bottega: Item.id has no case for these arguments"))))
 
-(defun scalpello-mail-core--Item.actions (a_1087)
+(defun scalpello-mail-core--Item.actions (a_1084)
   (cond
-    ((and (consp a_1087) (eq (car a_1087) 'item)) (let* ((s_1091 (nth 3 a_1087))) s_1091))
+    ((and (consp a_1084) (eq (car a_1084) 'item)) (let* ((s_1088 (nth 3 a_1084))) s_1088))
     (t (error "bottega: Item.actions has no case for these arguments"))))
 
-(defun scalpello-mail-core--open? (a_1092 a_1093)
+(defun scalpello-mail-core--open? (a_1089 a_1090)
   (cond
-    ((null a_1093) nil)
-    ((consp a_1093)
-      (let* ((s_1095 a_1092) (s_1096 (car a_1093))) (scalpello-mail-core--same? s_1096 s_1095)))
+    ((null a_1090) nil)
+    ((consp a_1090)
+      (let* ((s_1092 a_1089) (s_1093 (car a_1090))) (scalpello-mail-core--same? s_1093 s_1092)))
     (t (error "bottega: open? has no case for these arguments"))))
 
-(defun scalpello-mail-core--Entry.details (a_1097)
+(defun scalpello-mail-core--Entry.details (a_1094)
   (cond
-    ((and (consp a_1097) (eq (car a_1097) 'entry)) (let* ((s_1100 (nth 2 a_1097))) s_1100))
+    ((and (consp a_1094) (eq (car a_1094) 'entry)) (let* ((s_1097 (nth 2 a_1094))) s_1097))
     (t (error "bottega: Entry.details has no case for these arguments"))))
 
-(defun scalpello-mail-core--details-if (a_1101 a_1102)
+(defun scalpello-mail-core--details-if (a_1098 a_1099)
   (cond
-    (a_1101
-      (let* ((s_1104 a_1102))
-        (scalpello-mail-core--lay-details (scalpello-mail-core--widths s_1104) s_1104)))
-    ((not a_1101) nil)
+    (a_1098
+      (let* ((s_1101 a_1099))
+        (scalpello-mail-core--lay-details (scalpello-mail-core--widths s_1101) s_1101)))
+    ((not a_1098) nil)
     (t (error "bottega: details-if has no case for these arguments"))))
 
-(defun scalpello-mail-core--≤? (a_1107 a_1108) (<= a_1107 a_1108))
+(defun scalpello-mail-core--≤? (a_1104 a_1105) (<= a_1104 a_1105))
 
-(defun scalpello-mail-core--Span.tone (a_1109)
+(defun scalpello-mail-core--Span.tone (a_1106)
   (cond
-    ((and (consp a_1109) (eq (car a_1109) 'span)) (let* ((s_1110 (nth 1 a_1109))) s_1110))
+    ((and (consp a_1106) (eq (car a_1106) 'span)) (let* ((s_1107 (nth 1 a_1106))) s_1107))
     (t (error "bottega: Span.tone has no case for these arguments"))))
 
 (defun scalpello-mail-core--gap () 2)
 
-(defun scalpello-mail-core--∸ (a_1112 a_1113) (max 0 (- a_1112 a_1113)))
+(defun scalpello-mail-core--∸ (a_1109 a_1110) (max 0 (- a_1109 a_1110)))
 
-(defun scalpello-mail-core--spaces (a_1114)
+(defun scalpello-mail-core--spaces (a_1111)
   (cond
-    ((eql a_1114 0) "")
-    ((> a_1114 0)
-      (let* ((s_1115 (1- a_1114)))
-        (scalpello-mail-core--concat " " (scalpello-mail-core--spaces s_1115))))
+    ((eql a_1111 0) "")
+    ((> a_1111 0)
+      (let* ((s_1112 (1- a_1111)))
+        (scalpello-mail-core--concat " " (scalpello-mail-core--spaces s_1112))))
     (t (error "bottega: spaces has no case for these arguments"))))
 
-(defun scalpello-mail-core--lay-details (a_1116 a_1117)
+(defun scalpello-mail-core--lay-details (a_1113 a_1114)
   (cond
-    ((null a_1117) nil)
-    ((consp a_1117)
-      (let* ((s_1121 a_1116) (s_1122 (car a_1117)) (s_1123 (cdr a_1117)))
+    ((null a_1114) nil)
+    ((consp a_1114)
+      (let* ((s_1118 a_1113) (s_1119 (car a_1114)) (s_1120 (cdr a_1114)))
         (cons
           (list
             'laid
             (list 'detail-line)
-            (list (scalpello-mail-core--Item.id s_1122))
+            (list (scalpello-mail-core--Item.id s_1119))
             (cons
               (scalpello-mail-core--indent)
-              (scalpello-mail-core--fill s_1121 (scalpello-mail-core--Item.cells s_1122)))
-            (scalpello-mail-core--Item.actions s_1122))
-          (scalpello-mail-core--lay-details s_1121 s_1123))))
+              (scalpello-mail-core--fill s_1118 (scalpello-mail-core--Item.cells s_1119)))
+            (scalpello-mail-core--Item.actions s_1119))
+          (scalpello-mail-core--lay-details s_1118 s_1120))))
     (t (error "bottega: lay-details has no case for these arguments"))))
 
 (defun scalpello-mail-core--indent () (list 'span (list 'neutral) "    "))

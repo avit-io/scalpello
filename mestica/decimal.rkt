@@ -92,11 +92,7 @@
 
 ; --- whole numbers out of it ---
 
-; (A product is written with the known number second: the kernel unfolds a product on its first
-; factor, and a thousand times a number it does not know is a thousand additions.)
-
-; Powers of two. (The prelude's pow2 is native in the kernel, but in Emacs Lisp it is its
-; definition, which doubles by adding a power to itself: 2^160 calls.)
+; Powers of two.
 (claim two-to (→ Nat Nat))
 (define (two-to n)
   (match n
@@ -110,16 +106,8 @@
     (zero (if (≤? (* (+ acc 1) d) n) (+ acc 1) acc))
     ((add1 k) (div-from k n d (if (≤? (* (+ acc (two-to i)) d) n) (+ acc (two-to i)) acc)))))
 
-; The highest bit of N, among the first 160. (The bits are counted from N itself, not from a fixed
-; 160: the kernel then does not unfold the division for a number it does not know.)
-(claim top-bit (→ Nat Nat Nat))
-(define (top-bit i n)
-  (match i
-    (zero 0)
-    ((add1 k) (if (≤? (two-to i) n) i (top-bit k n)))))
-
 (claim div-floor (→ Nat Nat Nat))
-(define (div-floor n d) (if (nat=? d 0) 0 (div-from (top-bit 160 n) n d 0)))
+(define (div-floor n d) (if (nat=? d 0) 0 (div-from 160 n d 0)))
 
 (claim div-ceiling (→ Nat Nat Nat))
 (define (div-ceiling n d) (div-floor (+ n (∸ d 1)) d))

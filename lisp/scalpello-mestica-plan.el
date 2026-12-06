@@ -21,7 +21,7 @@
 
 (defun scalpello-mestica-plan-worded (a_15)
   (let* ((s_16 a_15))
-    (list 'bind s_16 (lambda (d_17) (scalpello-mestica-plan--worded/match1457 s_16 d_17 d_17)))))
+    (list 'bind s_16 (lambda (d_17) (scalpello-mestica-plan--worded/match1443 s_16 d_17 d_17)))))
 
 (defun scalpello-mestica-plan-read-as (a_18 a_19 a_20)
   (let* ((s_22 a_18) (s_23 a_19) (s_24 a_20))
@@ -29,7 +29,7 @@
       'bind
       s_24
       (lambda (d_25)
-        (scalpello-mestica-plan--read-as/match1502 s_22 s_23 s_24 d_25 (funcall s_22 d_25))))))
+        (scalpello-mestica-plan--read-as/match1488 s_22 s_23 s_24 d_25 (funcall s_22 d_25))))))
 
 (defun scalpello-mestica-plan-each (a_26)
   (cond
@@ -138,19 +138,19 @@
     ((and (consp a_150) (eq (car a_150) 'trace)) (let* ((s_152 (nth 1 a_150))) s_152))
     (t (error "bottega: Trace.outcome has no case for these arguments"))))
 
-(defun scalpello-mestica-plan--worded/match1457 (_a_155 _a_156 a_157)
+(defun scalpello-mestica-plan--worded/match1443 (_a_155 _a_156 a_157)
   (cond
     ((and (consp a_157) (eq (car a_157) 'text))
       (let* ((s_160 (nth 1 a_157))) (list 'ret s_160)))
     (t (list 'fail "an answer in words was expected"))))
 
-(defun scalpello-mestica-plan--read-as/match1502 (_a_164 a_165 _a_166 _a_167 a_168)
+(defun scalpello-mestica-plan--read-as/match1488 (_a_164 a_165 _a_166 _a_167 a_168)
   (cond
     ((null a_168)
       (let* ((s_171 a_165))
         (list 'fail (scalpello-mestica-plan--concat "the answer is not " s_171))))
     ((consp a_168) (let* ((s_179 (car a_168))) (list 'ret s_179)))
-    (t (error "bottega: read-as/match1502 has no case for these arguments"))))
+    (t (error "bottega: read-as/match1488 has no case for these arguments"))))
 
 (defun scalpello-mestica-plan--concat (a b) (concat a b))
 

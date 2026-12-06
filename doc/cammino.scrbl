@@ -62,8 +62,6 @@ E ci sono domande che è presto per decidere.
        meow (@secref["D1"]).}
  @item{Il menu dell'arpione deve mostrare anche i posti vuoti, come
        harpoon?}
- @item{Il quaderno di bottega dovrebbe richiedere le librerie più usate
-       (@tt{bottega/lib/paths}…) già nella prima riga?}
  @item{Ha senso un daemon anche per la finestra @tt{shell}, cioè
        @tt{eshell} o @tt{vterm} al posto della shell di tmux? Per ora no:
        tmux gestisce, Emacs scrive.}
