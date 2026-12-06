@@ -10,10 +10,10 @@
 ;;   lists them, you pick one, it starts in a compilation buffer where
 ;;   M-g n and M-g p jump from one error to the next.
 ;;
-;; - It gives you a notebook: one Racket file per project, outside the
+;; - It gives you a notebook: one file per project, outside the
 ;;   repository, where to type the examples instead of only reading
-;;   them, as garzoncello asks.  With racket-mode, C-c C-k runs it and
-;;   opens the prompt.
+;;   them, as garzoncello asks.  In Racket, C-c C-k runs it and opens
+;;   the prompt; in bottega, `bottega-mode' checks it at every pause.
 ;;
 ;; For beginners -- what reading this file teaches:
 ;;
@@ -51,26 +51,25 @@
                ("check from scratch"    "nix flake check")
                ("Racket prompt"         "racket" tmux)))
     (bottega
-     :marker "bottega/core/kernel.rkt"
+     :marker "lisp/bottega-check.el"
      :lang "bottega"
-     :recipes (("check this module"     "raco make -v %f")
-               ("language tests"        "raco test tests/ ocra/main.rkt")
-               ("check from scratch"    "nix flake check")
-               ("Racket prompt"         "racket" tmux)))
+     :recipes (("check this module"     "make check M=%f")
+               ("language tests"        "make test")
+               ("the site"              "make site")
+               ("check from scratch"    "nix flake check")))
     (scalpello
      :marker "lisp/scalpello-base.el"
      :lang "racket/base"
      :recipes (("test"                      "make test")
                ("the site"                  "nix build .#site")
-               ("regenerate Ocra's colours" "nix run .#ocra > lisp/scalpello-ocra-colors.eld")
                ("redraw the logo"           "make logo")
-               ("recompile the cores"       "nix run .#core")
+               ("check the cores"           "make core")
                ("check from scratch"        "nix flake check"))))
   "The workshops the bench can recognize.
 Each entry is (NAME :marker FILE :lang LANG :recipes RECIPES).
 
 :marker  a file found only in that project, relative to its root.
-:lang    the #lang of the notebook.
+:lang    the #lang of the notebook, or bottega for a bottega module.
 :recipes lists (NAME COMMAND [WHERE]).  In COMMAND, %f becomes the
          buffer's file, relative to the root.  WHERE is `compile' (the
          default: a compilation buffer) or `tmux' (a tmux window, for
@@ -163,19 +162,26 @@ ENVIRONMENT is a list of \"VAR=value\", like `process-environment'."
 
 ;;;###autoload
 (defun scalpello-bench-notebook ()
-  "Open the notebook of the current workshop: a Racket file outside the repository."
+  "Open the notebook of the current workshop: a file outside the repository.
+A Racket file, or a bottega module when the workshop's :lang is bottega."
   (interactive)
   (let* ((entry (scalpello-bench-workshop))
          (name (if entry (symbol-name (car entry)) "general"))
          (lang (or (plist-get (cdr entry) :lang) "racket/base"))
-         (file (expand-file-name (concat name ".rkt") scalpello-bench-notebooks)))
+         (bottega (equal lang "bottega"))
+         (file (expand-file-name (concat name (if bottega ".bot" ".rkt")) scalpello-bench-notebooks)))
     (make-directory scalpello-bench-notebooks t)
     (unless (file-exists-p file)
       (with-temp-file file
-        (insert "#lang " lang "\n"
-                ";; Notebook of " name ": the examples get typed here.\n"
-                ";; C-c C-k runs the file and opens the prompt; C-x C-e evaluates\n"
-                ";; the expression before the cursor.\n\n")))
+        (if bottega
+            (insert ";;; " name ".bot  -*- mode: bottega -*-\n"
+                    ";; Notebook of " name ": the examples get typed here.\n"
+                    ";; It is checked at every pause: errors and TODO goals appear\n"
+                    ";; where they are, the type of a declaration in the echo area.\n\n")
+          (insert "#lang " lang "\n"
+                  ";; Notebook of " name ": the examples get typed here.\n"
+                  ";; C-c C-k runs the file and opens the prompt; C-x C-e evaluates\n"
+                  ";; the expression before the cursor.\n\n"))))
     (find-file file)
     (goto-char (point-max))))
 

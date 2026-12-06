@@ -2,8 +2,8 @@
 
 ;;; Commentary:
 ;; Ocra is the visual system of avit-io: it lives in bottega
-;; (ocra/main.rkt), and from there come the colours for the site, Neovim,
-;; tmux, the terminals.  This module makes two Emacs themes out of it:
+;; (bottega-ocra.el), and from there come the colours for the site,
+;; Neovim, tmux, the terminals.  This module makes two Emacs themes out of it:
 ;; `ocra' (light) and `ocra-scura' (dark), named as Ocra names them.
 ;;
 ;; The idea of Ocra is that code is coloured by what the evaluator does
@@ -21,7 +21,7 @@
 ;; - A theme is a named set of face settings.  It is turned on with
 ;;   `enable-theme' and off with `disable-theme'.
 ;; - Here the colours are not written in the code: they are read from a
-;;   data file (scalpello-ocra-colors.eld) with `read'.  In Lisp a data
+;;   data file of bottega (bottega-ocra.eld) with `read'.  In Lisp a data
 ;;   file and a code file have the same shape: lists.  It is the "code is
 ;;   data" of garzoncello's chapter 6, seen from the other side.
 ;; - The table `scalpello-ocra-faces' is data in its turn, and a function
@@ -33,21 +33,19 @@
 
 ;;; Code:
 
-;;;; The colours: a data file next to this one
-
-(defconst scalpello-ocra--directory
-  ;; `load-file-name' is the file Emacs is loading right now: this one.
-  ;; So we find the data next to the code, wherever that is.
-  (file-name-directory (or load-file-name buffer-file-name))
-  "Directory of this module.")
+;;;; The colours: a data file of bottega
 
 (defun scalpello-ocra-read (&optional file)
   "Read the palette of Ocra from FILE and return a list.
-Each element is (NAME LIGHT DARK), for instance (ink \"#15130f\" \"#efe0b4\")."
+FILE is bottega's bottega-ocra.eld if not given.  Each element is
+\(NAME LIGHT DARK USAGE), for instance (ink \"#15130f\" \"#efe0b4\" \"Text…\")."
   (with-temp-buffer
     ;; A temporary buffer: filled with the file, read, gone.
     (insert-file-contents
-     (or file (expand-file-name "scalpello-ocra-colors.eld" scalpello-ocra--directory)))
+     ;; `locate-library' finds a file on the `load-path', as `require'
+     ;; would: bottega's lisp/ is there, and the palette is beside it.
+     (or file (expand-file-name "bottega-ocra.eld"
+                                (file-name-directory (locate-library "bottega-ocra")))))
     ;; `read' turns the text into a Lisp list: the same reader Emacs uses
     ;; for code.
     (read (current-buffer))))

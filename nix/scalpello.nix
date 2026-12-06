@@ -7,7 +7,7 @@
 #   bin/scalpello-sessionizer  → with fzf and this emacsclient on the PATH
 #   bin/scalpello-mcp          → joins an agent to the applications of a running Emacs
 #   share/scalpello/           → early-init.el, init.el, lisp/, tmux/
-#   share/scalpello/tmux/ocra.conf → the colours of Ocra for tmux, from bottega
+#   share/scalpello/tmux/ocra.conf → the colours of Ocra for tmux, from bottega (bottega-ocra.el)
 #
 # The configuration is in the Nix store (read-only): the state goes to
 # $XDG_STATE_HOME/scalpello, as set in early-init.el.
@@ -21,7 +21,6 @@
 , direnv
 , scalpello-sessionizer
 , scalpello-mcp
-, ocra # path of ocra/main.rkt, from bottega
 , bottega # bottega, compiled (flake.nix): lisp/ checks and compiles the modules, bottega/lib/ is their library
 , requiring # the files of lisp/ that bring in a module in bottega (bottega-require)
 }:
@@ -56,7 +55,7 @@ stdenvNoCC.mkDerivation {
     fileset = lib.fileset.unions [ ../early-init.el ../init.el ../lisp ../tmux ../sdk ../mestica ../affresco ../core ../tavole ];
   };
 
-  nativeBuildInputs = [ makeWrapper racket emacs ];
+  nativeBuildInputs = [ makeWrapper emacs ];
 
   # The files that bring in the modules in bottega are compiled here: bottega's kernel checks every
   # proof, and a broken one stops the build at its line. Compiled, they load without bottega.
@@ -80,10 +79,11 @@ stdenvNoCC.mkDerivation {
     cp -r ${bottega}/bottega/lib $config/bottega/bottega/
 
     export HOME=$TMPDIR
-    racket ${ocra} tmux > $config/tmux/ocra.conf
-    racket ${ocra} tmux-light > $config/tmux/ocra-light.conf
+    emacs --batch -Q -L ${bottega}/lisp -l bottega-ocra -f bottega-ocra-batch tmux > $config/tmux/ocra.conf
+    emacs --batch -Q -L ${bottega}/lisp -l bottega-ocra -f bottega-ocra-batch tmux-light > $config/tmux/ocra-light.conf
 
-    # Racket stays on the PATH: racket-mode needs `racket' for the prompt and the checking.
+    # Racket is on the PATH for racket-mode, which needs `racket' for the prompt and the checking:
+    # Scalpello itself does not.
     makeWrapper ${emacsWithPackages}/bin/emacs $out/bin/emacs \
       --add-flags "--init-directory=$config" \
       --suffix PATH : "${lib.makeBinPath [ racket ripgrep direnv ]}" \

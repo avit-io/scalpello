@@ -2,9 +2,10 @@
   description = "Scalpello: a pre-configured Emacs, the workbench of garzoncello and bottega";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-  # From bottega we need Ocra (ocra/main.rkt: the colours of the theme, of tmux and of the site) and
-  # bottega itself, in Emacs Lisp (lisp/: the kernel and the backend that bottega-require runs on the
-  # modules of sdk/, mestica/, affresco/ and core/). As source, without evaluating its flake.
+  # From bottega we need bottega itself, in Emacs Lisp (lisp/: the kernel and the backend that
+  # bottega-require runs on the modules of sdk/, mestica/, affresco/, core/ and tavole/), and Ocra
+  # (lisp/bottega-ocra.el: the colours of the theme, of tmux and of the site). As source, without
+  # evaluating its flake.
   inputs.bottega = { url = "github:avit-io/bottega/toelisp"; flake = false; };
 
   outputs = { self, nixpkgs, bottega }:
@@ -12,7 +13,6 @@
       # ponytail: x86_64-linux only, like bottega and garzoncello; genAttrs over systems when needed.
       system = "x86_64-linux";
       pkgs = import nixpkgs { inherit system; overlays = [ self.overlays.default ]; };
-      ocra = "${bottega}/ocra/main.rkt";
       # The files that bring the modules in bottega into Emacs Lisp, one line each (bottega-require):
       # what Emacs offers (sdk/), what was worked from it (mestica/), the shape of an application
       # (affresco/), and what Scalpello writes with them (core/). Compiling them checks the modules.
@@ -38,9 +38,9 @@
         '';
         scalpello-sessionizer = final.callPackage ./nix/sessionizer.nix { };
         scalpello-mcp = final.callPackage ./nix/mcp.nix { };
-        scalpello = final.callPackage ./nix/scalpello.nix { emacs = final.emacs-nox; bottega = final.scalpello-bottega; inherit ocra requiring; };
-        scalpello-gui = final.callPackage ./nix/scalpello.nix { emacs = final.emacs; bottega = final.scalpello-bottega; inherit ocra requiring; };
-        scalpello-site = final.callPackage ./nix/site.nix { bottega = final.scalpello-bottega; inherit ocra; };
+        scalpello = final.callPackage ./nix/scalpello.nix { emacs = final.emacs-nox; bottega = final.scalpello-bottega; inherit requiring; };
+        scalpello-gui = final.callPackage ./nix/scalpello.nix { emacs = final.emacs; bottega = final.scalpello-bottega; inherit requiring; };
+        scalpello-site = final.callPackage ./nix/site.nix { bottega = final.scalpello-bottega; };
       };
 
       packages.${system} = {
@@ -51,16 +51,9 @@
 
       # nix run github:avit-io/scalpello              → Emacs in the terminal
       # nix run github:avit-io/scalpello#sessionizer  → pick a project
-      # nix run .#ocra > lisp/scalpello-ocra-colors.eld → regenerate the colours from Ocra
       apps.${system} = {
         default = { type = "app"; program = "${pkgs.scalpello}/bin/scalpello"; };
         sessionizer = { type = "app"; program = "${pkgs.scalpello}/bin/scalpello-sessionizer"; };
-        ocra = {
-          type = "app";
-          program = toString (pkgs.writeShellScript "scalpello-ocra" ''
-            exec ${pkgs.racket}/bin/racket ${./tools/ocra-emacs.rkt} ${ocra}
-          '');
-        };
       };
 
       checks.${system} = {
@@ -80,15 +73,6 @@
           export HOME=$TMPDIR
           emacs --batch -Q -L $src/lisp -L $src/roundtrip -L ${pkgs.scalpello-bottega}/lisp -l $src/test/scalpello-test.el \
             -f ert-run-tests-batch-and-exit
-          touch $out
-        '';
-
-        # The colours in the repository are Ocra's: if bottega changes them, this fails until
-        # `nix run .#ocra > lisp/scalpello-ocra-colors.eld` is run.
-        ocra = pkgs.runCommand "scalpello-ocra-aligned" { nativeBuildInputs = [ pkgs.racket ]; } ''
-          export HOME=$TMPDIR
-          racket ${./tools/ocra-emacs.rkt} ${ocra} > generated.eld
-          diff -u ${./lisp/scalpello-ocra-colors.eld} generated.eld
           touch $out
         '';
 
@@ -127,7 +111,6 @@
           # checks the proofs and the same backend compiles them. To try a bottega being changed
           # alongside: make core BOTTEGA=../bottega.
           BOTTEGA = "${pkgs.scalpello-bottega}";
-          OCRA = ocra;
         };
         # The loops on real clusters (roundtrip/roundtrip.sh, roundtrip/limes.sh): kind, kubectl,
         # and an Emacs to run the steps.

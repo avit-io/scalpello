@@ -3,11 +3,12 @@
 ;;; Commentary:
 ;; Large, mature tools: they are used, not rewritten.
 ;;
-;; Racket has a special place, being the language of garzoncello and of
-;; bottega: racket-mode brings a real prompt (REPL) and `racket-xp-mode',
-;; which checks the file as you write.  For a `#lang bottega' module,
-;; checking means compiling, and compiling means type checking: bottega's
-;; errors show up in the buffer.
+;; Two languages have a special place.  Racket is the language of
+;; garzoncello: racket-mode brings a real prompt (REPL) and
+;; `racket-xp-mode', which checks the file as you write.  bottega is the
+;; language Scalpello's own pieces are written in, and it lives in Emacs:
+;; a .bot file opens in `bottega-mode', which checks the module at every
+;; pause and shows errors and TODO goals where they are.
 ;;
 ;; The tools of a project (LSP servers, Racket with the right collections)
 ;; come from the project's devShell: envrc reads them from direnv for each
@@ -30,7 +31,16 @@
 (use-package envrc
   :hook (after-init . envrc-global-mode))
 
-;;;; Racket: garzoncello and bottega
+;;;; bottega: the modules of Scalpello, and of the tavole
+
+;; bottega is on the `load-path' (scalpello-base), but its autoloads may
+;; not be loaded: these two lines are what they would say.  `autoload'
+;; names a function and the file that defines it, which is loaded the
+;; first time the function is called.
+(autoload 'bottega-mode "bottega" "A module of bottega." t)
+(add-to-list 'auto-mode-alist '("\\.bot\\'" . bottega-mode))
+
+;;;; Racket: garzoncello
 
 (use-package racket-mode
   :mode ("\\.rkt\\'" . racket-mode)

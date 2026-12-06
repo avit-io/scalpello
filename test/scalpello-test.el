@@ -191,15 +191,15 @@ Inside BODY, `root' is the directory and the files a.el b.el c.el exist."
 
 (defconst scalpello-test--workshops
   '((garzoncello :marker "libro/garzoncello.scrbl")
-    (bottega     :marker "bottega/core/kernel.rkt")))
+    (bottega     :marker "lisp/bottega-check.el")))
 
 (ert-deftest scalpello-bench-recognizes-the-workshop ()
   (let ((root (file-name-as-directory (make-temp-file "bench-" t))))
     (unwind-protect
         (progn
           (should-not (scalpello-bench--recognize root scalpello-test--workshops))
-          (make-directory (expand-file-name "bottega/core" root) t)
-          (write-region "" nil (expand-file-name "bottega/core/kernel.rkt" root))
+          (make-directory (expand-file-name "lisp" root) t)
+          (write-region "" nil (expand-file-name "lisp/bottega-check.el" root))
           (should (eq (car (scalpello-bench--recognize root scalpello-test--workshops))
                       'bottega)))
       (delete-directory root t))))
@@ -207,13 +207,13 @@ Inside BODY, `root' is the directory and the files a.el b.el c.el exist."
 (ert-deftest scalpello-bench-command ()
   (should (equal (scalpello-bench--command '("t" "make test") nil "/p/")
                  "make test"))
-  (should (equal (scalpello-bench--command '("c" "raco make -v %f") "/p/book/a b.rkt" "/p/")
-                 "raco make -v book/a\\ b.rkt"))
-  (should-error (scalpello-bench--command '("c" "raco make %f") nil "/p/")
+  (should (equal (scalpello-bench--command '("c" "make check M=%f") "/p/book/a b.bot" "/p/")
+                 "make check M=book/a\\ b.bot"))
+  (should-error (scalpello-bench--command '("c" "make check M=%f") nil "/p/")
                 :type 'user-error)
-  (should (equal (scalpello-bench--command '("t" "raco test tests/") nil "/p/"
+  (should (equal (scalpello-bench--command '("t" "make test") nil "/p/"
                                            "nix develop --command sh -c %s")
-                 "nix develop --command sh -c raco\\ test\\ tests/")))
+                 "nix develop --command sh -c make\\ test")))
 
 (ert-deftest scalpello-bench-needs-nix ()
   (let ((root (file-name-as-directory (make-temp-file "bench-" t))))

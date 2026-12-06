@@ -33,8 +33,9 @@ source-file ~/.nix-profile/share/scalpello/tmux/scalpello.conf
 source-file ~/.nix-profile/share/scalpello/tmux/ocra.conf
 ```
 
-Tutto quello da cui dipende è fissato in `flake.lock`: nixpkgs (Emacs e i suoi pacchetti, Racket, Go,
-kind) e bottega, che controlla e compila i moduli. Si aggiorna di proposito, con `nix flake update`,
+Tutto quello da cui dipende è fissato in `flake.lock`: nixpkgs (Emacs e i suoi pacchetti, Go, kind,
+Racket per il sito e per racket-mode) e bottega, che controlla e compila i moduli e dà i colori di
+Ocra. Si aggiorna di proposito, con `nix flake update`,
 e `nix flake check` dice se regge ancora; le azioni di GitHub sono fissate al commit.
 
 Senza Nix si clona il repository in `~/.config/emacs`: i pacchetti arrivano da ELPA e MELPA al primo
@@ -53,7 +54,7 @@ mostra da sé che cosa contiene.
 | `prefix f`, `C-z f` | il sessionizer: un progetto, una sessione, un daemon di Emacs |
 | `C-z p f`, `C-z p s` | trovare un file, cercare nel progetto |
 | `C-z a`, `C-z e`, `M-1`…`M-4` | l'arpione: fissare un file, vedere l'elenco, saltarci |
-| `C-z r`, `C-z q` | il banco: le ricette del progetto, il quaderno di Racket |
+| `C-z r`, `C-z q` | il banco: le ricette del progetto, il quaderno (Racket per garzoncello, un modulo `.bot` per bottega) |
 | `C-z o` | Ocra chiara o scura |
 | `C-z SPC i`, `C-z SPC w`, `C-z SPC m` | le tavole: le issue; Limes, va tutto bene e se no dove fa male (da Prometheus); la posta |
 | `C-z k` | le opere su tutti i cluster: che cosa è dichiarato in git, che cosa si osserva |
@@ -75,7 +76,7 @@ mostra da sé che cosa contiene.
 | `affresco/` | la forma di un'applicazione e della sua pagina, alla maniera di Elm |
 | `core/` | ciò che Scalpello ci scrive sopra, con le sue prove: l'arpione, i comandi, le issue, le opere sui cluster |
 | `roundtrip/` | il giro intero su due cluster kind: dichiarare in git, sincronizzare, osservare, cambiare |
-| `tools/` | i colori presi da Ocra, e il logo, disegnato a puntini |
+| `tools/` | il logo, disegnato a puntini (`make logo`) |
 | `nix/`, `flake.nix` | il pacchetto, il sito, i controlli |
 
 ## Il cuore, in bottega

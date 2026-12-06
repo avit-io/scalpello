@@ -1,14 +1,12 @@
 # Commands for working on the repository without Nix. With Nix: `nix flake check`.
 
 EMACS  ?= emacs
-RACKET ?= racket
+# Racket, for the site only (Scribble)
 RACO   ?= raco
 # bottega, which checks the modules written in it (sdk/, mestica/, affresco/, core/) and compiles
 # them to Emacs Lisp, from Emacs Lisp: its lisp/ goes on the load-path. In nix develop it is the one
 # of flake.lock; without Nix, a clone alongside, at the revision flake.lock names.
 BOTTEGA ?= ../bottega
-# Ocra, from that bottega: the site takes its colours; without it, Scribble's style.
-OCRA   ?= $(BOTTEGA)/ocra/main.rkt
 
 # The files that bring the modules written in bottega into Emacs Lisp, one line each
 # (bottega-require): compiling them checks the modules (make core).
@@ -53,17 +51,14 @@ compile: $(BOTTEGA_ELC)
 # The site; every Emacs Lisp example is evaluated while it is built.
 site: $(BOTTEGA_ELC)
 	mkdir -p _build
-	if [ -f $(OCRA) ]; then $(RACKET) $(OCRA) css > _build/ocra.css; else : > _build/ocra.css; fi
+	$(EMACS) --batch -Q -L $(BOTTEGA)/lisp -l bottega-ocra -f bottega-ocra-batch css > _build/ocra.css
 	BOTTEGA=$(abspath $(BOTTEGA)) $(RACO) scribble --htmls ++style _build/ocra.css ++style doc/style.css \
 	  --dest _build doc/scalpello.scrbl
 	@echo "Open _build/scalpello/index.html"
 
 logo:
-	$(RACKET) tools/logo.rkt > logo.svg
-	$(RACKET) tools/logo.rkt page > doc/logo.svg
-
-ocra:
-	$(RACKET) tools/ocra-emacs.rkt $(OCRA) > lisp/scalpello-ocra-colors.eld
+	$(EMACS) --batch -Q -l tools/logo.el > logo.svg
+	$(EMACS) --batch -Q -l tools/logo.el page > doc/logo.svg
 
 # Every module in bottega: the kernel checks its proofs while the file that requires it compiles.
 #   sdk/NAME.bot       ← lisp/scalpello-sdk-NAME.el

@@ -169,7 +169,7 @@ init.el         ordina i moduli
  (list @tt{look} "tema, riga di stato, numeri di riga" @elem{@tt{ocra}})
  (list @tt{search} "completamento, progetto, dired" "vertico, orderless, marginalia, consult")
  (list @tt{code} "Racket, LSP, tree-sitter, git, l'ambiente del progetto" "racket-mode, eglot, envrc, magit e altri")
- (list @tt{ocra} "i colori di Ocra come temi di Emacs" @elem{il file @tt{scalpello-ocra-colors.eld}})
+ (list @tt{ocra} "i colori di Ocra come temi di Emacs" @elem{la tavolozza di bottega, @tt{bottega-ocra.eld}})
  (list @tt{harpoon-core} @elem{il cuore dell'arpione, scritto e dimostrato in bottega (@secref["cuore"])} "nulla: è compilato da bottega")
  (list @tt{harpoon} "pochi file per progetto, e i salti" @elem{project.el, @tt{harpoon-core}})
  (list @tt{sdk-…} @elem{ciò che Emacs offre, detto con i tipi di bottega: i dati di Lisp, posizioni, luoghi e modifiche, il buffer finto, i tasti (@secref["comando"])} "nulla: sono compilati da bottega")
@@ -237,8 +237,8 @@ dentro bottega. Ciò che riguarda tmux va nel modulo omonimo o in
 
 Il flake consegna un Emacs già configurato. Come bottega e garzoncello
 segue @tt{nixos-26.05} e per ora pensa soltanto a @tt{x86_64-linux}. Da
-bottega prende un file solo, @tt{ocra/main.rkt}, come sorgente, senza
-valutarne il flake.
+bottega prende il sorgente, senza valutarne il flake: il suo Emacs Lisp
+(il kernel, il backend, Ocra) e la sua libreria.
 
 Il punto delicato è una catena di wrapper. Quando il sessionizer lancia
 @tt{emacsclient -a ''} e il daemon non c'è ancora, emacsclient cerca un
@@ -250,7 +250,7 @@ Emacs installato sulla macchina.
 scalpello-sessionizer   PATH += bin/ di scalpello, fzf
   └─ emacsclient -s NOME -t -a '' .     PATH += bin/ di scalpello
        └─ emacs --daemon=NOME           wrapper: --init-directory=share/scalpello
-            │                           PATH += racket, ripgrep, direnv
+            │                           PATH += racket (per racket-mode), ripgrep, direnv
             └─ Emacs + pacchetti + grammatiche (emacs.pkgs.withPackages)
 }|
 
@@ -259,15 +259,15 @@ scalpello-sessionizer   PATH += bin/ di scalpello, fzf
  (list @tt{packages.scalpello-gui} "lo stesso con l'Emacs grafico")
  (list @tt{packages.scalpello-sessionizer} "il solo sessionizer")
  (list @tt{packages.site} "questo sito, nei colori di Ocra")
- (list @tt{apps.ocra} @elem{rigenera @tt{lisp/scalpello-ocra-colors.eld} da bottega})
  (list @tt{overlays.default} "tutto quanto sopra, per NixOS o home-manager")
- (list @tt{checks} "i test di Lisp e di Go, l'accordo con Ocra, il sito")
+ (list @tt{checks} "i test di Lisp e di Go, i nuclei controllati dal kernel, il sito")
  (list @tt{devShells.default} "Go, Racket, tmux, fzf e ripgrep, per lavorare sul repository")]
 
 Senza Nix la stessa configurazione funziona clonando il repository in
 @tt{~/.config/emacs}. @tt{scalpello-base} se ne accorge, perché i
-pacchetti non sono già nel @tt{load-path}, e li scarica con package.el. I
-colori di Ocra sono già nel repository, e per vederli non serve Racket.
+pacchetti non sono già nel @tt{load-path}, e li scarica con package.el;
+bottega, con i colori di Ocra, viene da un suo clone accanto o da git.
+Racket non serve: solo racket-mode lo usa, per chi scrive in Racket.
 
 I server LSP e il Racket con le collezioni di un progetto non fanno parte
 del pacchetto: li porta il devShell di ciascun progetto, letto da envrc.

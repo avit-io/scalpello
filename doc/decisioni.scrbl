@@ -131,26 +131,26 @@ alla luce degli attriti annotati nel frattempo.
  #:context @elem{Ocra, in bottega, genera già i colori per il sito, Neovim,
    tmux e i terminali. Un tema di Emacs scritto a mano se ne
    allontanerebbe al primo cambiamento.}
- #:choice @elem{@tt{tools/ocra-emacs.rkt} legge la tavolozza da
-   @tt{ocra/main.rkt} e la scrive come lista Lisp nel repo; una tabella in
-   @tt{scalpello-ocra} dice quale ruolo colora quale face, sullo stampo di
-   @tt{nvim-groups}. Il flake controlla che il file sia allineato.}
+ #:choice @elem{Scalpello legge la tavolozza di bottega,
+   @tt{bottega-ocra.eld}, con @tt{read}; una tabella in @tt{scalpello-ocra}
+   dice quale ruolo colora quale face, sullo stampo di @tt{nvim-groups}.
+   Fino a @secref["D28"] un programma Racket la copiava nel repository, e
+   il flake controllava che la copia fosse allineata.}
  #:alternatives @elem{@bold{Un tema scritto a mano}: deriva.
-   @bold{Generare il tema intero in Racket}: si perderebbe la tabella
-   leggibile in Lisp, che è anche un esercizio. @bold{Leggere Ocra a ogni
-   avvio}: Emacs dipenderebbe da Racket e da bottega per partire.}
- #:consequences @elem{Un file generato nel repo. Quando Ocra avrà
-   un'uscita @tt{emacs} sua, @tt{tools/ocra-emacs.rkt} sparisce.}]
+   @bold{Generare il tema intero in bottega}: si perderebbe la tabella
+   leggibile in Lisp, che è anche un esercizio.}
+ #:consequences @elem{Emacs legge un file di bottega all'avvio: bottega
+   c'è comunque, perché i pezzi di Scalpello sono scritti in bottega.}]
 
 @decision[#:number 10
  #:title "Racket con racket-mode, non con LSP"
  #:status "accettata"
- #:context @elem{Racket è la lingua di garzoncello e di bottega. Si può
+ #:context @elem{Racket è la lingua di garzoncello (e lo era di bottega,
+   fino a @secref["D26"]). Si può
    usare tramite eglot e racket-langserver, oppure con racket-mode.}
  #:choice @elem{racket-mode con @tt{racket-xp-mode}: un prompt vero
    (@key{C-c C-k}), analisi del file mentre si scrive, e gli errori di
-   compilazione, che per @tt{#lang bottega} sono errori di tipo, al loro
-   posto. Gli Scribble in @tt{racket-hash-lang-mode}.}
+   compilazione al loro posto. Gli Scribble in @tt{racket-hash-lang-mode}.}
  #:alternatives @elem{@bold{eglot + racket-langserver}: un server in più
    da installare, e niente prompt.}
  #:consequences @elem{Racket deve essere nel @tt{PATH}: il wrapper del
@@ -541,7 +541,8 @@ alla luce degli attriti annotati nel frattempo.
    due linguaggi per un pezzo solo, e un passo a mano tra il cartone e il
    muro. @bold{Generare i file con Emacs invece che con Racket}: toglie
    Racket dalla catena, non i file.}
- #:consequences @elem{Racket resta per Ocra e per questo sito. Il pacchetto
+ #:consequences @elem{Racket restava per Ocra e per questo sito; poi solo
+   per il sito (@secref["D28"]). Il pacchetto
    di Nix compila i file dei moduli mentre si costruisce: una prova rotta
    ferma il build, alla sua riga. In un clone senza Nix serve bottega
    accanto, o package.el lo prende; la prima partenza controlla ciò che
@@ -577,3 +578,26 @@ alla luce degli attriti annotati nel frattempo.
    prima tavola, @tt{tavole/notes}, è scritta come la scriverebbe chiunque.
    Una tavola nuova si controlla la prima volta che si appende, e poi non
    più finché non cambia.}]
+
+@decision[#:number 28
+ #:title "Fuori da Racket, tranne Scribble"
+ #:status "provvisoria"
+ #:context @elem{Con bottega in Emacs Lisp (D26) e le applicazioni come
+   tavole (D27), Racket restava in tre posti: l'implementazione di bottega
+   che non si usava più, Ocra (i colori, scritti in Racket e copiati qui da
+   un programma Racket) e i due loghi a puntini.}
+ #:choice @elem{Tutto in Emacs Lisp, tranne i siti. bottega lascia la sua
+   implementazione Racket: i moduli, il libro e i test sono suoi in Emacs
+   (@tt{make test}). Ocra diventa @tt{bottega-ocra.el}, con la tavolozza
+   come dato, @tt{bottega-ocra.eld}, che Scalpello legge senza copiarla; le
+   sue uscite sono quelle di prima, byte per byte. I loghi si disegnano con
+   @tt{tools/logo.el}, con il generatore di Racket (MRG32k3a) partito dallo
+   stesso seme: gli stessi puntini. Scribble resta, per questo sito e per
+   quello di bottega: Racket costruisce le pagine, Emacs controlla e calcola
+   ciò che mostrano.}
+ #:alternatives @elem{@bold{Rifare i siti, per esempio in org}: possibile,
+   ma i siti funzionano, e non è il momento. @bold{Tenere l'implementazione
+   Racket accanto}: due nuclei da tenere uguali, per niente.}
+ #:consequences @elem{Il pacchetto non ha più bisogno di Racket per
+   costruirsi; lo mette nel @tt{PATH} solo per racket-mode, per chi scrive
+   in Racket. Il devShell lo tiene, per il sito.}]

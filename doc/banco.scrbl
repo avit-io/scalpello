@@ -34,20 +34,20 @@ ricette e lancia quella scelta in un buffer di compilazione, dove
 
 @headed-table['("Bottega" "Segno" "Ricette")
  (list "garzoncello" @tt{libro/garzoncello.scrbl} "costruire il libro, verificare da zero, il prompt di Racket")
- (list "bottega" @tt{bottega/core/kernel.rkt} "controllare il modulo aperto, i test del linguaggio, verificare da zero, il prompt")
- (list "scalpello" @tt{lisp/scalpello-base.el} "i test, il sito, rigenerare i colori di Ocra, ridisegnare il logo, verificare da zero")]
+ (list "bottega" @tt{lisp/bottega-check.el} "controllare il modulo aperto, i test del linguaggio, il sito, verificare da zero")
+ (list "scalpello" @tt{lisp/scalpello-base.el} "i test, il sito, ridisegnare il logo, controllare i nuclei, verificare da zero")]
 
 Le ricette sono stringhe, e dove compare @tt{%f} il banco mette il file su
 cui si sta lavorando, scritto a partire dalla radice. Se il progetto ha un
 @tt{flake.nix} e l'ambiente di Nix non è già caricato, la ricetta viene
-eseguita dentro @tt{nix develop}: in bottega è necessario, perché è il suo
-devShell a dire a Racket dove trovare la collezione @tt{bottega}.
+eseguita dentro @tt{nix develop}, con gli strumenti che il progetto
+dichiara.
 
 @elisp|{
-(scalpello-bench--command '("controlla" "raco make -v %f")
-                          "/progetti/bottega/book/03-functions.rkt"
+(scalpello-bench--command '("controlla" "make check M=%f")
+                          "/progetti/bottega/book/03-functions.bot"
                           "/progetti/bottega/")
-(scalpello-bench--command '("test" "raco test tests/") nil "/progetti/bottega/"
+(scalpello-bench--command '("test" "make test") nil "/progetti/bottega/"
                           scalpello-bench-wrap)}|
 
 Le ricette che vogliono un dialogo, come il prompt di Racket, si aprono in
@@ -67,35 +67,42 @@ dire aggiungere una lista, e nient'altro:
 
 Garzoncello chiede una cosa sola a chi lo legge: di scrivere gli esempi
 invece di guardarli. @key{C-z q} apre il quaderno della bottega in cui
-ci si trova, un file di Racket che sta fuori dal repository, sotto
-@tt{$XDG_STATE_HOME/scalpello/notebooks/}, e comincia con il @tt{#lang}
-giusto: @tt{racket/base} per garzoncello, @tt{bottega} per bottega. Con
-racket-mode, @key{C-c C-k} esegue tutto il file e apre il prompt, mentre
-@key{C-x C-e} valuta soltanto l'espressione che precede il cursore. Il
-quaderno resta da un giorno all'altro, come un quaderno vero.
+ci si trova, un file che sta fuori dal repository, sotto
+@tt{$XDG_STATE_HOME/scalpello/notebooks/}. Per garzoncello è un file di
+Racket con @tt{#lang racket/base}: con racket-mode, @key{C-c C-k} esegue
+tutto il file e apre il prompt, mentre @key{C-x C-e} valuta soltanto
+l'espressione che precede il cursore. Per bottega è un modulo @tt{.bot}:
+@tt{bottega-mode} lo controlla a ogni pausa, e un @tt{TODO} mostra che
+cosa si ha e che cosa manca. Il quaderno resta da un giorno all'altro,
+come un quaderno vero.
 
 @section{Racket e bottega dentro Emacs}
 
 racket-mode porta con sé un prompt e @tt{racket-xp-mode}, che studia il
 file mentre lo si scrive: tira frecce fra le definizioni e i loro usi,
 segnala i nomi che non sono legati a niente, mostra gli errori di
-compilazione al loro posto. Per un modulo @tt{#lang bottega} compilare
-vuol dire controllare i tipi, e così gli errori di bottega compaiono nel
-buffer, alla riga in cui sono.
+compilazione al loro posto.
 
-Perché Racket trovi la collezione @tt{bottega}, envrc carica per ogni
-buffer l'ambiente del devShell del progetto, che imposta @tt{PLTCOLLECTS}.
+bottega vive in Emacs: il kernel, il controllo e il backend sono Emacs
+Lisp, e Scalpello lo porta con sé. Un file @tt{.bot} si apre in
+@tt{bottega-mode}, che controlla il modulo a ogni pausa, salvato o no: gli
+errori e i @tt{TODO}, con le ipotesi e l'obiettivo, compaiono in flymake
+alla riga e alla colonna in cui sono, e il tipo della dichiarazione sotto
+il cursore compare in basso.
+
+Gli strumenti di un progetto, come le collezioni di Racket o i server
+LSP, vengono dal devShell del progetto: envrc lo carica per ogni buffer.
 Serve soltanto un file @tt{.envrc} con la riga @tt{use flake} nella radice
 e, una volta, un @tt{direnv allow}.
 
 @section{I colori, da Ocra a Emacs}
 
 Ocra è la fonte unica, e Scalpello non ne ricopia i colori a mano: li
-legge. Un piccolo programma Racket, @tt{tools/ocra-emacs.rkt}, chiede a
-@tt{ocra/main.rkt} la sua tavolozza e la scrive come lista Lisp in
-@tt{lisp/scalpello-ocra-colors.eld}. Il modulo @tt{scalpello-ocra} la
-rilegge con @tt{read}, lo stesso lettore che Emacs usa per il codice, e
-una tabella dice quale ruolo di Ocra colora ogni face di Emacs.
+legge. La tavolozza sta in bottega come dato, una lista Lisp in
+@tt{bottega-ocra.eld}, accanto al codice che ne fa i temi per tmux, il
+sito, Neovim e i terminali. Il modulo @tt{scalpello-ocra} la legge con
+@tt{read}, lo stesso lettore che Emacs usa per il codice, e una tabella
+dice quale ruolo di Ocra colora ogni face di Emacs.
 
 @elisp|{
 (scalpello-ocra-color 'syn-value 'dark)
@@ -107,26 +114,18 @@ Lo stesso file di bottega produce i colori di tmux, che il flake mette in
 @tt{share/scalpello/tmux/ocra.conf}, e il foglio di stile di queste pagine.
 
 @verbatim|{
-bottega/ocra/main.rkt          i colori: (nome chiaro scuro descrizione)
-   │
-   │  tools/ocra-emacs.rkt     li scrive come lista Lisp
-   ▼
-lisp/scalpello-ocra-colors.eld (surface "#efe0b4" "#2a2418") …
+bottega/lisp/bottega-ocra.eld  i colori: (surface "#efe0b4" "#2a2418" "The page…") …
    │
    │  scalpello-ocra-faces     quale ruolo colora quale face
    ▼
 i temi ocra e ocra-scura       C-z o passa dall'uno all'altro
 
-bottega/ocra/main.rkt tmux  →  share/scalpello/tmux/ocra.conf
-bottega/ocra/main.rkt css   →  il foglio di stile di questo sito
+bottega-ocra-batch tmux  →  share/scalpello/tmux/ocra.conf
+bottega-ocra-batch css   →  il foglio di stile di questo sito
 }|
 
-Il file dei colori sta nel repository, perché Scalpello deve avere i suoi
-colori anche dove Racket non c'è. Il flake lo rigenera dalla bottega
-fissata nel suo @tt{flake.lock} e lo confronta con quello scritto: se Ocra
-cambia, il controllo fallisce finché qualcuno non lancia la ricetta che
-rigenera i colori. Così i due non possono allontanarsi senza che nessuno
-se ne accorga.
+Non c'è una copia da tenere allineata: se Ocra cambia un colore in
+bottega, Scalpello lo vede al prossimo avvio con quella bottega.
 
 La tabella segue le regole di Ocra. Un valore, cioè una stringa, un numero
 o un dato citato, è color terra verde; ciò che viene applicato, il primo

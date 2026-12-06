@@ -83,8 +83,9 @@ ancora con @key{C-1}…@key{C-9}, o con @key{C-u}.
 @section{I linguaggi}
 
 Racket ha racket-mode, con un prompt vero e un'analisi del file che lavora
-mentre si scrive; vale anche per i moduli @tt{#lang bottega}, i cui errori
-di tipo compaiono alla loro riga. I file Scribble si colorano con il
+mentre si scrive. bottega ha @tt{bottega-mode}: un modulo @tt{.bot} si
+controlla a ogni pausa, e i suoi errori di tipo e i suoi @tt{TODO}
+compaiono alla loro riga. I file Scribble si colorano con il
 lettore del loro @tt{#lang}. Per Go, Haskell, Nix e Gleam c'è eglot, che
 parla con i rispettivi server: @tt{gopls}, @tt{haskell-language-server},
 @tt{nil} o @tt{nixd}, @tt{gleam lsp}. Agda porta la sua modalità insieme al
