@@ -204,8 +204,12 @@ The command is called with no arguments and returns the buffer."
                                               "number"))))))
 
 (defun scalpello-mcp--json (object)
-  "OBJECT as JSON text."
-  (json-serialize object :null-object :null :false-object :false))
+  "OBJECT as JSON text, as characters.
+`json-serialize' gives UTF-8 bytes; decoded, the text can go inside
+another JSON value (Emacs 30 refuses bytes there) and through the
+socket, which encodes it as UTF-8 again."
+  (decode-coding-string (json-serialize object :null-object :null :false-object :false)
+                        'utf-8))
 
 (defun scalpello-mcp--result (seen &optional error)
   "A result of a tool: SEEN as JSON text and as structured content.

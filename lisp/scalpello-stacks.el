@@ -80,11 +80,14 @@
 
 (defun scalpello-stacks--write-file (file object)
   "Write OBJECT to FILE as JSON, one key per line."
-  (with-temp-file file
-    (insert (json-serialize object :null-object :null :false-object :false))
-    (json-pretty-print-buffer)
-    (goto-char (point-max))
-    (insert "\n")))
+  (let ((coding-system-for-write 'utf-8-unix))
+    (with-temp-file file
+      ;; json-serialize gives UTF-8 bytes: decoded, the buffer holds characters
+      (insert (decode-coding-string
+               (json-serialize object :null-object :null :false-object :false) 'utf-8))
+      (json-pretty-print-buffer)
+      (goto-char (point-max))
+      (insert "\n"))))
 
 (defun scalpello-stacks--in (object &rest path)
   "Go down into OBJECT along PATH: keys (strings) and slots (numbers).
