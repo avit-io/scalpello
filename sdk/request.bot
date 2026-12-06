@@ -40,6 +40,7 @@
   (get-url String (List Datum))        ; a URL and its query, (key . value) texts: the body it answers
   (clock)                              ; the seconds since the epoch, now
   (parse-json String)                  ; a JSON text, as a datum (see below)
+  (parse-data String)                  ; a text of Lisp data, as Emacs reads it: a datum
   (match-regexp String String)         ; a regexp with one group, a text: the group, or none
   (sort-texts (List String))           ; in the order Emacs sorts strings
   ; what an application's own shell offers, by name: still for those not yet on the requests above

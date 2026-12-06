@@ -51,6 +51,10 @@
 (define (json-in s) (ask (parse-json s)))
 
 ; The group of REGEXP in S, if it matches.
+; Lisp data, as Emacs reads it (a charter, a configuration): the datum, as it is.
+(claim data-in (→ String (Cmd Datum)))
+(define (data-in s) (ask (parse-data s)))
+
 (claim matched (→ String String (Cmd (Maybe String))))
 (define (matched regexp s) (as text-of (ask (match-regexp regexp s))))
 

@@ -25,7 +25,7 @@ COMPILED  = $(foreach m,$(SDK),lisp/scalpello-sdk-$(m).el) \
             $(foreach m,$(AFFRESCO),lisp/scalpello-affresco-$(m).el) \
             $(foreach m,$(ON_TOP),lisp/scalpello-$(m)-core.el)
 LIBRARIES = $(COMPILED) lisp/scalpello-sdk.el lisp/scalpello-commands.el lisp/scalpello-asking.el lisp/scalpello-plan.el lisp/scalpello-app.el \
-            lisp/scalpello-jira.el lisp/scalpello-stacks.el lisp/scalpello-limes.el lisp/scalpello-mail.el lisp/scalpello-mcp.el lisp/scalpello-harpoon.el lisp/scalpello-tavole.el \
+            lisp/scalpello-stacks.el lisp/scalpello-mcp.el lisp/scalpello-harpoon.el lisp/scalpello-tavole.el \
             lisp/scalpello-tmux.el lisp/scalpello-ocra.el lisp/scalpello-bench.el
 
 .PHONY: test test-lisp test-go compile site logo ocra core roundtrip clean

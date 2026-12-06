@@ -12,12 +12,15 @@
 ;;   - if Prometheus stops answering, the page says the reading is stale
 ;;
 ;; Nothing here is played by a function: the queries are the ones in
-;; `scalpello-limes-probes', asked of a real Prometheus.
+;; the probes of the tavola (tavole/limes), asked of a real Prometheus.
 
 ;;; Code:
 
 (require 'cl-lib)
-(require 'scalpello-limes)
+(require 'scalpello-tavole)
+(require 'scalpello-limes-core)
+(declare-function scalpello-tavola--limes-traefik nil)          ; defined when the tavola hangs
+(declare-function scalpello-tavola--limes-probes-of nil (probes))
 
 (defvar limes-roundtrip-prometheus "http://127.0.0.1:19090"
   "Where the Prometheus of the run answers (a port-forward).")
@@ -40,12 +43,20 @@
       (accept-process-output nil 0.1))
     (funcall done)))
 
+(defvar limes-roundtrip--probes nil "The probes of the run, as the setting writes them.")
+
 (defun limes-roundtrip--readings ()
   "What the probes read now, or nil if Prometheus cannot be asked yet.
-Limes does not wait for Prometheus; here we do."
-  (let ((answer 'none))
-    (scalpello-limes-read-all (lambda (readings) (setq answer readings))
-                              (lambda (why) (setq answer why)))
+Limes does not wait for Prometheus; here we do.  It is the plan of the
+page, followed here: the same edge the tavola is given."
+  (let ((answer 'none)
+        (edge (scalpello-limes-core-edge-of
+               limes-roundtrip-prometheus "1m"
+               (scalpello-tavola--limes-probes-of (scalpello-plan-datum limes-roundtrip--probes)))))
+    (scalpello-plan-follow (scalpello-limes-core-edge-data edge)
+                           (lambda (r g f) (scalpello-plan-call nil r g f))
+                           (lambda (d) (setq answer (scalpello-plan-lisp d)))
+                           (lambda (why) (setq answer why)))
     (limes-roundtrip--listen-until (lambda () (not (eq answer 'none))))
     (and (listp answer) answer)))
 
@@ -66,15 +77,15 @@ Limes does not wait for Prometheus; here we do."
 (defun limes-roundtrip-run ()
   "Run Limes at the real edge.  Returns the number of failed steps."
   (setq limes-roundtrip--failures 0)
-  (let ((scalpello-limes-prometheus limes-roundtrip-prometheus)
-        (scalpello-limes-window "1m")
-        (scalpello-limes-max-errors 10)
-        (scalpello-limes-max-duration 500)
+  (scalpello-tavole-hang)
+  (setq limes-roundtrip--probes
         ;; Traefik calls them good@file and bad@file; the stacks would call them good and bad
-        (scalpello-limes-probes
-         (mapcar (lambda (probe) (append probe '(:component "\\`\\(.*\\)@file\\'")))
-                 scalpello-limes-probes))
-        (scalpello-limes-pledges '(("serve" "good" "bad") ("answer" "good") ("archive" "vault")))
+        (mapcar (lambda (probe) (append probe '(":component" "\\`\\(.*\\)@file\\'")))
+                (scalpello-plan-lisp (scalpello-tavola--limes-traefik))))
+  (let ((scalpello-tavole-settings
+         `(("limes" ("prometheus" . ,limes-roundtrip-prometheus) ("window" . "1m")
+            ("max-errors" . 10) ("max-duration" . 500) ("probes" . ,limes-roundtrip--probes)
+            ("pledges" . (("serve" "good" "bad") ("answer" "good") ("archive" "vault"))))))
         (tries 0)
         readings)
     (message "1. the Traefik probe reads the edge")
@@ -93,7 +104,7 @@ Limes does not wait for Prometheus; here we do."
       (limes-roundtrip--check "bad fails every request" (eql errors 1000) errors))
 
     (message "2. the page: one suffers, and comes first")
-    (with-current-buffer (let ((inhibit-message t)) (scalpello-limes))
+    (with-current-buffer (let ((inhibit-message t)) (scalpello-tavola-open "limes"))
       (let ((seen (limes-roundtrip--settled-page)))
         (message "%s" (buffer-substring-no-properties (point-min) (point-max)))
         (limes-roundtrip--check "the title counts what is at stake, then who suffers"

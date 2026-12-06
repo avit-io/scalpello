@@ -55,7 +55,7 @@ mostra da sé che cosa contiene.
 | `C-z a`, `C-z e`, `M-1`…`M-4` | l'arpione: fissare un file, vedere l'elenco, saltarci |
 | `C-z r`, `C-z q` | il banco: le ricette del progetto, il quaderno di Racket |
 | `C-z o` | Ocra chiara o scura |
-| `C-z i`, `C-z w` | le issue; Limes: va tutto bene, e se no dove fa male (da Prometheus) |
+| `C-z SPC i`, `C-z SPC w`, `C-z SPC m` | le tavole: le issue; Limes, va tutto bene e se no dove fa male (da Prometheus); la posta |
 | `C-z k` | le opere su tutti i cluster: che cosa è dichiarato in git, che cosa si osserva |
 | `C-z g`, `C-z u` | magit, l'albero degli annullamenti |
 
@@ -120,7 +120,7 @@ comando».
 
 Un piano più su ci sono le applicazioni, programmi con un buffer loro, nella forma di Elm: un
 modello, dei messaggi, `update` e `render` (`affresco/app.bot`). La prima è l'elenco delle issue
-(`core/jira.bot`, `C-z i`), per ora con un Jira finto: gli stati e i passaggi ammessi stanno nei
+(`core/jira.bot`, `C-z SPC i`), per ora su un file `issues.eld`: gli stati e i passaggi ammessi stanno nei
 tipi, e le sessioni intere sono esempi dimostrati. Richieste, schermo e risposte sono dati, e un
 guscio solo li esegue passando a Emacs ciò che Emacs sa già fare (il minibuffer, i messaggi, il
 movimento). Per questo un'applicazione si guida anche da fuori, con tre funzioni:
@@ -131,7 +131,7 @@ emacsclient -e '(scalpello-app-press "s" "AV-1" "*issues*")'  ; un tasto, su una
 emacsclient -e '(scalpello-app-answer "in progress" "*issues*")'
 ```
 
-La seconda applicazione è Limes (`core/limes.bot`, `C-z w`): la pagina di chi è di turno. Ogni
+La seconda applicazione è Limes (`core/limes.bot`, `C-z SPC w`): la pagina di chi è di turno. Ogni
 servizio è guardato dal confine con i tre segnali di RED (richieste, errori, durata), presi da
 Prometheus attraverso delle sonde; la prima è Traefik. Il titolo dice subito se va tutto bene, i
 peggiori stanno in cima, e un servizio non può «soffrire» senza la prova di quale segnale ha passato

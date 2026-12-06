@@ -40,13 +40,8 @@
   :group 'tools)
 
 (defcustom scalpello-mcp-apps
-  '(("issues" "The issues of the project, and their workflow" . scalpello-mcp--open-issues)
-    ("limes" "Is everything well at the edge, and if not, where it hurts"
-     . scalpello-mcp--open-limes)
-    ("stacks" "Every stack on every cluster; c on a component changes it in git"
-     . scalpello-mcp--open-stacks)
-    ("mail" "The letters that arrived, and the drafts; an agent may write drafts, not send"
-     . scalpello-mcp--open-mail))
+  '(("stacks" "Every stack on every cluster; c on a component changes it in git"
+     . scalpello-mcp--open-stacks))
   "The applications an agent may open: NAME, what it is, and the command.
 The command is called with no arguments and returns the buffer."
   :type '(alist :key-type string :value-type (cons string function)))
@@ -59,24 +54,6 @@ The command is called with no arguments and returns the buffer."
 
 (defvar scalpello-stacks-repository)
 (declare-function scalpello-stacks "scalpello-stacks" (repo))
-(declare-function scalpello-jira "scalpello-jira" ())
-(declare-function scalpello-limes "scalpello-limes" ())
-(declare-function scalpello-mail "scalpello-mail" ())
-
-(defun scalpello-mcp--open-issues ()
-  "Open the issues."
-  (require 'scalpello-jira)
-  (scalpello-jira))
-
-(defun scalpello-mcp--open-limes ()
-  "Open the watch."
-  (require 'scalpello-limes)
-  (scalpello-limes))
-
-(defun scalpello-mcp--open-mail ()
-  "Open the mail."
-  (require 'scalpello-mail)
-  (scalpello-mail))
 
 (defun scalpello-mcp--open-stacks ()
   "Open the page of the stacks of `scalpello-stacks-repository'."

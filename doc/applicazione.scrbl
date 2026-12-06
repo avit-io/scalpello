@@ -170,9 +170,10 @@ Anche i rifiuti si dimostrano.
 
 Il guscio, @tt{lisp/scalpello-app.el}, è uno per tutte le applicazioni:
 dà loro un buffer, disegna lo schermo, fa dei tasti dei messaggi, segue
-i piani. Per le issue, @tt{lisp/scalpello-jira.el} aggiunge soltanto
-i due servizi che l'applicazione chiama; per ora risponde un Jira finto,
-che tiene tre issue in una variabile. @key{C-z i} apre l'elenco.
+i piani. Le issue sono una tavola (@secref["tavole"]): stanno in un file,
+@tt{issues.eld}, nella sua radice, e l'applicazione lo legge e lo riscrive
+con le richieste dell'SDK; non c'è altro Emacs Lisp. @key{C-z SPC i} apre
+l'elenco.
 
 Poiché tutto ciò che passa fra il cuore e il guscio è un dato,
 un'applicazione si può guidare anche senza tastiera, con tre funzioni:
@@ -185,8 +186,13 @@ a rispondere uno stato che non è fra le scelte, viene respinto come nel
 minibuffer.
 
 @elisp|{
-(progn (scalpello-jira)
-       (mapcar #'cadr (plist-get (scalpello-app-look "*issues*") :rows)))
+(let ((dir (make-temp-file "issues" t)))
+  (copy-file (expand-file-name "tavole/issues/issues.eld" scalpello-tavole--scalpello)
+             (expand-file-name "issues.eld" dir))
+  (push (list "issues" (cons "issues" dir)) scalpello-tavole-roots)
+  (scalpello-tavole-hang)
+  (scalpello-tavola-open "issues")
+  (mapcar #'cadr (plist-get (scalpello-app-look "*issues*") :rows)))
 (nth 2 (car (plist-get (scalpello-app-look "*issues*") :rows)))
 (plist-get (scalpello-app-press "s" "AV-1" "*issues*") :question)
 (condition-case e (scalpello-app-answer "done" "*issues*") (user-error (cadr e)))
@@ -236,7 +242,7 @@ persona, e lo vede passare con @tt{wait}.
 
 @section[#:tag "posta"]{La posta, e ciò che non si disfa}
 
-La quarta applicazione è la posta (@tt{core/mail.bot}, @key{C-z m}): le
+La quarta applicazione è la posta (@tt{core/mail.bot}, @key{C-z SPC m}): le
 lettere arrivate e le bozze, in una cartella Maildir che un programma
 dell'utente (mbsync) tiene allineata con il server, e che Emacs fa girare
 quando si rilegge la pagina. Una lettera si apre con @key{RET}, si archivia
@@ -247,8 +253,9 @@ con @key{e}, perché scrivere un testo lungo è di Emacs, e si spedisce con
 La posta è scritta tutta come piani sulle richieste dell'SDK: i file dentro
 la radice della posta, il programma che sincronizza, una lettera letta e
 composta come la legge e la compone Emacs. La Maildir si lavora in
-@tt{mestica/maildir.bot}; il guscio, @tt{lisp/scalpello-mail.el}, dice
-soltanto dove stanno le cose.
+@tt{mestica/maildir.bot}; la tavola, @tt{tavole/mail}, dice soltanto dove
+stanno le cose: la Maildir è una sua radice, le cartelle, l'indirizzo e il
+comando che sincronizza sono impostazioni che la persona sceglie.
 
 Qui conta che certe cose non si disfano. Archiviare sposta un file e lo
 rilegge dove è andato; nessuna richiesta cancella. Spedire chiede, con una
@@ -338,9 +345,9 @@ arrivano mentre si scrive; @key{C-c C-c} la riappende e la apre.
         nuovo: dove va aggiunto, e che cosa succede se lo si dimentica in
         @tt{update}?}
 
-  @item{Si scriva un terzo mondo finto, che a @tt{"jira/list"} risponde
-        con un dato che non ha la forma di un elenco, e la sessione
-        corrispondente. Che cosa si vede? Dove è stato deciso?}
+  @item{Si scriva un terzo mondo finto, il cui @tt{issues.eld} non ha la
+        forma di un elenco, e la sessione corrispondente. Che cosa si vede?
+        Dove è stato deciso?}
 
   @item{Dalla gabbia: usando solo @tt{scalpello-app-look},
         @tt{scalpello-app-press} e @tt{scalpello-app-answer}, si porti

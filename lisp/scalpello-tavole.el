@@ -48,6 +48,14 @@ The first are hung first: a later tavola whose key clashes does not hang."
   :type '(repeat directory)
   :group 'scalpello)
 
+(defcustom scalpello-tavole-settings nil
+  "What the person chose for each tavola: ((TAVOLA (NAME . VALUE) ...) ...).
+NAME is a site (its URL), a command (its line), or a setting (any Lisp
+data).  What is not named here is what `scalpello-tavola-set' remembered,
+or else the default the tavola declares."
+  :type '(alist :key-type string :value-type (alist :key-type string :value-type sexp))
+  :group 'scalpello)
+
 (defcustom scalpello-tavole-roots nil
   "The directory of each root of each tavola.
 An alist ((TAVOLA (ROOT . DIRECTORY) ...) ...).  A root not named here
@@ -129,8 +137,8 @@ Say which did not hang, and why."
 
 (defun scalpello-tavole--remembered-file ()
   (if (fboundp 'scalpello-state)
-      (scalpello-state "tavole-roots.eld")
-    (locate-user-emacs-file "scalpello-tavole-roots.eld")))
+      (scalpello-state "tavole.eld")
+    (locate-user-emacs-file "scalpello-tavole.eld")))
 
 (defun scalpello-tavole--remembered ()
   (let ((file (scalpello-tavole--remembered-file)))
@@ -157,15 +165,52 @@ Say which did not hang, and why."
                                      d))))
                      (cons root (expand-file-name dir)))))
 
+(defun scalpello-tavole--given (name needs)
+  "What the person chose for the tavola NAME, as a function from a name to a datum.
+For each site, command and setting NEEDS declares: what
+`scalpello-tavole-settings' says, or what was remembered, or its default."
+  (let ((values
+         (cl-loop for need in needs
+                  when (memq (car need) '(site command setting))
+                  collect (let* ((n (nth 1 need))
+                                 (default (nth 3 need))
+                                 (configured (assoc n (alist-get name scalpello-tavole-settings nil nil #'equal)))
+                                 (remembered (assoc n (alist-get name (scalpello-tavole--remembered) nil nil #'equal))))
+                            (cons n (cond (configured (cdr configured))
+                                          (remembered (cdr remembered))
+                                          ((eq (car need) 'setting) (scalpello-plan-lisp default))
+                                          (t default)))))))
+    (lambda (n) (scalpello-plan-datum (cdr (assoc n values))))))
+
+(defun scalpello-tavola-set (name setting value)
+  "Choose VALUE for SETTING of the tavola NAME, and remember it.
+A site is a URL, a command a line, a root a directory, a setting Lisp data."
+  (interactive
+   (let* ((name (completing-read "Tavola: " (mapcar #'car scalpello-tavole) nil t))
+          (needs (scalpello-affresco-tavola-Tavola.needs (cdr (assoc name scalpello-tavole))))
+          (named (cl-loop for n in needs when (memq (car n) '(root site command setting))
+                          collect (cons (nth 1 n) n)))
+          (setting (completing-read (format "%s: what to choose? " name) named nil t))
+          (need (cdr (assoc setting named))))
+     (list name setting
+           (pcase (car need)
+             ('root (expand-file-name (read-directory-name (format "%s: %s? " setting (nth 2 need)))))
+             ('setting (read--expression (format "%s (Lisp data): " (nth 2 need))
+                                         (prin1-to-string (scalpello-plan-lisp (nth 3 need)))))
+             (_ (read-string (format "%s: " (nth 2 need)) (nth 3 need)))))))
+  (scalpello-tavole--remember name setting value))
+
 (defun scalpello-tavola-open (name)
   "Open the tavola NAME, hung on C-z SPC."
   (interactive (list (completing-read "Tavola: " (mapcar #'car scalpello-tavole) nil t)))
-  (let ((tavola (or (cdr (assoc name scalpello-tavole)) (user-error "No tavola %s is hung" name))))
+  (let* ((tavola (or (cdr (assoc name scalpello-tavole)) (user-error "No tavola %s is hung" name)))
+         (needs (scalpello-affresco-tavola-Tavola.needs tavola))
+         (given (scalpello-tavole--given name needs)))
     (scalpello-app-start (format "*%s*" name)
-                         (scalpello-affresco-tavola-Tavola.app tavola)
+                         (funcall (scalpello-affresco-tavola-Tavola.app tavola) given)
                          nil nil
-                         (scalpello-tavole--roots name (scalpello-affresco-tavola-Tavola.needs tavola))
-                         tavola)))
+                         (scalpello-tavole--roots name needs)
+                         tavola given)))
 
 (defun scalpello-tavole-for-agents ()
   "The tavole an agent may open, as `scalpello-mcp-apps' lists applications."

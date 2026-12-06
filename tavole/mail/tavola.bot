@@ -1,0 +1,37 @@
+;;; tavola.bot --- the mail, on a Maildir  -*- mode: bottega -*-
+(require bottega/lib/text scalpello/sdk/datum scalpello/core/mail scalpello/affresco/tavola)
+; The letters that arrived, and the drafts: the application of core/mail.bot, hung on C-z SPC m.
+; The Maildir is a root; its folders, the address and the command that syncs it are settings, which
+; the person may change (M-x scalpello-tavola-set). An agent may open it: it may write drafts, and
+; sending is a question only a person answers.
+
+; A folder as a setting writes its steps with /: "INBOX", "Archive/2026".
+(claim steps (→ String (List String)))
+(define (steps s) (filter (λ (x) (not (same? x ""))) (split s "/")))
+
+; A command line: its words, none if it is empty.
+(claim words (→ String (List String)))
+(define (words s) (filter (λ (x) (not (same? x ""))) (split s " ")))
+
+(claim needs (List Need))
+(define needs
+  (list (root "mail" "the Maildir: one directory per folder")
+        (setting "inbox" "the folder of what arrives" (text "INBOX"))
+        (setting "archive" "the folder of what is kept" (text "Archive"))
+        (setting "drafts" "the folder of the drafts" (text "Drafts"))
+        (setting "sent" "the folder of what was sent" (text "Sent"))
+        (setting "address" "your address, the From of what you write" (text ""))
+        (command "sync" "what brings the Maildir in step with the server" "mbsync -a")
+        letters
+        agent))
+
+; §tavola
+(claim tavola Tavola)
+(define tavola
+  (tavola-with "mail" "The letters that arrived, and the drafts; an agent may write drafts, not send" "m"
+               needs
+               (λ (g) (mail-on "mail"
+                               (steps (given-text g "inbox")) (steps (given-text g "archive"))
+                               (steps (given-text g "drafts")) (steps (given-text g "sent"))
+                               (given-text g "address") (words (given-text g "sync"))))))
+; §

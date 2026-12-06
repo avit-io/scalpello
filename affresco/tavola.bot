@@ -19,19 +19,30 @@
 ; --- what a tavola needs of the world ---
 
 ; §needs
+; A tavola names what it needs; for what changes from one person to another (a directory, the
+; URL of a service, the command that syncs the mail, a setting), the person chooses, the first
+; time or whenever they like, and the tavola is given what they chose (Given, below).
 (data Need
-  (root String String)          ; a root, by its name, and what it is for: the person chooses its directory
-  (program String)              ; a program it may run, by name, with any arguments
-  (site String)                 ; a host it may ask over the network: "api.example.com", "localhost:9090"
-  (letters)                     ; it may compose letters and send them
-  (agent))                      ; an agent may open it (lisp/scalpello-mcp.el)
+  (root String String)            ; a directory, by name, and what for: the person chooses it
+  (site String String String)     ; a site, by name, what for, its URL unless the person gives another:
+                                  ;   the tavola may ask its host, and no other
+  (command String String String)  ; a command line, by name, what for, its default: only its program may run
+  (setting String String Datum)   ; a value, by name, what for, its default
+  (program String)                ; a program it may run, always the same
+  (letters)                       ; it may compose letters and send them
+  (agent))                        ; an agent may open it (lisp/scalpello-mcp.el)
+
+; What the person chose, by name: a site's URL, a command, a setting. The shell gives it; where
+; the person chose nothing, the default of the need.
+(claim Given Type)
+(define Given (→ String Datum))
 ; §
 
 ; --- the tavola ---
 
 ; Its name (one word: it names its buffer and its command), what it is for, the key that opens it
-; after C-z SPC, its needs, and the application. The types of its model and of its messages are
-; its own: a tavola keeps them inside.
+; after C-z SPC, its needs, and the application, made from what the person chose. The types of
+; its model and of its messages are its own: a tavola keeps them inside.
 (record Tavola : (Type 1)
   (name String)
   (says String)
@@ -39,12 +50,24 @@
   (needs (List Need))
   (M Type)
   (Msg Type)
-  (app (App M Msg)))
+  (app (→ Given (App M Msg))))
 
 ; §tavola-of
+; An application that is the same for everybody.
 (claim tavola-of (∀ ((M Type) (Msg Type)) (→ String String String (List Need) (App M Msg) Tavola)))
-(define (tavola-of name says key needs a) (tavola name says key needs M Msg a))
+(define (tavola-of name says key needs a) (tavola name says key needs M Msg (λ (_) a)))
+
+; An application made from what the person chose.
+(claim tavola-with (∀ ((M Type) (Msg Type)) (→ String String String (List Need) (→ Given (App M Msg)) Tavola)))
+(define (tavola-with name says key needs a) (tavola name says key needs M Msg a))
 ; §
+
+; What was chosen, as a text: a site's URL, a command line. Anything else is no text.
+(claim given-text (→ Given String String))
+(define (given-text g n)
+  (match (g n)
+    ((text s) s)
+    (_ "")))
 
 ; --- what it may ask ---
 
@@ -54,17 +77,40 @@
     (nil false)
     ((:: n rest) (or (match n ((root x _) (same? x r)) (_ false)) (declared-root? rest r)))))
 
-(claim declared-program? (→ (List Need) String Bool))
-(define (declared-program? ns p)
-  (match ns
-    (nil false)
-    ((:: n rest) (or (match n ((program x) (same? x p)) (_ false)) (declared-program? rest p)))))
+; The host of a URL: what comes between // and the next /. "https://a.b/c" is "a.b".
+(claim host-of (→ String String))
+(define (host-of url)
+  (match (split url "/")
+    ((:: _ (:: _ (:: h _))) h)
+    (_ "")))
 
-(claim declared-site? (→ (List Need) String Bool))
-(define (declared-site? ns h)
+; The program of a command line: its first word.
+(claim program-of (→ String String))
+(define (program-of line)
+  (match (split line " ")
+    ((:: p _) p)
+    (nil "")))
+
+; A host is declared if it is the host of a site, as the person chose it.
+(claim declared-site? (→ (List Need) Given String Bool))
+(define (declared-site? ns g h)
   (match ns
     (nil false)
-    ((:: n rest) (or (match n ((site x) (same? x h)) (_ false)) (declared-site? rest h)))))
+    ((:: n rest)
+     (or (match n ((site x _ _) (and (not (same? h "")) (same? (host-of (given-text g x)) h))) (_ false))
+         (declared-site? rest g h)))))
+
+; A program is declared if it is named, or it is the program of a command, as the person chose it.
+(claim declared-program? (→ (List Need) Given String Bool))
+(define (declared-program? ns g p)
+  (match ns
+    (nil false)
+    ((:: n rest)
+     (or (match n
+           ((program x) (same? x p))
+           ((command x _ _) (same? (program-of (given-text g x)) p))
+           (_ false))
+         (declared-program? rest g p)))))
 
 (claim declared-letters? (→ (List Need) Bool))
 (define (declared-letters? ns)
@@ -78,16 +124,9 @@
     (nil false)
     ((:: n rest) (or (match n (agent true) (_ false)) (declared-agent? rest)))))
 
-; The host of a URL: what comes between // and the next /. "https://a.b/c" is "a.b".
-(claim host-of (→ String String))
-(define (host-of url)
-  (match (split url "/")
-    ((:: _ (:: _ (:: h _))) h)
-    (_ "")))
-
 ; Whether a request touches the world: a file, a program, a letter, the network, a service.
 ; Questions to the person, and what Emacs only computes (a fresh name, the clock, reading a
-; letter or a JSON text, a regexp, sorting), do not.
+; letter, a JSON text or Lisp data, a regexp, sorting), do not.
 (claim touches? (→ Request Bool))
 (define (touches? r)
   (match r
@@ -104,25 +143,26 @@
     (_ false)))
 
 ; §permitted
-; What a tavola with these needs may ask.
-(claim permitted? (→ (List Need) Request Bool))
-(define (permitted? ns r)
+; What a tavola with these needs, given what the person chose, may ask.
+(claim permitted? (→ (List Need) Given Request Bool))
+(define (permitted? ns g r)
   (match r
     ((list-files p) (declared-root? ns (Place.root p)))
     ((read-file p) (declared-root? ns (Place.root p)))
     ((write-file p _) (declared-root? ns (Place.root p)))
     ((move-file x _ _) (declared-root? ns x))
     ((edit-file p) (declared-root? ns (Place.root p)))
-    ((run-process p _) (declared-program? ns p))
+    ((run-process p _) (declared-program? ns g p))
     ((compose-letter _ _ _ _ _) (declared-letters? ns))
     ((send-letter _) (declared-letters? ns))
-    ((get-url u _) (declared-site? ns (host-of u)))
+    ((get-url u _) (declared-site? ns g (host-of u)))
     ((call _ _) false)
     (_ true)))
 
-; What it may listen to: Emacs's g always; a directory only inside a root it declared.
-(claim may-listen? (→ (List Need) Subscription Bool))
-(define (may-listen? ns s)
+; What it may listen to: Emacs's g always; a directory only inside a root it declared; the lines
+; of a program only of a program it may run.
+(claim may-listen? (→ (List Need) Given Subscription Bool))
+(define (may-listen? ns g s)
   (match s
     ((listen _ source args)
      (if (same? source "emacs/revert")
@@ -131,20 +171,24 @@
              (match args
                ((:: r _) (declared-root? ns r))
                (nil false))
-             false)))))
+             (if (same? source "process/lines")
+                 (match args
+                   ((:: p _) (declared-program? ns g p))
+                   (nil false))
+                 false))))))
 ; §
 
 ; --- what is proved of it ---
 
 ; §proved
 ; A tavola never reaches a service: those are Emacs Lisp, and a tavola has none.
-(claim no-services (Π ((ns (List Need)) (s String) (as (List Datum)))
-                     (≡ (permitted? ns (call s as)) false)))
-(define (no-services ns s as) refl)
+(claim no-services (Π ((ns (List Need)) (g Given) (s String) (as (List Datum)))
+                     (≡ (permitted? ns g (call s as)) false)))
+(define (no-services ns g s as) refl)
 
 ; With nothing declared, nothing that touches the world is permitted.
-(claim closed-by-default (Π ((r Request)) (→ (So (touches? r)) (≡ (permitted? nil r) false))))
-(define (closed-by-default r h)
+(claim closed-by-default (Π ((g Given) (r Request)) (→ (So (touches? r)) (≡ (permitted? nil g r) false))))
+(define (closed-by-default g r h)
   (match* (r h)
     (((list-files _) _) refl)
     (((read-file _) _) refl)
@@ -163,12 +207,14 @@
     (((parse-letter _) ()))
     ((clock ()))
     (((parse-json _) ()))
+    (((parse-data _) ()))
     (((match-regexp _ _) ()))
     (((sort-texts _) ()))))
 
 ; And what does not touch the world is always permitted: asking the person, computing.
-(claim questions-always (Π ((ns (List Need)) (r Request)) (→ (So (not (touches? r))) (≡ (permitted? ns r) true))))
-(define (questions-always ns r h)
+(claim questions-always (Π ((ns (List Need)) (g Given) (r Request))
+                          (→ (So (not (touches? r))) (≡ (permitted? ns g r) true))))
+(define (questions-always ns g r h)
   (match* (r h)
     (((list-files _) ()))
     (((read-file _) ()))
@@ -187,24 +233,57 @@
     (((parse-letter _) _) refl)
     ((clock _) refl)
     (((parse-json _) _) refl)
+    (((parse-data _) _) refl)
     (((match-regexp _ _) _) refl)
     (((sort-texts _) _) refl)))
 
+; What the person chose, in the examples: the default of every need.
+(claim defaults (→ (List Need) Given))
+(define (defaults ns n)
+  (match ns
+    (nil none)
+    ((:: m rest)
+     (match m
+       ((site x _ u) (if (same? x n) (text u) (defaults rest n)))
+       ((command x _ c) (if (same? x n) (text c) (defaults rest n)))
+       ((setting x _ d) (if (same? x n) d (defaults rest n)))
+       (_ (defaults rest n))))))
+
+(claim notes-needs (List Need))
+(define notes-needs (list (root "notes" "where the notes are")))
+
 ; A root declared is a root, and only that one.
 (claim in-its-root
-  (≡ (permitted? (list (root "notes" "where the notes are")) (read-file (place "notes" (list "a.md")))) true))
+  (≡ (permitted? notes-needs (defaults notes-needs) (read-file (place "notes" (list "a.md")))) true))
 (define in-its-root auto)
 
 (claim not-in-another
-  (≡ (permitted? (list (root "notes" "where the notes are")) (read-file (place "mail" (list "a.md")))) false))
+  (≡ (permitted? notes-needs (defaults notes-needs) (read-file (place "mail" (list "a.md")))) false))
 (define not-in-another auto)
 
-; A site is a host, whatever the path.
+; A site is a host, the one the person chose, whatever the path.
+(claim watch-needs (List Need))
+(define watch-needs (list (site "prometheus" "where Prometheus answers" "http://localhost:9090")))
+
 (claim on-its-site
-  (≡ (permitted? (list (site "api.example.com")) (get-url "https://api.example.com/v1/x" nil)) true))
+  (≡ (permitted? watch-needs (defaults watch-needs) (get-url "http://localhost:9090/api/v1/query" nil)) true))
 (define on-its-site auto)
 
 (claim not-on-another
-  (≡ (permitted? (list (site "api.example.com")) (get-url "https://example.com.evil.org/x" nil)) false))
+  (≡ (permitted? watch-needs (defaults watch-needs) (get-url "http://localhost:9090.evil.org/x" nil)) false))
 (define not-on-another auto)
+
+(claim where-the-person-says
+  (≡ (permitted? watch-needs (λ (_) (text "https://prom.example.com")) (get-url "https://prom.example.com/q" nil)) true))
+(define where-the-person-says auto)
+
+; A command runs its program, the one the person chose, and no other.
+(claim sync-needs (List Need))
+(define sync-needs (list (command "sync" "what brings the mail in step" "mbsync -a")))
+
+(claim its-program (≡ (permitted? sync-needs (defaults sync-needs) (run-process "mbsync" (list "-a"))) true))
+(define its-program auto)
+
+(claim not-another-program (≡ (permitted? sync-needs (defaults sync-needs) (run-process "rm" (list "-rf" "/"))) false))
+(define not-another-program auto)
 ; §

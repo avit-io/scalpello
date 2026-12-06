@@ -1,0 +1,12 @@
+;;; tavola.bot --- the issues of the project  -*- mode: bottega -*-
+(require scalpello/core/jira scalpello/affresco/tavola)
+; The issues of the project, and their workflow: the application of core/jira.bot, hung on C-z SPC i.
+; They are in a file of their own root, issues.eld, as Lisp data: ((KEY TITLE STATUS DESCRIPTION) …).
+
+; §tavola
+(claim tavola Tavola)
+(define tavola
+  (tavola-of "issues" "The issues of the project, and their workflow" "i"
+             (list (root "issues" "the directory of issues.eld") agent)
+             jira))
+; §

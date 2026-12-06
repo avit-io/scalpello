@@ -28,3 +28,40 @@
     (((number m) (number n)) (nat=? m n))
     (((cell x1 y1) (cell x2 y2)) (if (same-datum? x1 x2) (same-datum? y1 y2) false))
     ((_ _) false)))
+
+; --- a datum as Lisp text: what Emacs reads back as the same datum (parse-data) ---
+
+(claim joined (→ (List String) String String))
+(define (joined xs sep)
+  (match xs
+    (nil "")
+    ((:: x nil) x)
+    ((:: x rest) (concat x (concat sep (joined rest sep))))))
+
+; A text as it is written between quotes: \ and " escaped.
+(claim escaped (→ String String))
+(define (escaped s) (joined (split (joined (split s "\\") "\\\\") "\"") "\\\""))
+
+(claim atom-text (→ Datum String))
+(define (atom-text d)
+  (match d
+    ((text s) (concat "\"" (concat (escaped s) "\"")))
+    ((number n) (show n))
+    (_ "")))
+
+; (printed false d) is d on its own; (printed true d) is the rest of a list whose first items are
+; written already: ")" if it ends, " item…" if it goes on, " . x)" if it ends in an atom.
+(claim printed (→ Bool Datum String))
+(define (printed rest d)
+  (match d
+    (none (if rest ")" "nil"))
+    ((cell a b) (concat (if rest " " "(") (concat (printed false a) (printed true b))))
+    (_ (if rest (concat " . " (concat (atom-text d) ")")) (atom-text d)))))
+
+(claim datum-text (→ Datum String))
+(define (datum-text d) (printed false d))
+
+(claim a-list-printed
+  (≡ (datum-text (items-datum (list (text "say \"hi\"") (number 3) none (cell (text "a") (text "b")))))
+     "(\"say \\\"hi\\\"\" 3 nil (\"a\" . \"b\"))"))
+(define a-list-printed auto)

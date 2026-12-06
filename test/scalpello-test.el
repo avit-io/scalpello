@@ -15,14 +15,14 @@
 (require 'scalpello-sdk)
 (require 'scalpello-sdk-fake-buffer)
 (require 'scalpello-commands)
-(require 'scalpello-jira)
 (require 'scalpello-stacks)
-(require 'scalpello-limes)
 (require 'roundtrip)
 (require 'scalpello-affresco-session)
 (require 'scalpello-sdk-keys)
 (require 'scalpello-mcp)
-(require 'scalpello-mail)
+(require 'scalpello-tavole)
+(require 'scalpello-jira-core)
+(require 'scalpello-limes-core)
 
 ;;;; Harpoon
 
@@ -339,18 +339,65 @@ the shell on a real buffer must give the same text."
 
 ;;;; The applications (affresco/app.bot) and the first one, the issues (core/jira.bot)
 
+;; The applications that are tavole (tavole/) are opened as a person opens them: hung, with the
+;; roots and settings of the test; what was remembered elsewhere is not looked at.
+
+(defun scalpello-test--hang (name)
+  "Hang the tavola NAME of tavole/, alone; return it."
+  (let ((tavola (scalpello-tavole--load (expand-file-name name (expand-file-name "tavole" scalpello-tavole--scalpello)))))
+    (setf (alist-get name scalpello-tavole nil nil #'equal) tavola)
+    tavola))
+
+(defmacro scalpello-test--in-tavola (name settings roots &rest body)
+  "Run BODY in the buffer of the tavola NAME, with SETTINGS and ROOTS chosen."
+  (declare (indent 3))
+  `(let ((scalpello-tavole-settings (list (cons ,name ,settings)))
+         (scalpello-tavole-roots (list (cons ,name ,roots)))
+         (scalpello-tavole (copy-sequence scalpello-tavole)))
+     (cl-letf (((symbol-function 'scalpello-tavole--remembered) #'ignore))
+       (scalpello-test--hang ,name)
+       (save-window-excursion
+         (with-current-buffer (scalpello-tavola-open ,name)
+           (unwind-protect (progn ,@body)
+             (kill-buffer)))))))
+
+(defconst scalpello-test--three-issues
+  '(("AV-1" "The site does not build" "to do" "The flake.lock is missing.")
+    ("AV-2" "The logo is crooked" "in progress" "The sphere sticks out of the block.")
+    ("AV-3" "Write the README" "done" "Done in December."))
+  "The issues of the tests, as issues.eld writes them: KEY, TITLE, STATUS, DESCRIPTION.")
+
+(defvar scalpello-test--issues-dir nil "The root of the issues, in a test.")
+
+(defun scalpello-test--status (key)
+  "The status of the issue KEY, as its file says now."
+  (nth 2 (assoc key (with-temp-buffer
+                      (insert-file-contents (expand-file-name "issues.eld" scalpello-test--issues-dir))
+                      (read (current-buffer))))))
+
+(defmacro scalpello-test--with-issues (issues &rest body)
+  "Run BODY with a root of the issues holding ISSUES, and the tavola hung on it."
+  (declare (indent 1))
+  `(let* ((scalpello-test--issues-dir (make-temp-file "issues" t))
+          (scalpello-tavole-roots `(("issues" ("issues" . ,scalpello-test--issues-dir))))
+          (scalpello-tavole (copy-sequence scalpello-tavole)))
+     (with-temp-file (expand-file-name "issues.eld" scalpello-test--issues-dir)
+       (prin1 ,issues (current-buffer)))
+     (unwind-protect
+         (cl-letf (((symbol-function 'scalpello-tavole--remembered) #'ignore))
+           (scalpello-test--hang "issues")
+           ,@body)
+       (delete-directory scalpello-test--issues-dir t))))
+
 (defmacro scalpello-test--with-the-issues (&rest body)
-  "Run BODY in the application's buffer, with a newborn fake Jira."
+  "Run BODY in the buffer of the issues, on a newborn file of three."
   (declare (indent 0))
-  `(let ((scalpello-jira-fake
-          (list (list "AV-1" "The site does not build" "to do" "The flake.lock is missing.")
-                (list "AV-2" "The logo is crooked" "in progress" "The sphere sticks out of the block.")
-                (list "AV-3" "Write the README" "done" "Done in December.")))
-         (inhibit-message t))
-     (save-window-excursion
-       (with-current-buffer (scalpello-jira)
-         (unwind-protect (progn ,@body)
-           (kill-buffer))))))
+  `(let ((inhibit-message t))
+     (scalpello-test--with-issues scalpello-test--three-issues
+       (save-window-excursion
+         (with-current-buffer (scalpello-tavola-open "issues")
+           (unwind-protect (progn ,@body)
+             (kill-buffer)))))))
 
 (defun scalpello-test--shown ()
   "What Emacs does before it shows the current buffer: run `pre-redisplay-functions'.
@@ -441,7 +488,7 @@ follows), and the matching messages for `session' in the fake world."
         ;; as from the keyboard: the key is looked up where point is, by Emacs
         (call-interactively (key-binding (kbd "s"))))
       (should (equal asked '("Move AV-2 to: " ("to do" "in review"))))
-      (should (equal (nth 2 (assoc "AV-2" scalpello-jira-fake)) "in review")))))
+      (should (equal (scalpello-test--status "AV-2") "in review")))))
 
 (ert-deftest scalpello-app-c-g-refuses-the-plan ()
   "C-g in the minibuffer stops the plan: nothing is moved, and the application says why."
@@ -450,18 +497,17 @@ follows), and the matching messages for `session' in the fake world."
       (scalpello-test--shown)
       (scalpello-app--go-to-row "AV-2")
       (call-interactively (key-binding (kbd "s"))))
-    (should (equal (nth 2 (assoc "AV-2" scalpello-jira-fake)) "in progress"))
+    (should (equal (scalpello-test--status "AV-2") "in progress"))
     (should (equal (plist-get (scalpello-app-look) :said) "nothing was chosen"))))
 
-(ert-deftest scalpello-app-a-service-that-refuses ()
-  "A service that refuses ends the plan by the way it was recovered: here, saying why."
+(ert-deftest scalpello-app-a-request-that-is-refused ()
+  "A request Emacs refuses ends the plan by the way it was recovered: here, saying why."
   (scalpello-test--with-the-issues
-    (let ((scalpello-app--services
-           `(("jira/move" . ,(lambda (_arguments _give refuse) (funcall refuse "Jira is down"))))))
+    (cl-letf (((symbol-function 'write-region) (lambda (&rest _) (error "The disk is full"))))
       (scalpello-app-press "s" "AV-1")
       (scalpello-app-answer "in progress"))
-    (should (equal (nth 2 (assoc "AV-1" scalpello-jira-fake)) "to do"))
-    (should (equal (plist-get (scalpello-app-look) :said) "Jira is down"))))
+    (should (equal (scalpello-test--status "AV-1") "to do"))
+    (should (equal (plist-get (scalpello-app-look) :said) "The disk is full"))))
 
 ;;;; Stacks on clusters (core/stacks.bot): the loop, on pretend clusters
 
@@ -692,27 +738,41 @@ If ANSWER signals an error, that is the reason no answer comes."
         (funcall give (funcall answer (cdr (assoc "query" query)) (cdr (assoc "time" query))))
       (error (funcall refuse (error-message-string err))))))
 
-(defun scalpello-test--read-all ()
-  "What `scalpello-limes-read-all' gives, from a Prometheus that answers at once."
-  (let (readings)
-    (scalpello-limes-read-all (lambda (r) (setq readings r)) (lambda (why) (setq readings why)))
+(defconst scalpello-test--queue
+  '(:name "queue" :label "queue" :rate "sum by (queue) (rate(queue_messages_total[%w]))")
+  "A second probe, for the queues.")
+
+(defun scalpello-test--read-all (&optional window probes)
+  "What the edge gives, read as the watch reads it, from a Prometheus that answers at once.
+PROBES are plists, as the setting writes them; the tavola's own if nil."
+  (scalpello-test--hang "limes")
+  (let ((edge (scalpello-limes-core-edge-of
+               "http://localhost:9090" (or window "5m")
+               (scalpello-tavola--limes-probes-of
+                (if probes (scalpello-plan-datum probes) (scalpello-tavola--limes-traefik)))))
+        readings)
+    (scalpello-plan-follow (scalpello-limes-core-edge-data edge)
+                           (lambda (r g f) (scalpello-plan-call nil r g f))
+                           (lambda (d) (setq readings (scalpello-plan-lisp d)))
+                           (lambda (why) (setq readings why)))
     readings))
 
 (defmacro scalpello-test--with-the-watch (query-function &rest body)
-  "Run BODY in the watch's buffer, with QUERY-FUNCTION playing Prometheus."
+  "Run BODY in the watch's buffer, with QUERY-FUNCTION playing Prometheus.
+The probes are the tavola's, and the queues'; PLEDGES, if bound, are the pledges."
   (declare (indent 1))
   `(let ((scalpello-asking-fetch-function (scalpello-test--prometheus ,query-function))
-         (scalpello-limes-probes
-          (append scalpello-limes-probes
-                  '((:name "queue" :label "queue"
-                     :rate "sum by (queue) (rate(queue_messages_total[%w]))"))))
-         (scalpello-limes-max-errors 10)
-         (scalpello-limes-max-duration 500)
          (inhibit-message t))
-     (save-window-excursion
-       (with-current-buffer (scalpello-limes)
-         (unwind-protect (progn ,@body)
-           (kill-buffer))))))
+     (scalpello-test--hang "limes")
+     (scalpello-test--in-tavola "limes"
+         `(("probes" . ,(append (scalpello-plan-lisp (scalpello-tavola--limes-traefik))
+                                (list scalpello-test--queue)))
+           ("max-errors" . 10) ("max-duration" . 500)
+           ("pledges" . ,(bound-and-true-p scalpello-test--pledges)))
+         nil
+       ,@body)))
+
+(defvar scalpello-test--pledges nil "The pledges of the watch, in a test.")
 
 (ert-deftest scalpello-limes-reads-the-probes ()
   "Fractions become whole numbers; what a probe does not measure stays unmeasured."
@@ -721,19 +781,15 @@ If ANSWER signals an error, that is the reason no answer comes."
                    '(("api" 720 1 120) ("checkout" 90 72 840)
                      ;; no traffic: no error ratio, and a NaN percentile is no measure
                      ("reports" 0 nil nil) ("search" 300 2 450))))
-    (let ((scalpello-limes-probes
-           '((:name "queue" :label "queue"
-              :rate "sum by (queue) (rate(queue_messages_total[%w]))"))))
-      (should (equal (scalpello-test--read-all) '(("queue" 40 nil nil)))))))
+    (should (equal (scalpello-test--read-all nil (list scalpello-test--queue)) '(("queue" 40 nil nil))))))
 
 (ert-deftest scalpello-limes-one-window-one-instant ()
   (let* (asked
-         (scalpello-limes-window "1m")
          (scalpello-asking-fetch-function
           (lambda (_url query give _refuse)
             (push (cons (cdr (assoc "query" query)) (cdr (assoc "time" query))) asked)
             (funcall give (scalpello-test--vector "service")))))
-    (scalpello-test--read-all)
+    (scalpello-test--read-all "1m")
     (should (= (length asked) 3))
     (should (cl-every (lambda (a) (string-search "[1m]" (car a))) asked))
     ;; one reading is one instant: asked a moment apart, errors and requests do not add up
@@ -747,18 +803,14 @@ If ANSWER signals an error, that is the reason no answer comes."
           (lambda (_url query give _refuse)
             (push (lambda () (funcall give (scalpello-test--bad-night (cdr (assoc "query" query)))))
                   answers))))
-    (save-window-excursion
-      (with-current-buffer (scalpello-limes)
-        (unwind-protect
-            (progn
-              (should (= (length answers) 3))
-              (should (equal (plist-get (scalpello-app-look) :title) "Limes: reading..."))
-              (funcall (pop answers))
-              (funcall (pop answers))
-              (should (equal (plist-get (scalpello-app-look) :title) "Limes: reading..."))
-              (funcall (pop answers))
-              (should (string-prefix-p "1 suffering" (plist-get (scalpello-app-look) :title))))
-          (kill-buffer))))))
+    (scalpello-test--in-tavola "limes" nil nil
+      (should (= (length answers) 3))
+      (should (equal (plist-get (scalpello-app-look) :title) "Limes: reading..."))
+      (funcall (pop answers))
+      (funcall (pop answers))
+      (should (equal (plist-get (scalpello-app-look) :title) "Limes: reading..."))
+      (funcall (pop answers))
+      (should (string-prefix-p "1 suffering" (plist-get (scalpello-app-look) :title))))))
 
 (ert-deftest scalpello-limes-fake-and-real-agree ()
   "The page bottega proves for a bad night is the page Emacs draws from Prometheus."
@@ -804,31 +856,21 @@ If ANSWER signals an error, that is the reason no answer comes."
       (should (equal (buffer-substring-no-properties (point-min) (point-max)) text)))))
 
 (ert-deftest scalpello-limes-looks-after-the-pledges-of-the-stacks ()
-  "What the stacks undertake is read from their charter and looked at from the edge."
-  (let ((charter (make-temp-file "stacks-" nil ".eld")))
-    (unwind-protect
-        (progn
-          (with-temp-file charter
-            (prin1 '(:clusters (("eu" . "production"))
-                     :stacks (("shop" ("sell" "api" "checkout") ("find" "search"))
-                              ("back-office" ("archive" "api" "vault"))))
-                   (current-buffer)))
-          (let ((scalpello-limes-charter charter)
-                (scalpello-limes-pledges nil))
-            (scalpello-test--with-the-watch #'scalpello-test--bad-night
-              (scalpello-test--shown)
-              (should (equal (seq-take (split-string (buffer-string) "\n") 4)
-                             (list (concat "1 pledge at risk, 1 pledge unvouched, 1 suffering, 1 silent,"
-                                           " 1 blind, 1 strained, of 5 services")
-                                   "«sell» is at risk: checkout suffering"
-                                   "«archive» cannot be vouched for: vault is not at the edge"
-                                   "«find» holds")))
-              (should (equal (scalpello-test--faces-of "«sell»") '(error)))
-              (should (equal (scalpello-test--faces-of "«archive»") '(warning)))
-              (should (equal (scalpello-test--faces-of "«find»") '(success)))
-              ;; point still lands on the worst service, below the pledges
-              (should (equal (plist-get (scalpello-app-look) :point) "checkout")))))
-      (delete-file charter))))
+  "What the stacks undertake, as their charter writes it, is looked at from the edge."
+  (let ((scalpello-test--pledges '(("sell" "api" "checkout") ("find" "search") ("archive" "api" "vault"))))
+    (scalpello-test--with-the-watch #'scalpello-test--bad-night
+      (scalpello-test--shown)
+      (should (equal (seq-take (split-string (buffer-string) "\n") 4)
+                     (list (concat "1 pledge at risk, 1 pledge unvouched, 1 suffering, 1 silent,"
+                                   " 1 blind, 1 strained, of 5 services")
+                           "«sell» is at risk: checkout suffering"
+                           "«archive» cannot be vouched for: vault is not at the edge"
+                           "«find» holds")))
+      (should (equal (scalpello-test--faces-of "«sell»") '(error)))
+      (should (equal (scalpello-test--faces-of "«archive»") '(warning)))
+      (should (equal (scalpello-test--faces-of "«find»") '(success)))
+      ;; point still lands on the worst service, below the pledges
+      (should (equal (plist-get (scalpello-app-look) :point) "checkout")))))
 
 (ert-deftest scalpello-limes-a-probe-names-components ()
   "The name the stacks know: Emacs's regexp takes it from the value of the label."
@@ -839,14 +881,14 @@ If ANSWER signals an error, that is the reason no answer comes."
 
 (ert-deftest scalpello-limes-a-probe-names-components-on-the-page ()
   "With :component, the readings carry the names the stacks use."
-  (let ((scalpello-limes-probes
+  (let ((probes
          '((:name "traefik" :label "service" :rate "rate"
             :component "\\`[^-]+-\\(.+\\)-[0-9]+@kubernetes\\'")))
         (scalpello-asking-fetch-function
          (scalpello-test--prometheus
           (lambda (_q _t) (scalpello-test--vector "service" '("shop-checkout-80@kubernetes" . "1")
                                                   '("api@file" . "2"))))))
-    (should (equal (scalpello-test--read-all) '(("api@file" 120 nil nil) ("checkout" 60 nil nil))))))
+    (should (equal (scalpello-test--read-all nil probes) '(("api@file" 120 nil nil) ("checkout" 60 nil nil))))))
 
 (ert-deftest scalpello-limes-does-not-pretend ()
   "If Prometheus cannot be asked, the page says so; what was read before is kept, as stale."
@@ -975,7 +1017,7 @@ If ANSWER signals an error, that is the reason no answer comes."
     (dolist (h headers) (insert (car h) ": " (cdr h) "\n"))
     (insert "\n" body "\n")))
 
-(defvar scalpello-test--mail-sync nil "The sync command of the mail in the tests: none.")
+(defvar scalpello-test--mail-sync "" "The sync command of the mail in the tests: none.")
 
 (defmacro scalpello-test--with-the-mail (&rest body)
   "Run BODY in the page of the mail, on a Maildir with two letters and a draft.
@@ -983,8 +1025,6 @@ Inside BODY, `root' is the Maildir and `sent' collects what was sent."
   (declare (indent 0))
   `(let* ((inhibit-message t)
           (root (make-temp-file "maildir" t))
-          (scalpello-mail-directory root)
-          (scalpello-mail-sync-command scalpello-test--mail-sync)
           (sent nil)
           (scalpello-asking-send-function (lambda (text) (push text sent))))
      (scalpello-test--letter (expand-file-name "INBOX/new" root) "1.a.host"
@@ -1001,10 +1041,10 @@ Inside BODY, `root' is the Maildir and `sent' collects what was sent."
                              '(("From" . "me@avit.io") ("To" . "anna@bottega.it")
                                ("Subject" . "Re: The fresco"))
                              "I will be there.")
-     (save-window-excursion
-       (with-current-buffer (scalpello-mail)
-         (unwind-protect (progn ,@body)
-           (kill-buffer))))))
+     (scalpello-test--in-tavola "mail"
+         `(("sync" . ,scalpello-test--mail-sync) ("address" . ,user-mail-address))
+         `(("mail" . ,root))
+       ,@body)))
 
 (ert-deftest scalpello-mail-reads-the-maildir ()
   "The page is what the Maildir holds: the newest first, the unseen ones counted."
@@ -1081,7 +1121,8 @@ Nor can it answer that question when a person's plan asks it."
 
 (ert-deftest scalpello-mail-a-failed-sync-is-a-warning ()
   "A synchronization that fails does not stop the reading: the title says why."
-  (let ((scalpello-test--mail-sync '("sh" "-c" "echo cannot reach the server; exit 1")))
+  (let* ((script (make-temp-file "sync" nil ".sh" "echo cannot reach the server; exit 1\n"))
+         (scalpello-test--mail-sync (concat "sh " script)))
     (scalpello-test--with-the-mail
       (let ((deadline (time-add (current-time) 5)))
         ;; a file event may have the folders read before the sync ends: wait for the sync
@@ -1148,8 +1189,7 @@ Inside BODY, (call METHOD PARAMS) sends a request and returns its answer."
 
 (ert-deftest scalpello-mcp-an-agent-moves-an-issue ()
   "Open, press s on a row, answer: the same story a person would make, told as data."
-  (let ((scalpello-jira-fake
-         (list (list "AV-1" "The site does not build" "to do" "The flake.lock is missing."))))
+  (scalpello-test--with-issues '(("AV-1" "The site does not build" "to do" "The flake.lock is missing."))
     (scalpello-test--with-an-agent
       (call "initialize" nil)
       (let ((seen (scalpello-test--tool (call "tools/call" '((name . "open")
@@ -1176,7 +1216,7 @@ Inside BODY, (call METHOD PARAMS) sends a request and returns its answer."
                                                                   (answer . "in progress")))))))
                        (if (eq (car-safe seen) :refused) seen (alist-get 'said seen)))
                      "AV-1: now «in progress»"))
-      (should (equal (nth 2 (assoc "AV-1" scalpello-jira-fake)) "in progress")))))
+      (should (equal (scalpello-test--status "AV-1") "in progress")))))
 
 (ert-deftest scalpello-mcp-c-g-gives-up ()
   "C-g gives a pending question up, as in the minibuffer: nothing moves, and the plan says so."
@@ -1185,14 +1225,13 @@ Inside BODY, (call METHOD PARAMS) sends a request and returns its answer."
     (let ((seen (scalpello-app-press "C-g")))
       (should-not (plist-get seen :question))
       (should (equal (plist-get seen :said) "nothing was chosen")))
-    (should (equal (nth 2 (assoc "AV-2" scalpello-jira-fake)) "in progress"))
+    (should (equal (scalpello-test--status "AV-2") "in progress"))
     ;; and what was said before the next key is not shown as if it were new
     (should-not (plist-get (scalpello-app-press "RET" "AV-1") :said))))
 
 
 ;;;; The tavole: applications that are modules of bottega (affresco/tavola.bot, lisp/scalpello-tavole.el)
 
-(require 'scalpello-tavole)
 
 (defconst scalpello-test--peek
   "(require bottega/lib/text scalpello/sdk/datum scalpello/sdk/request scalpello/mestica/plan

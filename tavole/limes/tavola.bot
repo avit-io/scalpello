@@ -1,0 +1,79 @@
+;;; tavola.bot --- the watch: is everything well at the edge  -*- mode: bottega -*-
+(require bottega/lib/text scalpello/sdk/datum scalpello/mestica/emacs scalpello/core/limes
+         scalpello/affresco/tavola)
+; Is everything well at the edge, and if not, where it hurts: the application of core/limes.bot,
+; hung on C-z SPC w. Prometheus is a site; the window, the objectives, the probes and the pledges
+; are settings, as Lisp data (M-x scalpello-tavola-set).
+
+; --- the settings, read ---
+
+; The text under a key of a plist, (:name "traefik" :label "service" …); "" if it is not there.
+(claim field (→ String Datum String))
+(define (field k d)
+  (match d
+    ((cell (text k2) (cell v rest)) (if (same? k k2) (match v ((text s) s) (_ "")) (field k rest)))
+    (_ "")))
+
+; The probes, a list of plists (:name :label :rate :errors :duration :component).
+(claim probes-of (→ Datum (List Probe)))
+(define (probes-of d)
+  (match d
+    ((cell p more)
+     (:: (probe-of (field ":name" p) (field ":label" p) (field ":rate" p) (field ":errors" p)
+                   (field ":duration" p) (field ":component" p))
+         (probes-of more)))
+    (_ nil)))
+
+(claim texts (→ Datum (List String)))
+(define (texts d)
+  (match d
+    ((cell (text s) more) (:: s (texts more)))
+    ((cell _ more) (texts more))
+    (_ nil)))
+
+; The pledges, as the charter of the stacks writes them: ((NAME REQUIRED…) …).
+(claim pledges-of (→ Datum (List Pledge)))
+(define (pledges-of d)
+  (match d
+    ((cell (cell (text n) rs) more) (:: (pledge-named n (texts rs)) (pledges-of more)))
+    ((cell _ more) (pledges-of more))
+    (_ nil)))
+
+(claim a-number (→ Datum Nat Nat))
+(define (a-number d otherwise)
+  (match (number-of d)
+    ((just n) n)
+    (nothing otherwise)))
+
+; --- what it needs ---
+
+(claim traefik Datum)
+(define traefik
+  (items-datum
+   (list (items-datum
+          (list (text ":name") (text "traefik")
+                (text ":label") (text "service")
+                (text ":rate") (text "sum by (service) (rate(traefik_service_requests_total[%w]))")
+                (text ":errors") (text "sum by (service) (rate(traefik_service_requests_total{code=~\"5..\"}[%w]))")
+                (text ":duration") (text "histogram_quantile(0.95, sum by (service, le) (rate(traefik_service_request_duration_seconds_bucket[%w])))"))))))
+
+(claim needs (List Need))
+(define needs
+  (list (site "prometheus" "where Prometheus answers" "http://localhost:9090")
+        (setting "window" "the span each signal is computed over; %w in the queries" (text "5m"))
+        (setting "max-errors" "the objective: at most this many failures out of a thousand" (number 10))
+        (setting "max-duration" "the objective: a 95th percentile of at most this many ms" (number 500))
+        (setting "probes" "who guards the edge, and how to ask Prometheus: plists" traefik)
+        (setting "pledges" "the pledges to look after: ((NAME REQUIRED…) …), as the charter writes them" none)
+        agent))
+
+; §tavola
+(claim tavola Tavola)
+(define tavola
+  (tavola-with "limes" "Is everything well at the edge, and if not, where it hurts" "w"
+               needs
+               (λ (g) (limes (edge-of (given-text g "prometheus") (given-text g "window") (probes-of (g "probes")))
+                             (a-number (g "max-errors") 10)
+                             (a-number (g "max-duration") 500)
+                             (pledges-of (g "pledges"))))))
+; §

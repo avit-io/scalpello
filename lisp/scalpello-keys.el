@@ -22,10 +22,7 @@
 ;;               light/dark    C-z o     scalpello-ocra-toggle
 ;;               parenthesize  C-z (     scalpello-wrap
 ;;               comment line  C-z ;     scalpello-comment-line
-;;               the issues    C-z i     scalpello-jira
-;;               the watch     C-z w     scalpello-limes
 ;;               the stacks    C-z k     scalpello-stacks
-;;               the mail      C-z m     scalpello-mail
 ;;
 ;; This is the only module that touches the global map.  The same map is
 ;; written, and proved free of clashes, in sdk/keys.bot; a test checks
@@ -76,13 +73,11 @@
   ;; commands written on the SDK, in bottega (core/commands.bot)
   "(" #'scalpello-wrap
   ";" #'scalpello-comment-line
-  ;; the tavole: applications that are modules of bottega (lisp/scalpello-tavole.el)
+  ;; the tavole: applications that are modules of bottega (tavole/): the
+  ;; issues on i, the mail on m, the watch on w, and one's own
   "SPC" scalpello-tavole-map
-  ;; applications written on the SDK (core/jira.bot, core/limes.bot)
-  "i" #'scalpello-jira
-  "w" #'scalpello-limes
+  ;; an application with a shell of its own (core/stacks.bot)
   "k" #'scalpello-stacks
-  "m" #'scalpello-mail
   ;; look
   "o" #'scalpello-ocra-toggle
   ;; tools

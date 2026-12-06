@@ -241,6 +241,8 @@ Return nil if R is not one of the requests carried out here."
                                          :null-object nil :false-object :false))))
       (`(match-regexp ,regexp ,text)
        (funcall give (and (string-match regexp text) (match-string 1 text))))
+      (`(parse-data ,text)
+       (funcall give (car (read-from-string text))))
       (`(sort-texts ,texts) (funcall give (sort (copy-sequence texts) #'string<)))
       (`(send-letter ,text)
        (funcall scalpello-asking-send-function text)
@@ -258,6 +260,21 @@ It emits when a file of that directory arrives, moves or changes."
       (make-directory dir t)
       (let ((watch (file-notify-add-watch dir '(change) (lambda (_event) (funcall emit nil)))))
         (lambda () (file-notify-rm-watch watch))))))
+
+(defun scalpello-asking-lines (arguments emit)
+  "The source \"process/lines\": ARGUMENTS are a program and its arguments.
+It runs the program, no shell, and emits each line it writes, as a text;
+when the program ends, it emits nothing more.  Return the function that
+stops it."
+  (let* ((pending "")
+         (process (make-process
+                   :name (car arguments) :command arguments :connection-type 'pipe :noquery t
+                   :filter (lambda (_process output)
+                             (let ((lines (split-string (concat pending output) "\n")))
+                               (setq pending (car (last lines)))
+                               (dolist (line (butlast lines)) (funcall emit line))))
+                   :sentinel #'ignore)))
+    (lambda () (when (process-live-p process) (delete-process process)))))
 
 (provide 'scalpello-asking)
 ;;; scalpello-asking.el ends here

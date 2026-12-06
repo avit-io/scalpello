@@ -35,7 +35,7 @@
 (let* ((text (with-temp-buffer (insert-file-contents (car command-line-args-left)) (buffer-string)))
        (pos 0))
   (setq command-line-args-left nil)
-  (dolist (m '(scalpello-harpoon-core scalpello-harpoon scalpello-tmux scalpello-ocra scalpello-bench scalpello-sdk scalpello-sdk-fake-buffer scalpello-commands scalpello-jira)) (require m))
+  (dolist (m '(scalpello-harpoon-core scalpello-harpoon scalpello-tmux scalpello-ocra scalpello-bench scalpello-sdk scalpello-sdk-fake-buffer scalpello-commands scalpello-tavole)) (require m))
   (while (string-match "[^ \t\n]" text pos)
     (let* ((form (read-from-string text pos))
            (source (string-trim (substring text pos (cdr form))))

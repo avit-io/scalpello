@@ -1,5 +1,5 @@
 ;;; jira.bot  -*- mode: bottega -*-
-(require bottega/lib/text "../sdk/position.bot" "../sdk/datum.bot" "../sdk/request.bot" "../mestica/plan.bot" "../affresco/app.bot" "../mestica/boundary.bot"
+(require bottega/lib/text "../sdk/position.bot" "../sdk/datum.bot" "../sdk/request.bot" "../mestica/plan.bot" "../affresco/app.bot" "../mestica/boundary.bot" "../mestica/emacs.bot"
          "../affresco/layout.bot" "../affresco/session.bot")
 ; The issues, from Emacs: the first application written on the layer of affresco/app.bot.
 ; A list of issues; RET opens one, s moves it to another status, g reloads.
@@ -112,19 +112,19 @@
     (nothing (not-understood "the list of issues"))
     ((just is) (arrived is))))
 
-(claim from-moved (→ Datum Message))
-(define (from-moved d)
-  (match d
-    ((cell (text k) (cell (text s) none)) (moved k s))
-    (_ (not-understood "the confirmation of the move"))))
-
-; The only event: the buffer is reverted, g.
 (claim heard (→ String Datum Message))
 (define (heard _label _d) reload)
 
+; The issues are in a file, as Lisp data: ((KEY TITLE STATUS DESCRIPTION) …).
+(claim issues-file Place)
+(define issues-file (place "issues" (list "issues.eld")))
+
+(claim the-issues (Cmd Datum))
+(define the-issues (bind (text-in issues-file) data-in))
+
 (claim read-the-list (Order Message))
 (define read-the-list
-  (asking (ask (call "jira/list" nil)) from-list refused))
+  (asking the-issues from-list refused))
 
 ; --- updating ---
 
@@ -139,9 +139,25 @@
 
 ; §move
 ; The world is asked to move an issue only with a Transition in hand.
+(claim moved-entry (→ String String Datum Datum))
+(define (moved-entry k s e)
+  (match e
+    ((cell (text k2) (cell t (cell _ rest)))
+     (if (same? k k2) (cell (text k2) (cell t (cell (text s) rest))) e))
+    (_ e)))
+
+; The issues, with the one called k at the status s.
+(claim with-moved (→ String String Datum Datum))
+(define (with-moved k s d)
+  (match d
+    ((cell e more) (cell (moved-entry k s e) (with-moved k s more)))
+    (_ d)))
+
 (claim ask-to-move (→ Issue Transition (Cmd Message)))
 (define (ask-to-move i t)
-  (as from-moved (ask (call "jira/move" (list (text (Issue.id i)) (text (name-of (Transition.to t))))))))
+  (bind the-issues
+        (λ (d) (as (λ (_) (moved (Issue.id i) (name-of (Transition.to t))))
+                   (written issues-file (datum-text (with-moved (Issue.id i) (name-of (Transition.to t)) d)))))))
 
 (claim if-admitted (→ Issue Status (Maybe Transition) (Cmd Message)))
 (define (if-admitted i a t)
@@ -270,12 +286,6 @@
                   (cell (entry "AV-3" "Write the README" "done" "Done in December.")
                           none))))
 
-(claim confirm (→ (List Datum) (Maybe Datum)))
-(define (confirm arguments)
-  (match arguments
-    ((:: k (:: s nil)) (just (cell k (cell s none))))
-    (_ nothing)))
-
 (claim first-choice (→ (List String) (Maybe Datum)))
 (define (first-choice choices)
   (match choices
@@ -283,15 +293,15 @@
     ((:: s _) (just (text s)))))
 
 ; §world
-; A fake Jira: it has three issues, confirms every move, and answers questions with the first choice.
+; A fake Jira: its file holds three issues, it writes whatever it is given, and answers questions
+; with the first choice.
 (claim fake-jira World)
 (define (fake-jira r)
   (given
    (match r
-     ((call service arguments)
-      (if (same? service "jira/list")
-          (just three-issues)
-          (if (same? service "jira/move") (confirm arguments) nothing)))
+     ((read-file _) (just (text (datum-text three-issues))))
+     ((parse-data _) (just three-issues))
+     ((write-file _ _) (just none))
      ((choose _ choices) (first-choice choices))
      (_ nothing))))
 

@@ -65,6 +65,8 @@ The page, and the faces it was painted with.")
   "The tavola of this buffer, if the application is one (affresco/tavola.bot).
 Then what it asks and what it listens to must be among its needs: the
 module decides, `scalpello-app--permitted' asks it.")
+(defvar-local scalpello-app--given nil
+  "What the person chose for the tavola of this buffer: a function NAME → datum.")
 (defvar-local scalpello-app--said nil "What the application said, latest first.")
 (defvar-local scalpello-app--said-before 0
   "How much had been said when the last key was pressed.
@@ -359,7 +361,7 @@ refuses it.  While the application is driven, the question waits for
 A tavola may ask what its needs permit, as affresco/tavola.bot decides."
   (or (null scalpello-app--tavola)
       (scalpello-affresco-tavola-permitted?
-       (scalpello-affresco-tavola-Tavola.needs scalpello-app--tavola) r)))
+       (scalpello-affresco-tavola-Tavola.needs scalpello-app--tavola) scalpello-app--given r)))
 
 ;;;; Listening: what the application subscribes to, offered by Emacs
 
@@ -401,7 +403,8 @@ declared: whether to listen again is for the core to say."
         (pcase-let ((`(listen ,label ,source ,arguments) subscription))
           (when (and scalpello-app--tavola
                      (not (scalpello-affresco-tavola-may-listen?
-                           (scalpello-affresco-tavola-Tavola.needs scalpello-app--tavola) subscription)))
+                           (scalpello-affresco-tavola-Tavola.needs scalpello-app--tavola)
+                           scalpello-app--given subscription)))
             (user-error "%s did not declare what it listens to: %S"
                         (scalpello-affresco-tavola-Tavola.name scalpello-app--tavola) subscription))
           (let ((start (or (alist-get source scalpello-app--sources nil nil #'equal)
@@ -420,7 +423,7 @@ declared: whether to listen again is for the core to say."
 
 ;;;; Commands
 
-(defun scalpello-app-start (name app services &optional sources roots tavola)
+(defun scalpello-app-start (name app services &optional sources roots tavola given)
   "Open the application APP in a buffer called NAME.
 SERVICES is an alist from service name to a function of three
 arguments: the list of arguments, the function to call with the answer
@@ -430,7 +433,8 @@ arguments: the list of arguments, and the function to call with each
 event; it returns the function that stops it.  ROOTS is an alist from
 the name of a root to its directory: the only places where the
 application's files may be.  TAVOLA is the tavola the application comes
-from, if it is one: then it may ask only what its needs permit."
+from, if it is one: then it may ask only what its needs permit, GIVEN
+what the person chose (a function from a name to a datum)."
   (let ((buffer (get-buffer-create name)))
     (with-current-buffer buffer
       (scalpello-app--stop-listening)
@@ -439,8 +443,10 @@ from, if it is one: then it may ask only what its needs permit."
             scalpello-app--services services
             scalpello-app--roots roots
             scalpello-app--tavola tavola
+            scalpello-app--given given
             scalpello-app--sources (append `(("emacs/revert" . scalpello-app--on-revert)
-                                             ("files/watch" . ,(scalpello-asking-watch roots)))
+                                             ("files/watch" . ,(scalpello-asking-watch roots))
+                                             ("process/lines" . scalpello-asking-lines))
                                            sources)
             scalpello-app--said nil
             scalpello-app--question nil)

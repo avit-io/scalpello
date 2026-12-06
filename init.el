@@ -20,10 +20,9 @@
 ;;               the core decides (sdk/*.bot, compiled by bottega-require)
 ;;     commands  the commands written on the SDK (core/commands.bot)
 ;;     app       the shell of the applications: a buffer, keys, requests
-;;     jira      the issues: the first application (core/jira.bot)
 ;;     stacks    what runs on the clusters: read, and change what git declares
-;;     limes     the watch: every service from its edge, from Prometheus
-;;     tavole    applications that are modules of bottega, on C-z SPC
+;;     tavole    applications that are modules of bottega, on C-z SPC: the
+;;               issues, the mail, the watch (tavole/), and one's own
 ;;
 ;; The rules between modules are in doc/architettura.scrbl.
 ;;
@@ -51,10 +50,7 @@
 (require 'scalpello-tmux)
 (require 'scalpello-bench)
 (require 'scalpello-commands)   ; the commands written on the SDK, in bottega
-(require 'scalpello-jira)       ; an application written on the SDK
 (require 'scalpello-stacks)     ; the stacks on every cluster, from git and kubectl
-(require 'scalpello-limes)  ; another: is everything well, from Prometheus
-(require 'scalpello-mail)   ; the mail, on a Maildir
 (require 'scalpello-mcp)    ; the applications, offered to an agent
 (require 'scalpello-keys)
 ;; The tavole: applications that are modules of bottega, each checked as it hangs, on C-z SPC.

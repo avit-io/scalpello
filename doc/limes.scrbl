@@ -18,7 +18,7 @@ La seconda applicazione di Scalpello si chiama Limes, ed è quella fila
 di torri. È la pagina che chi è di turno apre per prima, e risponde a
 due domande in quest'ordine: va tutto bene? e se no, dove fa male? I
 servizi si guardano dal confine, cioè dal punto in cui li incontra chi
-li usa, e i numeri vengono tutti da Prometheus. Si apre con @key{C-z w}.
+li usa, e i numeri vengono tutti da Prometheus. Si apre con @key{C-z SPC w}.
 
 @section{I tre segnali}
 
@@ -141,8 +141,8 @@ per prime, e il titolo le conta prima dei servizi.
 
 Perché i nomi tornino, una sonda può dire come dal nome che Prometheus
 conosce si ricava quello che conoscono le opere: è la sua
-@tt{:component}. Le promesse si leggono dalla carta
-(@tt{scalpello-limes-charter}) o si scrivono a mano.
+@tt{:component}. Le promesse sono un'impostazione della tavola
+(@tt{tavole/limes}), scritte come le scrive la carta delle opere.
 
 @section{Le sonde}
 
@@ -159,8 +159,8 @@ Tutte le domande partono insieme, e tutte portano lo stesso istante.
 
 La prima sonda è Traefik, che in un cluster sta al confine: ciò che vede
 lui è ciò che vedono gli utenti. Un'altra torre sul limes (un altro
-ingress, una mesh, un sondaggio da fuori) è un'altra voce in
-@tt{scalpello-limes-probes}; una sonda che lascia fuori una domanda
+ingress, una mesh, un sondaggio da fuori) è un'altra voce
+dell'impostazione @tt{probes} della tavola; una sonda che lascia fuori una domanda
 semplicemente non misura quel segnale. Prometheus scrive i valori con la
 virgola, e bottega ha soltanto i naturali: un valore si legge come decimale
 esatto (@tt{mestica/decimal.bot}), e se ne ricava il numero intero, con un
