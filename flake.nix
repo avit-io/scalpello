@@ -7,8 +7,15 @@
   # (lisp/bottega-ocra.el: the colours of the theme, of tmux and of the site). As source, without
   # evaluating its flake.
   inputs.bottega = { url = "github:avit-io/bottega"; flake = false; };
+  # Intonaco: the Emacs Scalpello starts from (the look, the search, tmux, the recipes, the keys on
+  # C-z, the sessionizer), with the same nixpkgs and the same bottega.
+  inputs.intonaco = {
+    url = "github:avit-io/intonaco";
+    inputs.nixpkgs.follows = "nixpkgs";
+    inputs.bottega.follows = "bottega";
+  };
 
-  outputs = { self, nixpkgs, bottega }:
+  outputs = { self, nixpkgs, bottega, intonaco }:
     let
       # ponytail: x86_64-linux only, like bottega and garzoncello; genAttrs over systems when needed.
       system = "x86_64-linux";
@@ -25,7 +32,7 @@
     in
     {
       # For those who want Scalpello in their own nixpkgs (NixOS, home-manager...).
-      overlays.default = final: prev: {
+      overlays.default = final: prev: (intonaco.overlays.default final prev) // {
         # bottega's Emacs Lisp, compiled (interpreted, the kernel would be many times slower), with
         # the library its modules require (bottega/lib/).
         scalpello-bottega = final.runCommand "bottega-lisp" { nativeBuildInputs = [ final.emacs-nox ]; } ''
@@ -36,21 +43,20 @@
           chmod -R u+w $out
           emacs --batch -Q -L $out/lisp -f batch-byte-compile $out/lisp/bottega*.el
         '';
-        scalpello-sessionizer = final.callPackage ./nix/sessionizer.nix { };
         scalpello-mcp = final.callPackage ./nix/mcp.nix { };
-        scalpello = final.callPackage ./nix/scalpello.nix { emacs = final.emacs-nox; bottega = final.scalpello-bottega; inherit requiring; };
-        scalpello-gui = final.callPackage ./nix/scalpello.nix { emacs = final.emacs; bottega = final.scalpello-bottega; inherit requiring; };
-        scalpello-site = final.callPackage ./nix/site.nix { bottega = final.scalpello-bottega; };
+        scalpello = final.callPackage ./nix/scalpello.nix { intonaco = final.intonaco; bottega = final.scalpello-bottega; inherit requiring; };
+        scalpello-gui = final.callPackage ./nix/scalpello.nix { intonaco = final.intonaco-gui; bottega = final.scalpello-bottega; inherit requiring; };
+        scalpello-site = final.callPackage ./nix/site.nix { bottega = final.scalpello-bottega; intonaco = final.intonaco; };
       };
 
       packages.${system} = {
         default = pkgs.scalpello;
         site = pkgs.scalpello-site;
-        inherit (pkgs) scalpello scalpello-gui scalpello-sessionizer scalpello-mcp;
+        inherit (pkgs) scalpello scalpello-gui scalpello-mcp;
       };
 
       # nix run github:avit-io/scalpello              → Emacs in the terminal
-      # nix run github:avit-io/scalpello#sessionizer  → pick a project
+      # nix run github:avit-io/scalpello#sessionizer  → pick a project (Intonaco's, with Scalpello's Emacs)
       apps.${system} = {
         default = { type = "app"; program = "${pkgs.scalpello}/bin/scalpello"; };
         sessionizer = { type = "app"; program = "${pkgs.scalpello}/bin/scalpello-sessionizer"; };
@@ -58,7 +64,6 @@
 
       checks.${system} = {
         # The Go tests run in the checkPhase of buildGoModule.
-        sessionizer = pkgs.scalpello-sessionizer;
         mcp = pkgs.scalpello-mcp;
 
         lisp = pkgs.runCommand "scalpello-test-lisp"
@@ -71,7 +76,8 @@
             };
           } ''
           export HOME=$TMPDIR
-          emacs --batch -Q -L $src/lisp -L $src/roundtrip -L ${pkgs.scalpello-bottega}/lisp -l $src/test/scalpello-test.el \
+          emacs --batch -Q -L $src/lisp -L $src/roundtrip -L ${pkgs.scalpello-bottega}/lisp -L ${pkgs.intonaco.config}/lisp \
+            -l $src/test/scalpello-test.el \
             -f ert-run-tests-batch-and-exit
           touch $out
         '';
@@ -86,13 +92,26 @@
           } ''
           export HOME=$TMPDIR
           cp -r $src/. . && chmod -R u+w .
-          emacs --batch -Q -L lisp -L ${pkgs.scalpello-bottega}/lisp --eval '(setq byte-compile-error-on-warn t)' \
+          emacs --batch -Q -L lisp -L ${pkgs.scalpello-bottega}/lisp -L ${pkgs.intonaco.config}/lisp \
+            --eval '(setq byte-compile-error-on-warn t)' \
             -f batch-byte-compile ${pkgs.lib.concatStringsSep " " requiring}
           touch $out
         '';
 
         # The site: every Emacs Lisp example in it is evaluated.
         site = pkgs.scalpello-site;
+
+        # The whole configuration, Intonaco's and Scalpello's, started in the package's Emacs.
+        starts = pkgs.runCommand "scalpello-starts" { } ''
+          export HOME=$TMPDIR XDG_STATE_HOME=$TMPDIR/state
+          ${pkgs.scalpello}/bin/emacs --batch \
+            -l ${pkgs.scalpello}/share/scalpello/early-init.el -l ${pkgs.scalpello}/share/scalpello/init.el \
+            --eval '(unless (and (featurep (quote intonaco-keys)) (featurep (quote scalpello-keys))
+                                 (eq (keymap-lookup nil "C-z a") (quote scalpello-harpoon-add))
+                                 (eq (keymap-lookup nil "C-z p f") (quote project-find-file)))
+                      (kill-emacs 1))'
+          touch $out
+        '';
       };
 
       devShells.${system} = {
@@ -111,6 +130,7 @@
           # checks the proofs and the same backend compiles them. To try a bottega being changed
           # alongside: make core BOTTEGA=../bottega.
           BOTTEGA = "${pkgs.scalpello-bottega}";
+          INTONACO = "${pkgs.intonaco.config}";
         };
         # The loops on real clusters (roundtrip/roundtrip.sh, roundtrip/limes.sh): kind, kubectl,
         # and an Emacs to run the steps.

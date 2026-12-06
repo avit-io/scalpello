@@ -47,7 +47,7 @@ La tabella che segue serve a chi ha le mani abituate a Neovim e cerca il
 gesto corrispondente.
 
 @headed-table['("In Neovim, da Primeagen" "In Scalpello" "Tasto")
- (list "tmux-sessionizer (C-f)" @tt{scalpello-sessionizer} @elem{@key{prefix f}, @key{C-z f}})
+ (list "tmux-sessionizer (C-f)" @tt{intonaco-sessionizer} @elem{@key{prefix f}, @key{C-z f}})
  (list "harpoon: aggiungi" @tt{scalpello-harpoon-add} @key{C-z a})
  (list "harpoon: menu (C-e)" @tt{scalpello-harpoon-menu} @key{C-z e})
  (list "harpoon: 1–4 (C-h C-t C-n C-s)" @tt{scalpello-harpoon-go-N} @key{M-1…M-4})
@@ -58,16 +58,16 @@ gesto corrispondente.
  (list "vim-fugitive" @tt{magit-status} @key{C-z g})
  (list "lsp-zero" @tt{eglot} @key{C-z l a/r/f/d})
  (list "treesitter" @elem{@tt{treesit} e @tt{treesit-auto}} "—")
- (list "scrolloff=8, relativenumber, colorcolumn=80" @elem{@tt{scalpello-base} e @tt{scalpello-look}} "—")
- (list "copiare negli appunti via OSC 52" @tt{scalpello-tmux-clipboard-mode} "—")
+ (list "scrolloff=8, relativenumber, colorcolumn=80" @elem{@tt{scalpello-base} e @tt{intonaco-look}} "—")
+ (list "copiare negli appunti via OSC 52" @tt{intonaco-tmux-clipboard-mode} "—")
  (list "il colorscheme" @elem{Ocra, chiara e scura} @key{C-z o})]
 
 E per il lavoro nella bottega, che in Neovim non aveva un nome:
 
 @headed-table['("Che cosa" "Comando" "Tasto")
- (list "una ricetta del progetto" @tt{scalpello-bench-recipe} @key{C-z r})
+ (list "una ricetta del progetto" @tt{intonaco-bench-recipe} @key{C-z r})
  (list "rifare l'ultima" @tt{recompile} @key{C-z R})
- (list "il quaderno" @tt{scalpello-bench-notebook} @key{C-z q})
+ (list "il quaderno" @tt{intonaco-bench-notebook} @key{C-z q})
  (list "eseguire il file Racket e aprire il prompt" @tt{racket-run} @key{C-c C-k})]
 
 @section{Che cosa resta di Emacs}

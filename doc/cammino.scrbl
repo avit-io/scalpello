@@ -33,7 +33,7 @@ dove andrebbe il rimedio.
 
 
 @headed-table['("Lacuna" "Idea" "Dove")
- (list "Daemon orfani" @elem{@tt{scalpello-sessionizer -l} per elencarli e @tt{-k NOME} per chiuderli} "sessionizer")
+ (list "Daemon orfani" @elem{@tt{intonaco-sessionizer -l} per elencarli e @tt{-k NOME} per chiuderli} "sessionizer")
  (list "Errori dei comandi lanciati in tmux" @elem{leggere l'output del pannello con @tt{capture-pane} in un buffer @tt{compilation-mode}} @tt{tmux})
  (list "Spostarsi tra finestre Emacs e pannelli tmux" "come vim-tmux-navigator, se si usano i pannelli" @tt{tmux})
  (list "Modulo home-manager" @elem{@tt{programs.scalpello.enable} che installa il pacchetto e include il frammento tmux} @tt{flake.nix})

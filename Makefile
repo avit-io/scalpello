@@ -7,6 +7,9 @@ RACO   ?= raco
 # them to Emacs Lisp, from Emacs Lisp: its lisp/ goes on the load-path. In nix develop it is the one
 # of flake.lock; without Nix, a clone alongside, at the revision flake.lock names.
 BOTTEGA ?= ../bottega
+# Intonaco, which Scalpello starts from: the look, the search, tmux, the recipes, the keys on C-z.
+# In nix develop it is the one of flake.lock; without Nix, a clone alongside.
+INTONACO ?= ../intonaco
 
 # The files that bring the modules written in bottega into Emacs Lisp, one line each
 # (bottega-require): compiling them checks the modules (make core).
@@ -24,7 +27,7 @@ COMPILED  = $(foreach m,$(SDK),lisp/scalpello-sdk-$(m).el) \
             $(foreach m,$(ON_TOP),lisp/scalpello-$(m)-core.el)
 LIBRARIES = $(COMPILED) lisp/scalpello-sdk.el lisp/scalpello-commands.el lisp/scalpello-asking.el lisp/scalpello-plan.el lisp/scalpello-app.el \
             lisp/scalpello-mcp.el lisp/scalpello-harpoon.el lisp/scalpello-tavole.el lisp/scalpello-line.el lisp/scalpello-banco.el \
-            lisp/scalpello-tmux.el lisp/scalpello-ocra.el lisp/scalpello-bench.el
+            lisp/scalpello-base.el
 
 .PHONY: test test-lisp test-go compile site logo ocra core roundtrip clean
 
@@ -36,7 +39,7 @@ $(BOTTEGA_ELC): $(wildcard $(BOTTEGA)/lisp/bottega*.el)
 test: test-lisp test-go
 
 test-lisp: $(BOTTEGA_ELC)
-	$(EMACS) --batch -Q -L lisp -L roundtrip -L $(BOTTEGA)/lisp -l test/scalpello-test.el -f ert-run-tests-batch-and-exit
+	$(EMACS) --batch -Q -L lisp -L roundtrip -L $(BOTTEGA)/lisp -L $(INTONACO)/lisp -l test/scalpello-test.el -f ert-run-tests-batch-and-exit
 
 test-go:
 	go vet ./...
@@ -44,7 +47,7 @@ test-go:
 
 # The house libraries only: the other modules want the external packages.
 compile: $(BOTTEGA_ELC)
-	$(EMACS) --batch -Q -L lisp -L $(BOTTEGA)/lisp --eval '(setq byte-compile-error-on-warn t)' \
+	$(EMACS) --batch -Q -L lisp -L $(BOTTEGA)/lisp -L $(INTONACO)/lisp --eval '(setq byte-compile-error-on-warn t)' \
 	  -f batch-byte-compile $(LIBRARIES)
 	rm -f lisp/*.elc
 
@@ -52,7 +55,7 @@ compile: $(BOTTEGA_ELC)
 site: $(BOTTEGA_ELC)
 	mkdir -p _build
 	$(EMACS) --batch -Q -L $(BOTTEGA)/lisp -l bottega-ocra -f bottega-ocra-batch css > _build/ocra.css
-	BOTTEGA=$(abspath $(BOTTEGA)) $(RACO) scribble --htmls ++style _build/ocra.css ++style doc/style.css \
+	BOTTEGA=$(abspath $(BOTTEGA)) INTONACO=$(abspath $(INTONACO)) $(RACO) scribble --htmls ++style _build/ocra.css ++style doc/style.css \
 	  --dest _build doc/scalpello.scrbl
 	@echo "Open _build/scalpello/index.html"
 

@@ -2,16 +2,13 @@
 
 ;;; Commentary:
 ;; They run with no external packages and without tmux:
-;;   emacs --batch -L lisp -L roundtrip -l test/scalpello-test.el -f ert-run-tests-batch-and-exit
+;;   emacs --batch -L lisp -L roundtrip -L ../bottega/lisp -L ../intonaco/lisp -l test/scalpello-test.el -f ert-run-tests-batch-and-exit
 
 ;;; Code:
 
 (require 'ert)
 (require 'cl-lib)
 (require 'scalpello-harpoon)
-(require 'scalpello-tmux)
-(require 'scalpello-ocra)
-(require 'scalpello-bench)
 (require 'scalpello-sdk)
 (require 'scalpello-sdk-fake-buffer)
 (require 'scalpello-commands)
@@ -114,129 +111,6 @@ Inside BODY, `root' is the directory and the files a.el b.el c.el exist."
   (should (equal (scalpello-harpoon-core-slot "b.el" '("a.el" "b.el")) '(2)))
   (should-not (scalpello-harpoon-core-slot "c.el" '("a.el" "b.el"))))
 
-;;;; tmux
-
-(ert-deftest scalpello-tmux-arguments ()
-  (let ((scalpello-tmux-popup '("-w" "80%"))
-        (scalpello-tmux-sessionizer "s"))
-    (should (equal (scalpello-tmux--sessionizer-arguments)
-                   '("display-popup" "-E" "-w" "80%" "s"))))
-  (should (equal (scalpello-tmux--window-arguments "/p/" "go test ./...")
-                 '("new-window" "-c" "/p/" "go test ./...")))
-  (should (equal (scalpello-tmux--window-arguments "/p/")
-                 '("new-window" "-c" "/p/")))
-  (should (equal (scalpello-tmux--full-target ":2" "scalpello")
-                 "scalpello:2"))
-  (should (equal (scalpello-tmux--full-target "%7" "scalpello") "%7"))
-  (should (equal (scalpello-tmux--send-arguments "x:2" "make")
-                 '(("send-keys" "-t" "x:2" "-l" "make")
-                   ("send-keys" "-t" "x:2" "Enter")))))
-
-(ert-deftest scalpello-tmux-sends-the-current-line ()
-  (let ((calls nil)
-        (process-environment (cons "TMUX=/tmp/fake,1,0" process-environment)))
-    (let ((scalpello-tmux-run-function
-           (lambda (arguments &optional _)
-             (push arguments calls)
-             (when (equal (car arguments) "display-message") "work"))))
-      (with-temp-buffer
-        (insert "first\n(+ 1 2)   \nlast")
-        (goto-char (point-min))
-        (forward-line 1)
-        (scalpello-tmux-send ":2")))
-    (should (member '("send-keys" "-t" "work:2" "-l" "(+ 1 2)") calls))
-    (should (member '("send-keys" "-t" "work:2" "Enter") calls))))
-
-(ert-deftest scalpello-tmux-osc52 ()
-  (should (equal (scalpello-tmux--osc52 "ciao") "\e]52;c;Y2lhbw==\a"))
-  (should (equal (scalpello-tmux--osc52 "è") "\e]52;c;w6g=\a")))
-
-(ert-deftest scalpello-tmux-clipboard-mode-is-reversible ()
-  (let ((interprogram-cut-function #'ignore)
-        (scalpello-tmux--previous-cut nil))
-    (scalpello-tmux-clipboard-mode 1)
-    (scalpello-tmux-clipboard-mode 1)     ; twice: no recursion
-    (should (eq interprogram-cut-function #'scalpello-tmux-copy))
-    (should (eq scalpello-tmux--previous-cut #'ignore))
-    (scalpello-tmux-clipboard-mode -1)
-    (should (eq interprogram-cut-function #'ignore))))
-
-;;;; Ocra
-
-(ert-deftest scalpello-ocra-palette-is-complete ()
-  "Every role the table of faces uses exists in Ocra."
-  (let ((names (mapcar #'car (scalpello-ocra-read))))
-    (dolist (row scalpello-ocra-faces)
-      (dolist (role (list (nth 1 row) (nth 2 row)))
-        (when role
-          (should (memq role names)))))))
-
-(ert-deftest scalpello-ocra-attributes ()
-  (should (equal (scalpello-ocra--attributes '(x ink surface bold italic) 'light)
-                 '(:foreground "#15130f" :background "#efe0b4"
-                   :weight bold :slant italic)))
-  (should (equal (scalpello-ocra--attributes '(x nil nil (wave cinabro)) 'dark)
-                 '(:underline (:style wave :color "#ee8f78"))))
-  (should-error (scalpello-ocra--attributes '(x nil nil sparkling) 'dark)))
-
-(ert-deftest scalpello-ocra-themes-toggle ()
-  (let ((custom-enabled-themes custom-enabled-themes))
-    (scalpello-ocra-activate 'dark)
-    (should (equal custom-enabled-themes '(ocra-scura)))
-    (should (equal (face-background 'default) "#2a2418"))
-    (scalpello-ocra-toggle)
-    (should (equal custom-enabled-themes '(ocra)))
-    (should (equal (face-foreground 'font-lock-string-face) "#38641f"))
-    (disable-theme 'ocra)))
-
-;;;; Bench
-
-(defconst scalpello-test--workshops
-  '((garzoncello :marker "libro/garzoncello.scrbl")
-    (bottega     :marker "lisp/bottega-check.el")))
-
-(ert-deftest scalpello-bench-recognizes-the-workshop ()
-  (let ((root (file-name-as-directory (make-temp-file "bench-" t))))
-    (unwind-protect
-        (progn
-          (should-not (scalpello-bench--recognize root scalpello-test--workshops))
-          (make-directory (expand-file-name "lisp" root) t)
-          (write-region "" nil (expand-file-name "lisp/bottega-check.el" root))
-          (should (eq (car (scalpello-bench--recognize root scalpello-test--workshops))
-                      'bottega)))
-      (delete-directory root t))))
-
-(ert-deftest scalpello-bench-command ()
-  (should (equal (scalpello-bench--command '("t" "make test") nil "/p/")
-                 "make test"))
-  (should (equal (scalpello-bench--command '("c" "make check M=%f") "/p/book/a b.bot" "/p/")
-                 "make check M=book/a\\ b.bot"))
-  (should-error (scalpello-bench--command '("c" "make check M=%f") nil "/p/")
-                :type 'user-error)
-  (should (equal (scalpello-bench--command '("t" "make test") nil "/p/"
-                                           "nix develop --command sh -c %s")
-                 "nix develop --command sh -c make\\ test")))
-
-(ert-deftest scalpello-bench-needs-nix ()
-  (let ((root (file-name-as-directory (make-temp-file "bench-" t))))
-    (unwind-protect
-        (progn
-          (should-not (scalpello-bench--needs-nix-p root nil))
-          (write-region "" nil (expand-file-name "flake.nix" root))
-          (should (scalpello-bench--needs-nix-p root '("HOME=/h")))
-          (should-not (scalpello-bench--needs-nix-p root '("IN_NIX_SHELL=impure"))))
-      (delete-directory root t))))
-
-(ert-deftest scalpello-bench-the-workshops-of-avit-io ()
-  "The default recipes are well formed."
-  (dolist (entry scalpello-bench-workshops)
-    (should (stringp (plist-get (cdr entry) :marker)))
-    (should (stringp (plist-get (cdr entry) :lang)))
-    (dolist (recipe (plist-get (cdr entry) :recipes))
-      (should (stringp (nth 0 recipe)))
-      (should (stringp (nth 1 recipe)))
-      (should (memq (nth 2 recipe) '(nil compile tmux))))))
-
 ;;;; The SDK (sdk/) and the commands written on it (core/commands.bot)
 
 (defun scalpello-test--on-the-real-one (marked command)
@@ -329,6 +203,7 @@ the shell on a real buffer must give the same text."
     (defalias 'which-key-mode #'ignore))
   (let ((use-package-always-ensure nil)
         (inhibit-message t))
+    ;; Intonaco's keys, then Scalpello's: the map is both
     (require 'scalpello-keys))
   (let ((bindings (scalpello-sdk-keys-Keymap.bindings (scalpello-sdk-keys-scalpello))))
     (should (> (length bindings) 20))

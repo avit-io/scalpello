@@ -49,7 +49,7 @@ parte.
 
 @headed-table['("Tasto" "La domanda" "Per provare")
  (list @key{C-h k} "che cosa fa questo tasto?" @key{C-h k C-z a})
- (list @key{C-h f} "che cosa fa questa funzione?" @tt{scalpello-ocra-activate})
+ (list @key{C-h f} "che cosa fa questa funzione?" @tt{intonaco-ocra-activate})
  (list @key{C-h v} "che valore ha questa variabile, e perché?" @tt{scalpello-state-dir})
  (list @key{C-h m} "quali modi sono accesi qui, e con quali tasti?" @elem{in un file @tt{.rkt}})
  (list @key{C-h o} "e questo simbolo, che cos'è?" @tt{font-lock-string-face})
@@ -115,8 +115,8 @@ solo, nella prima. Le due non si disturbano.
 
 Per passare una funzione come argomento la si nomina con @tt{#'}, e per
 chiamare una funzione che sta nella casella del valore si usa
-@tt{funcall}. Il modulo @tt{scalpello-tmux} lo fa di continuo: la variabile
-@tt{scalpello-tmux-run-function} contiene la funzione che lancia tmux, e
+@tt{funcall}. Il modulo @tt{intonaco-tmux} lo fa di continuo: la variabile
+@tt{intonaco-tmux-run-function} contiene la funzione che lancia tmux, e
 i test ci mettono al suo posto una funzione finta che annota le chiamate.
 Le funzioni sono valori anche qui; abitano soltanto in un'altra casella.
 
@@ -180,7 +180,7 @@ dove serve costruire liste con dei buchi. La funzione che traduce la
 tabella di Ocra in ciò che Emacs vuole ne è un esempio:
 
 @elisp|{
-(scalpello-ocra--attributes '(font-lock-comment-face syn-comment nil italic) 'dark)
+(intonaco-ocra--attributes '(font-lock-comment-face syn-comment nil italic) 'dark)
 (let ((colore "#d6b866")) `(:foreground ,colore :weight bold))}|
 
 Le macro, invece, sono un poco diverse. Quelle di Racket sono
@@ -207,18 +207,21 @@ fatica: le botteghe del banco sono fatte così.
 
 @section{Un ordine per leggere}
 
-I file di Scalpello si possono leggere in qualunque ordine, ma questo
-sale per gradi. @tt{early-init.el} mostra @tt{setq}, @tt{defconst} e
-@tt{quote} in poche righe. @tt{lisp/scalpello-base.el} introduce le
-variabili che valgono per un solo buffer, i modi che si accendono e
-spengono, gli hook e il backquote. @tt{lisp/scalpello-keys.el} spiega
-come un tasto diventa un comando. @tt{lisp/scalpello-harpoon.el} è la
+I file si possono leggere in qualunque ordine, ma questo sale per gradi.
+I primi sono di Intonaco, l'Emacs da cui Scalpello parte
+(@hyperlink["https://github.com/avit-io/intonaco"]{github.com/avit-io/intonaco}).
+Il suo @tt{early-init.el} mostra @tt{setq}, @tt{defvar} e @tt{quote} in
+poche righe. @tt{lisp/intonaco-base.el} introduce le variabili che valgono
+per un solo buffer, i modi che si accendono e spengono, gli hook e il
+backquote. @tt{lisp/intonaco-keys.el} spiega come un tasto diventa un
+comando, e @tt{lisp/scalpello-keys.el} come Scalpello aggiunge i suoi alla
+stessa mappa. @tt{lisp/scalpello-harpoon.el} è la
 prima libreria vera: liste di coppie, @tt{read} e @tt{pp} per salvarle,
 una macro, un piccolo modo maggiore; e @tt{test/scalpello-test.el} mostra
-come la si mette alla prova. Poi @tt{lisp/scalpello-ocra.el}, dove la
-configurazione diventa dato; @tt{lisp/scalpello-bench.el}, con
+come la si mette alla prova. Poi @tt{lisp/intonaco-ocra.el}, dove la
+configurazione diventa dato; @tt{lisp/intonaco-bench.el}, con
 @tt{defcustom}, le plist e il legame dinamico; e per ultimo
-@tt{lisp/scalpello-tmux.el}, che parla con il mondo fuori da Emacs.
+@tt{lisp/intonaco-tmux.el}, che parla con il mondo fuori da Emacs.
 
 Ogni file comincia con una pagina «Per chi comincia» che riprende queste
 idee nel punto in cui servono.
@@ -226,11 +229,11 @@ idee nel punto in cui servono.
 @section{Esercizi}
 
 @itemlist[#:style 'ordered
-  @item{In @tt{lisp/scalpello-ocra.el} si trovi, nella tabella
-        @tt{scalpello-ocra-faces}, la riga di @tt{font-lock-comment-face},
+  @item{In @tt{lisp/intonaco-ocra.el} si trovi, nella tabella
+        @tt{intonaco-ocra-faces}, la riga di @tt{font-lock-comment-face},
         e si cambi @tt{syn-comment} in @tt{syn-special}. Con il cursore
         dentro la tabella si prema @key{C-M-x}, poi si valuti
-        @tt{(scalpello-ocra-activate 'dark)}. Che cosa è cambiato, e che
+        @tt{(intonaco-ocra-activate 'dark)}. Che cosa è cambiato, e che
         cosa no? Quante righe di codice si sono dovute toccare?}
 
   @item{Si metta il cursore dopo @tt{(scalpello-harpoon--define-jumps 9)}
@@ -245,9 +248,9 @@ idee nel punto in cui servono.
         @tt{bottega-corrente} non fosse stata dichiarata con @tt{defvar}?
         Perché?}
 
-  @item{Si aggiunga a @tt{scalpello-bench-workshops} una bottega per un
+  @item{Si aggiunga a @tt{intonaco-bench-workshops} una bottega per un
         progetto proprio, con almeno una ricetta che usi @tt{%f}. Si scriva
-        poi un test, sul modello di @tt{scalpello-bench-command}, che
+        poi un test, sul modello di @tt{intonaco-bench-command}, che
         controlli il comando prodotto.}
 
   @item{L'indicatore dell'arpione nella riga di stato mostra «⚓2» quando il

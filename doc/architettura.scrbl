@@ -122,7 +122,7 @@ terminale
    ├─ sessione "bottega" ───────────── daemon Emacs "bottega"
    │  ├─ 1:editor
    │  └─ 2:shell
-   └─ popup: scalpello-sessionizer     (prefix f  oppure  C-z f)
+   └─ popup: intonaco-sessionizer     (prefix f  oppure  C-z f)
 }|
 
 Da questa forma vengono alcune comodità che non si sono dovute
@@ -131,7 +131,7 @@ resta vivo con i suoi buffer, e la finestra, quando Emacs esce, ricade su
 una shell invece di sparire. Un progetto non vede i buffer degli altri,
 come accade con istanze separate di nvim, e l'elenco dei buffer resta
 corto. Dentro Emacs @tt{(daemonp)} restituisce il nome del daemon, che è
-anche il nome della sessione: il modulo @tt{scalpello-tmux} sa così a chi
+anche il nome della sessione: il modulo @tt{intonaco-tmux} sa così a chi
 parlare senza doverlo chiedere. E il ciclo di vita dei daemon non va
 gestito, perché @tt{emacsclient -s NOME -a ''} ne avvia uno da sé quando
 manca.
@@ -233,9 +233,9 @@ libreria nuova, con i suoi test. La configurazione di un pacchetto esterno
 va in @tt{search}, in @tt{code} o in un modulo di configurazione nuovo.
 Un comando che in un progetto si lancia sempre diventa una ricetta del
 banco. Un tasto globale va in @tt{keys}. Un colore si cambia nella tabella
-@tt{scalpello-ocra-faces}, oppure, se riguarda tutti, in Ocra stessa,
+@tt{intonaco-ocra-faces}, oppure, se riguarda tutti, in Ocra stessa,
 dentro bottega. Ciò che riguarda tmux va nel modulo omonimo o in
-@tt{tmux/scalpello.conf}.
+@tt{tmux/intonaco.conf}.
 
 @section{Il pacchetto Nix}
 
@@ -251,7 +251,7 @@ trovi il nostro, quello che conosce la configurazione, e non un altro
 Emacs installato sulla macchina.
 
 @verbatim|{
-scalpello-sessionizer   PATH += bin/ di scalpello, fzf
+intonaco-sessionizer   PATH += bin/ di scalpello, fzf
   └─ emacsclient -s NOME -t -a '' .     PATH += bin/ di scalpello
        └─ emacs --daemon=NOME           wrapper: --init-directory=share/scalpello
             │                           PATH += racket (per racket-mode), ripgrep, direnv
@@ -261,7 +261,7 @@ scalpello-sessionizer   PATH += bin/ di scalpello, fzf
 @headed-table['("Uscita del flake" "Che cosa contiene")
  (list @tt{packages.default} @elem{Emacs da terminale (@tt{emacs-nox}) configurato, con @tt{tmux/ocra.conf}})
  (list @tt{packages.scalpello-gui} "lo stesso con l'Emacs grafico")
- (list @tt{packages.scalpello-sessionizer} "il solo sessionizer")
+ (list @tt{packages.intonaco-sessionizer} "il solo sessionizer")
  (list @tt{packages.site} "questo sito, nei colori di Ocra")
  (list @tt{overlays.default} "tutto quanto sopra, per NixOS o home-manager")
  (list @tt{checks} "i test di Lisp e di Go, i nuclei controllati dal kernel, il sito")
@@ -289,8 +289,8 @@ Accanto c'è @tt{scalpello-mcp}, il ponte fra un agente e un Emacs
 (@secref["agente"]): un altro binario senza dipendenze, che copia righe fra
 l'entrata e l'uscita dell'agente e il socket di quell'Emacs, e nient'altro.
 
-Due variabili d'ambiente regolano il sessionizer. @tt{SCALPELLO_PROJECTS} elenca le
+Due variabili d'ambiente regolano il sessionizer. @tt{INTONACO_PROJECTS} elenca le
 cartelle che contengono i progetti, separate da due punti, e vale
-@tt{~/projects:~/work} se non la si imposta. @tt{SCALPELLO_EDITOR} è il
+@tt{~/projects:~/work} se non la si imposta. @tt{INTONACO_EDITOR} è il
 comando della finestra @tt{editor}, dove @tt{{session}} viene sostituito
 dal nome; se manca è @tt{emacsclient -s {session} -t -a '' .}.

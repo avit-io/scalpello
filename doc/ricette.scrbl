@@ -26,7 +26,7 @@ veste dei colori di Ocra senza copiarli.
 
 Ogni progetto ha i suoi comandi ricorrenti: quello che costruisce, quello
 che controlla, quello che prova tutto da capo. Scalpello li tiene in una
-tabella di Lisp, @tt{scalpello-bench-workshops}. Riconosce una bottega da
+tabella di Lisp, @tt{intonaco-bench-workshops}. Riconosce una bottega da
 un file che ha solo lei, il suo @emph{segno}; @key{C-z r} ne mostra le
 ricette e lancia quella scelta in un buffer di compilazione, dove
 @key{M-g n} e @key{M-g p} vanno avanti e indietro tra gli errori.
@@ -44,18 +44,18 @@ eseguita dentro @tt{nix develop}, con gli strumenti che il progetto
 dichiara.
 
 @elisp|{
-(scalpello-bench--command '("controlla" "make check M=%f")
+(intonaco-bench--command '("controlla" "make check M=%f")
                           "/progetti/bottega/book/03-functions.bot"
                           "/progetti/bottega/")
-(scalpello-bench--command '("test" "make test") nil "/progetti/bottega/"
-                          scalpello-bench-wrap)}|
+(intonaco-bench--command '("test" "make test") nil "/progetti/bottega/"
+                          intonaco-bench-wrap)}|
 
 Le ricette che vogliono un dialogo, come il prompt di Racket, si aprono in
 una finestra di tmux invece che in un buffer. Aggiungere una bottega vuol
 dire aggiungere una lista, e nient'altro:
 
 @verbatim|{
-(add-to-list 'scalpello-bench-workshops
+(add-to-list 'intonaco-bench-workshops
              '(go-service :marker "go.mod"
                           :lang "racket/base"
                           :recipes (("build" "go build ./...")
@@ -100,15 +100,15 @@ e, una volta, un @tt{direnv allow}.
 Ocra è la fonte unica, e Scalpello non ne ricopia i colori a mano: li
 legge. La tavolozza sta in bottega come dato, una lista Lisp in
 @tt{bottega-ocra.eld}, accanto al codice che ne fa i temi per tmux, il
-sito, Neovim e i terminali. Il modulo @tt{scalpello-ocra} la legge con
+sito, Neovim e i terminali. Il modulo @tt{intonaco-ocra} la legge con
 @tt{read}, lo stesso lettore che Emacs usa per il codice, e una tabella
 dice quale ruolo di Ocra colora ogni face di Emacs.
 
 @elisp|{
-(scalpello-ocra-color 'syn-value 'dark)
-(scalpello-ocra-color 'syn-value 'light)
-(assq 'font-lock-string-face scalpello-ocra-faces)
-(car (scalpello-ocra-specs 'dark))}|
+(intonaco-ocra-color 'syn-value 'dark)
+(intonaco-ocra-color 'syn-value 'light)
+(assq 'font-lock-string-face intonaco-ocra-faces)
+(car (intonaco-ocra-specs 'dark))}|
 
 Lo stesso file di bottega produce i colori di tmux, che il flake mette in
 @tt{share/scalpello/tmux/ocra.conf}, e il foglio di stile di queste pagine.
@@ -116,7 +116,7 @@ Lo stesso file di bottega produce i colori di tmux, che il flake mette in
 @verbatim|{
 bottega/lisp/bottega-ocra.eld  i colori: (surface "#efe0b4" "#2a2418" "The page…") …
    │
-   │  scalpello-ocra-faces     quale ruolo colora quale face
+   │  intonaco-ocra-faces     quale ruolo colora quale face
    ▼
 i temi ocra e ocra-scura       C-z o passa dall'uno all'altro
 

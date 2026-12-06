@@ -136,7 +136,8 @@ sola per @key{C-/}, che le annulla tutte insieme.
 @section{Il tasto}
 
 I tasti di Scalpello sono scritti due volte: in
-@tt{lisp/scalpello-keys.el}, dove Emacs li legge, e in
+@tt{lisp/intonaco-keys.el} di Intonaco e in @tt{lisp/scalpello-keys.el},
+dove Emacs li legge, e in
 @tt{sdk/keys.bot}, dove sono una lista di legami con la prova che
 nessuna sequenza è il principio di un'altra. La prova non la scrive
 nessuno: si aggiunge una riga alla lista,

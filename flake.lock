@@ -16,6 +16,29 @@
         "type": "github"
       }
     },
+    "intonaco": {
+      "inputs": {
+        "bottega": [
+          "bottega"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796573600,
+        "narHash": "sha256-VLkypxnqkTXpXeTh3N3ktBQeidfh0LcWa++cD4Zn81U=",
+        "owner": "avit-io",
+        "repo": "intonaco",
+        "rev": "5b3f11298f960acc37580c437f12319e77b3c10f",
+        "type": "github"
+      },
+      "original": {
+        "owner": "avit-io",
+        "repo": "intonaco",
+        "type": "github"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1795963614,
@@ -35,6 +58,7 @@
     "root": {
       "inputs": {
         "bottega": "bottega",
+        "intonaco": "intonaco",
         "nixpkgs": "nixpkgs"
       }
     }

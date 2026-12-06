@@ -16,6 +16,11 @@ libro all'Emacs Lisp di tutti i giorni.
 
 Nelle botteghe lo scalpellino si batteva da sé i ferri alla forgia. Questo è un ferro di quel genere.
 
+Scalpello parte da [Intonaco](https://github.com/avit-io/intonaco), l'Emacs come lo si vuole: i colori
+di Ocra, la ricerca, i linguaggi, tmux e il sessionizer, le ricette, i tasti su `C-z`. Chi vuole solo
+quello prende l'intonaco; Scalpello ci aggiunge il suo motore, scritto in bottega: l'arpione, i
+comandi, le applicazioni, il banco, disegno.
+
 ## Provarlo
 
 Serve [Nix](https://nixos.org) con i flake.
@@ -26,50 +31,51 @@ nix run github:avit-io/scalpello#sessionizer  # scegli un progetto e aprine la s
 ```
 
 Per tenerlo, si installa il pacchetto (`packages.default`, o `overlays.default` per NixOS e
-home-manager) e si include in tmux il frammento che porta con sé:
+home-manager, che porta anche quelli di Intonaco) e si include in tmux il frammento di Intonaco, che il
+pacchetto porta con sé:
 
 ```
-source-file ~/.nix-profile/share/scalpello/tmux/scalpello.conf
+source-file ~/.nix-profile/share/scalpello/tmux/intonaco.conf
 source-file ~/.nix-profile/share/scalpello/tmux/ocra.conf
 ```
 
 Tutto quello da cui dipende è fissato in `flake.lock`: nixpkgs (Emacs e i suoi pacchetti, Go, kind,
-Racket per il sito e per racket-mode) e bottega, che controlla e compila i moduli e dà i colori di
-Ocra. Si aggiorna di proposito, con `nix flake update`,
-e `nix flake check` dice se regge ancora; le azioni di GitHub sono fissate al commit.
+Racket per il sito e per racket-mode), Intonaco, e bottega, che controlla e compila i moduli e dà i
+colori di Ocra; Intonaco segue gli stessi nixpkgs e bottega. Si aggiorna di proposito, con
+`nix flake update`, e `nix flake check` dice se regge ancora; le azioni di GitHub sono fissate al commit.
 
-Senza Nix si clona il repository in `~/.config/emacs`: i pacchetti arrivano da ELPA e MELPA al primo
-avvio, nell'ultima versione e non fissati, e il sessionizer si compila con
-`go install ./cmd/scalpello-sessionizer`. bottega, che controlla i moduli di `sdk/`, `mestica/`,
-`affresco/`, `core/` e `tavole/`, è un suo clone accanto a questo (`../bottega`), o arriva da git al
+Senza Nix si clonano tre repository uno accanto all'altro, `intonaco`, `bottega` e `scalpello`, e si
+punta Emacs su questo (`emacs --init-directory ~/src/scalpello`, o il clone in `~/.config/emacs`):
+l'`early-init.el` trova Intonaco in `../intonaco` e lo carica per primo. I pacchetti arrivano da ELPA
+e MELPA al primo avvio, nell'ultima versione e non fissati. bottega, che controlla i moduli di `sdk/`,
+`mestica/`, `affresco/`, `core/` e `tavole/`, è il clone accanto (`../bottega`), o arriva da git al
 primo avvio; ogni modulo si controlla la prima volta che si carica, e poi non più finché non cambia.
 
 ## I tasti
 
-I tasti di Emacs restano tutti. Si aggiunge una mappa su `C-z`, che dopo mezzo secondo di esitazione
-mostra da sé che cosa contiene.
+I tasti di Emacs restano tutti. Intonaco aggiunge una mappa su `C-z`, che dopo mezzo secondo di
+esitazione mostra da sé che cosa contiene, e Scalpello ci aggiunge i suoi.
 
 | | |
 |---|---|
-| `prefix f`, `C-z f` | il sessionizer: un progetto, una sessione, un daemon di Emacs |
-| `C-z p f`, `C-z p s` | trovare un file, cercare nel progetto |
+| `prefix f`, `C-z f` | il sessionizer: un progetto, una sessione, un daemon di Emacs (Intonaco) |
+| `C-z p f`, `C-z p s` | trovare un file, cercare nel progetto (Intonaco) |
+| `C-z r`, `C-z q` | le ricette del progetto, il quaderno (Intonaco) |
+| `C-z o` | Ocra chiara o scura (Intonaco) |
 | `C-z a`, `C-z e`, `M-1`…`M-4` | l'arpione: fissare un file, vedere l'elenco, saltarci |
-| `C-z r`, `C-z q` | le ricette del progetto, il quaderno (Racket per garzoncello, un modulo `.bot` per bottega) |
-| `C-z o` | Ocra chiara o scura |
+| `C-z (`, `C-z ;` | i comandi scritti nell'SDK: tra parentesi, commentare la riga |
 | `C-z SPC i`, `C-z SPC w`, `C-z SPC m`, `C-z SPC k`, `C-z SPC n` | le tavole: le issue; Limes, va tutto bene e se no dove fa male (da Prometheus); la posta; le opere su tutti i cluster, che cosa è dichiarato in git e che cosa si osserva; le note |
 | `C-z SPC b`, `bin/banco SCRIPT` | il banco: una shell dove la riga è un termine di bottega, controllata dal kernel prima che parta qualcosa; senza schermo, uno script |
-| `C-z g`, `C-z u` | magit, l'albero degli annullamenti |
+| `C-z g`, `C-z u` | magit, l'albero degli annullamenti (Intonaco) |
 
 ## Il repository
 
 | | |
 |---|---|
-| `early-init.el`, `init.el` | l'avvio: che cosa si carica e in che ordine |
-| `lisp/` | i moduli: configurazione (`base`, `look`, `search`, `code`, `keys`) e librerie di casa (`ocra`, `harpoon`, `tmux`, `bench`), il guscio unico dei piani e delle applicazioni (`sdk`, `commands`, `asking`, `plan`, `app`, `line`), le tavole (`tavole`, `mcp`), il banco senza schermo (`banco`) |
+| `early-init.el`, `init.el` | l'avvio: Intonaco prima, poi il motore |
+| `lisp/` | i moduli: ciò che serve sotto il motore (`base`) e i suoi tasti (`keys`), l'arpione (`harpoon`), il guscio unico dei piani e delle applicazioni (`sdk`, `commands`, `asking`, `plan`, `app`, `line`), le tavole (`tavole`, `mcp`), il banco senza schermo (`banco`) |
 | `test/` | i test delle librerie di casa, con ERT |
-| `cmd/scalpello-sessionizer/` | il sessionizer, in Go |
 | `cmd/scalpello-mcp/` | il ponte fra un agente e un Emacs, in Go |
-| `tmux/` | il frammento di configurazione per tmux |
 | `doc/` | il sito, in [Scribble](https://docs.racket-lang.org/scribble/) |
 | `sdk/` | ciò che Emacs offre, detto con i tipi di bottega: dati, posizioni, comandi, tasti |
 | `mestica/` | ciò che Emacs non ha, lavorato da quello: il confine, ciò che vive altrove |

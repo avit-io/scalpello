@@ -1,61 +1,30 @@
 ;;; early-init.el --- Before the first frame  -*- lexical-binding: t; -*-
 
 ;;; Commentary:
-;; Emacs reads this file before it draws anything, and before init.el.
-;; Only what must happen that early belongs here:
+;; Scalpello starts from Intonaco (github.com/avit-io/intonaco), and so
+;; does this file: it finds Intonaco, keeps the state where Scalpello has
+;; always kept it, and reads Intonaco's early-init.el, which does the rest
+;; (memory during startup, a bare interface from the first frame on).
 ;;
-;; - plenty of memory during startup, so that it is fast;
-;; - bars and menus removed before they appear, rather than afterwards;
-;; - configuration (this repository, which may be read-only in the Nix
-;;   store) kept apart from state (the files Emacs writes while you use
-;;   it: history, backups, caches).
-;;
-;; For beginners: the first line of every file says `lexical-binding: t'.
-;; It means that the names introduced by `let' and by parameters hold
-;; only inside the text that encloses them, as in Racket.  Without that
-;; line Emacs would use the old rule, dynamic binding.  The same subject
-;; comes back in doc/leggere.scrbl.
+;; Intonaco is beside this configuration: in the Nix package, in
+;; intonaco/; in a clone, a clone of Intonaco beside this one.
 
 ;;; Code:
 
-;; `setq' assigns a value to a variable: (setq name value name value ...).
-;; During startup the garbage collector must not interrupt: `scalpello-base'
-;; brings it back to normal once startup is over.
-(setq gc-cons-threshold most-positive-fixnum
-      gc-cons-percentage 0.6)
+(defconst scalpello-intonaco-dir
+  (let ((here (file-name-directory (file-truename (or load-file-name buffer-file-name)))))
+    (seq-find (lambda (d) (file-exists-p (expand-file-name "early-init.el" d)))
+              (list (expand-file-name "intonaco/" here) (expand-file-name "../intonaco/" here))))
+  "Where Intonaco's configuration is.")
 
-;; `defconst' declares a name that is not meant to change.  The string
-;; after the value is its documentation: C-h v scalpello-state-dir shows it.
-(defconst scalpello-state-dir
+(unless scalpello-intonaco-dir
+  (error "Scalpello: Intonaco is not here; clone github.com/avit-io/intonaco beside this repository"))
+
+;; Scalpello's state stays where it was: $XDG_STATE_HOME/scalpello.
+(defvar intonaco-state-dir
   (file-name-as-directory
-   (expand-file-name "scalpello"
-                     ;; `or' returns the first non-nil value: the
-                     ;; environment variable if set, else the default.
-                     (or (getenv "XDG_STATE_HOME") "~/.local/state")))
-  "Where Scalpello writes its state: history, harpoon, notebooks, caches.
-The configuration may be read-only; this directory may not.")
-(make-directory scalpello-state-dir t)
+   (expand-file-name "scalpello" (or (getenv "XDG_STATE_HOME") "~/.local/state"))))
 
-;; Natively compiled code goes with the state, not next to the configuration.
-;; `fboundp' asks whether a function exists: Emacs builds without native
-;; compilation have neither this function nor the feature.
-(when (and (fboundp 'startup-redirect-eln-cache)
-           (featurep 'native-compile))
-  (startup-redirect-eln-cache
-   (expand-file-name "eln-cache/" scalpello-state-dir)))
-
-;; Packages are set up by `scalpello-base' (Nix, or package.el).
-(setq package-enable-at-startup nil)
-
-;; A bare interface from the first frame on.  `push' puts an element at
-;; the head of a list; the quote in front of (menu-bar-lines . 0) says
-;; "this is data, not a call": it is `quote'.
-(push '(menu-bar-lines . 0) default-frame-alist)
-(push '(tool-bar-lines . 0) default-frame-alist)
-(push '(vertical-scroll-bars) default-frame-alist)
-(setq inhibit-startup-screen t
-      inhibit-startup-echo-area-message user-login-name
-      initial-scratch-message nil
-      frame-inhibit-implied-resize t)
+(load (expand-file-name "early-init.el" scalpello-intonaco-dir) nil t)
 
 ;;; early-init.el ends here

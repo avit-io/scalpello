@@ -110,7 +110,7 @@ alla luce degli attriti annotati nel frattempo.
    @bold{Racket}: coerente con la documentazione, ma avvio più lento per un
    comando lanciato di continuo.}
  #:consequences @elem{Si compila: con Nix non se ne accorge nessuno; senza,
-   basta @tt{go install ./cmd/scalpello-sessionizer}.}]
+   basta @tt{go install ./cmd/intonaco-sessionizer}.}]
 
 @decision[#:number 8
  #:title "Documentazione in Scribble"
@@ -132,7 +132,7 @@ alla luce degli attriti annotati nel frattempo.
    tmux e i terminali. Un tema di Emacs scritto a mano se ne
    allontanerebbe al primo cambiamento.}
  #:choice @elem{Scalpello legge la tavolozza di bottega,
-   @tt{bottega-ocra.eld}, con @tt{read}; una tabella in @tt{scalpello-ocra}
+   @tt{bottega-ocra.eld}, con @tt{read}; una tabella in @tt{intonaco-ocra}
    dice quale ruolo colora quale face, sullo stampo di @tt{nvim-groups}.
    Fino a @secref["D28"] un programma Racket la copiava nel repository, e
    il flake controllava che la copia fosse allineata.}
@@ -162,7 +162,7 @@ alla luce degli attriti annotati nel frattempo.
  #:status "provvisoria"
  #:context @elem{Ogni progetto della bottega ha i suoi comandi
    ricorrenti, e vanno lanciati dal posto giusto e nell'ambiente giusto.}
- #:choice @elem{@tt{scalpello-bench-workshops}: un progetto si riconosce
+ #:choice @elem{@tt{intonaco-bench-workshops}: un progetto si riconosce
    da un file segno, e le sue ricette sono liste. Scalpello le esegue in
    un buffer di compilazione, dentro @tt{nix develop} se serve.}
  #:alternatives @elem{@bold{.dir-locals.el in ogni repo}: scriverebbe
@@ -683,4 +683,27 @@ alla luce degli attriti annotati nel frattempo.
    (eseguito dalla shell della macchina), che un disegno sbagliato si rifiuta
    prima, e le sessioni nel mondo finto. I servizi, i registri, i segreti del
    vecchio disegno non ci sono ancora.}]
+
+@decision[#:number 32
+ #:title "Intonaco: l'Emacs, in un repository suo"
+ #:status "provvisoria"
+ #:context @elem{Scalpello teneva insieme due cose che cambiano a ritmi diversi:
+   l'Emacs come lo si vuole (i colori, la ricerca, i linguaggi, tmux, le
+   ricette, i tasti) e il motore scritto in bottega. Chi voleva solo il primo
+   doveva prendersi anche bottega, e un guasto nel motore toccava l'editor.}
+ #:choice @elem{Il primo è @hyperlink["https://github.com/avit-io/intonaco"]{Intonaco},
+   un flake suo: un pacchetto, un overlay, un modulo per home-manager, e un
+   test che lo avvia da solo, senza bottega. Scalpello lo prende come input
+   (con gli stessi nixpkgs e lo stesso bottega), carica il suo
+   @tt{early-init.el} e il suo @tt{init.el}, e poi i propri moduli: aggiunge i
+   suoi tasti a @tt{intonaco-leader-map} e l'arpione alla mode line
+   (@tt{intonaco-look-segments}). Lo stato resta in
+   @tt{$XDG_STATE_HOME/scalpello}.}
+ #:alternatives @elem{@bold{Due strati nello stesso repository}: la regola
+   «la base non richiede il motore» resterebbe un'abitudine, e la base non si
+   installerebbe da sola.}
+ #:consequences @elem{Senza Nix i cloni sono tre, uno accanto all'altro. Una
+   modifica che tocca un tasto di tutti e due sono due commit. Di bottega,
+   Intonaco usa solo la tavolozza di Ocra. Il sito resta qui per ora, anche
+   nelle parti che raccontano Intonaco.}]
 
