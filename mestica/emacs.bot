@@ -60,7 +60,3 @@
 
 (claim sorted (→ (List String) (Cmd (List String))))
 (define (sorted ss) (read-as texts-of "a list of texts" (ask (sort-texts ss))))
-
-; Another tavola, opened with ARGUMENT: what it finishes with. It waits as long as that is open.
-(claim open-tavola (→ String Datum (Cmd Datum)))
-(define (open-tavola name argument) (ask (open name argument)))

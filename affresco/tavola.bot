@@ -31,7 +31,6 @@
   (program String)                ; a program it may run, always the same
   (letters)                       ; it may compose letters and send them
   (shell)                         ; it runs what a person writes, as a shell: anything they could do
-  (opens String)                  ; it may open this tavola, and have what it finishes with
   (agent))                        ; an agent may open it (lisp/scalpello-mcp.el)
 
 ; What the person chose, by name: a site's URL, a command, a setting. The shell gives it; where
@@ -59,7 +58,8 @@
   (needs (List Need))
   (M Type)
   (Msg Type)
-  (app (→ Given (App M Msg)))
+  (R Type)
+  (app (→ Given (App M Msg R)))
   (calls (→ String (List Datum) (Maybe (Cmd Datum)))))
 
 ; §tavola-of
@@ -68,18 +68,18 @@
 (define (no-calls _ _) nothing)
 
 ; An application that is the same for everybody.
-(claim tavola-of (∀ ((M Type) (Msg Type)) (→ String String String (List Need) (App M Msg) Tavola)))
-(define (tavola-of name says key needs a) (tavola name says key needs M Msg (λ (_) a) no-calls))
+(claim tavola-of (∀ ((M Type) (Msg Type) (R Type)) (→ String String String (List Need) (App M Msg R) Tavola)))
+(define (tavola-of name says key needs a) (tavola name says key needs M Msg R (λ (_) a) no-calls))
 
 ; An application made from what the person chose.
-(claim tavola-with (∀ ((M Type) (Msg Type)) (→ String String String (List Need) (→ Given (App M Msg)) Tavola)))
-(define (tavola-with name says key needs a) (tavola name says key needs M Msg a no-calls))
+(claim tavola-with (∀ ((M Type) (Msg Type) (R Type)) (→ String String String (List Need) (→ Given (App M Msg R)) Tavola)))
+(define (tavola-with name says key needs a) (tavola name says key needs M Msg R a no-calls))
 
 ; The same, with calls of its own.
-(claim tavola-calling (∀ ((M Type) (Msg Type))
-                        (→ String String String (List Need) (→ Given (App M Msg))
+(claim tavola-calling (∀ ((M Type) (Msg Type) (R Type))
+                        (→ String String String (List Need) (→ Given (App M Msg R))
                            (→ String (List Datum) (Maybe (Cmd Datum))) Tavola)))
-(define (tavola-calling name says key needs a calls) (tavola name says key needs M Msg a calls))
+(define (tavola-calling name says key needs a calls) (tavola name says key needs M Msg R a calls))
 
 ; What the shell follows in the place of a request: the plan of a call the tavola knows, or
 ; nothing, and the request is asked as it is.
@@ -152,20 +152,14 @@
     (nil false)
     ((:: n rest) (or (match n (shell true) (_ false)) (declared-shell? rest)))))
 
-(claim declared-opens? (→ (List Need) String Bool))
-(define (declared-opens? ns t)
-  (match ns
-    (nil false)
-    ((:: n rest) (or (match n ((opens x) (same? x t)) (_ false)) (declared-opens? rest t)))))
-
 (claim declared-agent? (→ (List Need) Bool))
 (define (declared-agent? ns)
   (match ns
     (nil false)
     ((:: n rest) (or (match n (agent true) (_ false)) (declared-agent? rest)))))
 
-; Whether a request touches the world: a file, a program, a letter, the network, a shell,
-; another tavola, a service.
+; Whether a request touches the world: a file, a program, a letter, the network, a shell, a
+; service.
 ; Questions to the person, and what Emacs only computes (a fresh name, the clock, reading a
 ; letter, reading or writing a JSON text, Lisp data, a regexp, sorting), do not.
 (claim touches? (→ Request Bool))
@@ -189,7 +183,6 @@
     ((variable _) true)
     ((visit _) true)
     ((line _ _) true)
-    ((open _ _) true)
     ((call _ _) true)
     (_ false)))
 
@@ -216,7 +209,6 @@
     ((variable _) (declared-shell? ns))
     ((visit _) (declared-shell? ns))
     ((line _ _) (declared-shell? ns))
-    ((open t _) (declared-opens? ns t))
     ((call _ _) false)
     (_ true)))
 
@@ -270,7 +262,6 @@
     (((variable _) _) refl)
     (((visit _) _) refl)
     (((line _ _) _) refl)
-    (((open _ _) _) refl)
     (((call _ _) _) refl)
     (((choose _ _) ()))
     (((enter _) ()))
@@ -307,7 +298,6 @@
     (((variable _) ()))
     (((visit _) ()))
     (((line _ _) ()))
-    (((open _ _) ()))
     (((call _ _) ()))
     (((choose _ _) _) refl)
     (((enter _) _) refl)
@@ -386,18 +376,6 @@
 (claim not-another-in-its-root
   (≡ (permitted? git-needs (defaults git-needs) (run-in (place "repository" nil) "rm" (list "-rf" "."))) false))
 (define not-another-in-its-root auto)
-
-; Another tavola: the one named, and no other.
-(claim opens-banco (List Need))
-(define opens-banco (list (opens "banco")))
-
-(claim opens-what-it-said
-  (≡ (permitted? opens-banco (defaults opens-banco) (open "banco" none)) true))
-(define opens-what-it-said auto)
-
-(claim not-another-tavola
-  (≡ (permitted? opens-banco (defaults opens-banco) (open "mail" none)) false))
-(define not-another-tavola auto)
 
 ; A line of bottega, a process, a directory: only with shell.
 (claim no-shell-no-line

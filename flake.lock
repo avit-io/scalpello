@@ -3,11 +3,11 @@
     "bottega": {
       "flake": false,
       "locked": {
-        "lastModified": 1796567850,
-        "narHash": "sha256-1jtXvaG45ORS6plCpUSw+vqoJDY8D4PP9zL2vfyXOz0=",
+        "lastModified": 1796568880,
+        "narHash": "sha256-hd38h8xuCs+7KDyiPtTs54JJgdF9AgyDaJOvnisPMCI=",
         "owner": "avit-io",
         "repo": "bottega",
-        "rev": "0fadec871d84bbf505e1e5ca2c28a4fb04084dc5",
+        "rev": "c16ac4746c37ae47328a868d0f9ced89d8cdd6f4",
         "type": "github"
       },
       "original": {

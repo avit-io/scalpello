@@ -142,7 +142,7 @@
               (watch-ended (concat "heard what nobody listens to: " label))))))
 
 ; Reading the stacks is one plan: one request, its answer understood, or the reason it failed.
-(claim read-again (Order Message))
+(claim read-again (Order Message ⊥))
 (define read-again
   (asking (ask (call "stacks/read" nil)) (λ (d) (from-stacks (all-read stack-from d))) failed-to-read))
 
@@ -181,7 +181,7 @@
 
 ; §update
 ; To read again: at once if nothing is on its way; otherwise after what is.
-(claim ask-to-read (→ Model (Step Model Message)))
+(claim ask-to-read (→ Model (Step Model Message ⊥)))
 (define (ask-to-read m)
   (match (Model.asking m)
     (at-rest (step (model (Model.stacks m) asked (Model.watching m) (Model.opened m))
@@ -189,7 +189,7 @@
     (_ (step (model (Model.stacks m) asked-again (Model.watching m) (Model.opened m)) nil))))
 
 ; An answer came: if in the meantime it was asked again, one more reading follows.
-(claim answered (→ Asking (Remote (List Stack)) Bool (Maybe String) (List (Order Message)) (Step Model Message)))
+(claim answered (→ Asking (Remote (List Stack)) Bool (Maybe String) (List (Order Message ⊥)) (Step Model Message ⊥)))
 (define (answered was stacks watching opened saying)
   (match was
     (asked-again (step (model stacks asked watching opened) (++ saying (list read-again))))
@@ -272,7 +272,7 @@
                                 (confirmed-change f cluster name now)))))))))
 ; §
 
-(claim update (→ Capabilities Model Message (Step Model Message)))
+(claim update (→ Capabilities Model Message (Step Model Message ⊥)))
 (define (update f m msg)
   (match msg
     ((arrived ss)
@@ -588,7 +588,7 @@
 ; §
 
 ; The page, with what the adapter of the repository can write.
-(claim fleet-for (→ Capabilities (App Model Message)))
+(claim fleet-for (→ Capabilities (App Model Message ⊥)))
 (define (fleet-for f)
   (app (step (model waiting asked false nothing) (list read-again))
        (update f)
@@ -596,7 +596,7 @@
        heard
        listening))
 
-(claim fleet (App Model Message))
+(claim fleet (App Model Message ⊥))
 (define fleet (fleet-for in-house))
 ; §
 

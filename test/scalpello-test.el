@@ -1252,7 +1252,7 @@ Inside BODY, (call METHOD PARAMS) sends a request and returns its answer."
   "(require bottega/lib/text scalpello/sdk/datum scalpello/sdk/request scalpello/mestica/plan
          scalpello/mestica/emacs scalpello/affresco/app scalpello/affresco/tavola)
 (data Message (arrived (List String)) (refused String))
-(claim peek (App (List String) Message))
+(claim peek (App (List String) Message ⊥))
 (define peek
   (app (step nil (list (asking (names-in (place \"notes\" nil)) arrived refused)))
        (λ (m msg) (match msg ((arrived ns) (step ns nil)) ((refused why) (step m (list (say why))))))
@@ -1411,6 +1411,17 @@ The notes are in a new directory, NOTES, with two of them."
     (let ((open (lambda () (cl-find-if (lambda (b) (string-prefix-p "*banco*" (buffer-name b))) (buffer-list)))))
       (scalpello-test--wait-for (lambda () (not (funcall open))))
       (should-not (funcall open)))))
+
+(ert-deftest scalpello-banco-opens-an-application ()
+  "A line opens an application, a value: the plan goes on with what it finishes with, typed."
+  (scalpello-test--with-banco
+    (should (equal (scalpello-banco-run
+                    '("(require scalpello/core/banco)"
+                      "(bind (open (script (list \"(echo \\\"a\\\")\" \"(ls \\\"non-c-e\\\")\"))) (λ (t) (ret (length (Transcript.entries t)))))")
+                    20)
+                   '(t ("(require scalpello/core/banco)" "declared" "scalpello/core/banco")
+                       ("(bind (open (script (list \"(echo \\\"a\\\")\" \"(ls \\\"non-c-e\\\")\"))) (λ (t) (ret (length (Transcript.entries t)))))"
+                        "value" "2" "Nat"))))))
 
 (ert-deftest scalpello-banco-a-script ()
   "A script: the lines of a file, a claim with its define; banco without a screen."

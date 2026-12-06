@@ -2,9 +2,9 @@
 
 ;;; Commentary:
 ;; A script of banco is a file of lines of bottega, as one writes them at its prompt
-;; (core/banco.bot).  Run without a screen it is the same application, opened the way another
-;; tavola opens it: with the lines, by the request open; what it finishes with is printed, and
-;; the exit code says whether every line went well.
+;; (core/banco.bot).  Run without a screen it is the same application, (script LINES), opened
+;; as any plan opens an application; what it finishes with is printed, and the exit code says
+;; whether every line went well.
 ;;
 ;;   emacs --batch -l scalpello-banco -f scalpello-banco-batch SCRIPT
 ;;
@@ -16,6 +16,7 @@
 
 (require 'cl-lib)
 (require 'scalpello-tavole)
+(require 'scalpello-banco-core)
 
 (defun scalpello-banco-lines (text)
   "The lines of a script TEXT: each form at the top, as it is written.
@@ -41,24 +42,39 @@ A claim and the form after it, its define, are one line."
       (nreverse lines))))
 
 (defun scalpello-banco-run (lines &optional wait)
-  "Open banco with LINES and wait for what it finishes with: (OK . ENTRIES).
-OK is non-nil if every line went well; each entry is (LINE KIND . WHAT).
-WAIT is how many seconds to wait at most, 600 by default."
-  (let ((outcome nil)
-        (deadline (+ (float-time) (or wait 600))))
+  "Open (script LINES) of core/banco.bot and wait for what it finishes with.
+It asks in the name of the tavola banco: its need is shell.  The value:
+\(OK . ENTRIES), OK non-nil if every line went well; an entry is (LINE KIND
+. WHAT), as `scalpello-banco-entry' writes it.  WAIT is how many seconds to
+wait at most, 600 by default."
+  (let* ((outcome nil)
+         (deadline (+ (float-time) (or wait 600)))
+         (tavola (or (cdr (assoc "banco" scalpello-tavole)) (error "banco: the tavola is not hung")))
+         (needs (scalpello-affresco-tavola-Tavola.needs tavola)))
     (save-window-excursion
-      (scalpello-tavole--open-for "banco" lines
-                                  (lambda (d) (setq outcome (cons 'given (scalpello-plan-lisp d))))
-                                  (lambda (why) (setq outcome (cons 'refused why)))))
+      (scalpello-app-start (generate-new-buffer-name "*banco*")
+                           (scalpello-banco-core-script lines) nil nil
+                           (scalpello-tavole--roots "banco" needs)
+                           tavola (scalpello-tavole--given "banco" needs)
+                           (cons (lambda (r) (setq outcome (cons 'given r)))
+                                 (lambda (why) (setq outcome (cons 'refused why))))))
     (while (and (not outcome) (< (float-time) deadline))
       (accept-process-output nil 0.05))
     (pcase outcome
-      (`(given ,status . ,entries) (cons (equal status "ok") entries))
+      (`(given transcript ,ok ,entries) (cons ok (mapcar #'scalpello-banco-entry entries)))
       (`(refused . ,why) (error "banco: %s" why))
       (_ (error "banco: no answer in %s seconds" (or wait 600))))))
 
+(defun scalpello-banco-entry (e)
+  "An Entry of core/banco.bot, as it comes from Emacs Lisp: (LINE KIND . WHAT)."
+  (pcase e
+    (`(entry ,line (declared ,names)) (cons line (cons "declared" names)))
+    (`(entry ,line (valued ,v ,type)) (list line "value" v type))
+    (`(entry ,line (ran ,code ,output ,errors)) (list line "ran" code output errors))
+    (`(entry ,line (refused ,why)) (list line "refused" why))))
+
 (defun scalpello-banco-print (entries)
-  "Write what each line did, as the page shows it."
+  "Write what each line did, as the page shows it: errors on standard error."
   (dolist (e entries)
     (pcase e
       (`(,_ "ran" ,_ ,output ,errors)

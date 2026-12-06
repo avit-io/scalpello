@@ -45,7 +45,8 @@
 (defun scalpello-plan-follow (plan ask give refuse)
   "Follow PLAN; then GIVE its value, or REFUSE with why it stopped.
 ASK is called with each request, a function to give its answer (a
-Datum) and one to refuse it with a reason.
+Datum) and one to refuse it with a reason; and with each application
+the plan opens, (open APP), to give what it finishes with.
 
 It is the semantics of mestica/plan.bot, with what follows each part
 kept as a list of frames instead of nested functions: (bind . K) and
@@ -98,8 +99,10 @@ picks up the frames where they were."
                             (lambda (why) (unless over (funcall finish (list 'fail why)))))))
              (setq starting nil)
              (if outcome (setq plan outcome) (setq going nil)))))
-        (`(ask ,r)
-         ;; answered while ASK is still running: go on in this loop; answered later: start
+        ((or `(ask ,r) (and `(open ,_) r))
+         ;; a request, or an application to open (affresco/app.bot): ASK carries out both; the
+         ;; answer to a request is a datum, what an application finishes with is its value.
+         ;; Answered while ASK is still running: go on in this loop; answered later: start
          ;; a loop of its own, from the same frames
          (let ((asking t) (outcome nil) (saved frames))
            (funcall ask r

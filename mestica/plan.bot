@@ -13,7 +13,9 @@
 ; «What is proved, and what is not».)
 
 ; §plan
-(data Cmd : (→ Type (Type 1))
+; The data is open: affresco/app.bot adds (open APPLICATION), a plan that opens an application
+; and has what it finishes with. Whoever follows a plan says what to do with that, or stops.
+(data Cmd : (→ Type (Type 1)) #:open
   (ret     : (→ A (Cmd A)))                                   ; done: this is the result
   (fail    : (→ String (Cmd A)))                              ; stopped: why
   (ask     : (→ Request (Cmd Datum)))                         ; a request; its answer is a datum
@@ -96,7 +98,9 @@
        ((recover c1 h) (follow f c1 answers ok (λ (why more) (follow f (h why) more ok ko))))
        ; at once, in Emacs; here, one after the other: what is asked is the same, and the laws
        ; speak of what is asked, not of when it is answered
-       ((at-once cs) (follow f (each cs) answers ok ko))))))
+       ((at-once cs) (follow f (each cs) answers ok ko))
+       ; an application opened: a list of answers does not stand for a person at its page
+       (_ (ko "it opens an application, which a list of answers cannot follow" answers))))))
 
 ; §run
 (claim finished (∀ ((A Type)) (→ A (List Reply) (Trace A))))

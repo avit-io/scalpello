@@ -449,11 +449,11 @@
                                     (sorted (map Reading.service (first-of-each (concat-lists lists) nil)))))))))
 ; §
 
-(claim read-again (→ Edge (Order Message)))
+(claim read-again (→ Edge (Order Message ⊥)))
 (define (read-again e) (asking (read-edge e) arrived unreachable))
 
 ; §update
-(claim update (→ Edge Model Message (Step Model Message)))
+(claim update (→ Edge Model Message (Step Model Message ⊥)))
 (define (update e m msg)
   (match msg
     ((arrived rs)
@@ -819,7 +819,7 @@
 
 ; The application, given the objective (errors out of a thousand, and milliseconds) and the
 ; pledges to look after.
-(claim limes (→ Edge Nat Nat (List Pledge) (App Model Message)))
+(claim limes (→ Edge Nat Nat (List Pledge) (App Model Message ⊥)))
 (define (limes e max-errors max-duration pledges)
   (app (step (model (objective max-errors max-duration) pledges nothing nothing nothing)
              (list (read-again e)))
@@ -953,11 +953,11 @@
 (claim pledge-named (→ String (List String) Pledge))
 (define (pledge-named name requires) (pledge name requires))
 
-(claim watch (App Model Message))
+(claim watch (App Model Message ⊥))
 (define watch (limes fake-edge 10 500 nil))
 
 ; The same watch, looking after what a shop undertakes.
-(claim guard (App Model Message))
+(claim guard (App Model Message ⊥))
 (define guard
   (limes fake-edge 10 500 (list (pledge "sell" (list "api" "checkout"))
                       (pledge "find" (list "search"))

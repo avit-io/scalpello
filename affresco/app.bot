@@ -20,12 +20,12 @@
 ; --- what is asked of the world ---
 
 ; What a step leaves to do: a plan, which ends with a message for the application; a word for
-; the echo area, which needs no answer; or the end, with what the application ends with. An
-; application another one opened (the request open) gives it that; one a person opened closes.
-(data Order : (→ Type (Type 1))
-  (perform : (→ (Cmd A) (Order A)))
-  (say     : (→ String (Order A)))
-  (finish  : (→ Datum (Order A))))          ; it is over: this is what it ends with
+; the echo area, which needs no answer; or the end, with what the application finishes with, a
+; value of its type R. An application nobody waits for has R empty (⊥): it never finishes.
+(data Order : (→ Type Type (Type 1))
+  (perform : (→ (Cmd A) (Order A R)))
+  (say     : (→ String (Order A R)))
+  (finish  : (→ R (Order A R))))            ; it is over: this is what it finishes with
 
 ; --- what is shown ---
 
@@ -36,9 +36,9 @@
   (name String)
   (sends Msg))
 
-(record (Step M Msg)
+(record (Step M Msg R)
   (model M)
-  (orders (List (Order Msg))))
+  (orders (List (Order Msg R))))
 
 ; --- what the shell paints ---
 
@@ -86,29 +86,39 @@
 (data Subscription
   (listen String String (List String)))
 
-(record (App M Msg)
-  (start (Step M Msg))
-  (update (→ M Msg (Step M Msg)))
+(record (App M Msg R)
+  (start (Step M Msg R))
+  (update (→ M Msg (Step M Msg R)))
   (render (→ M (Page Msg)))
   (heard (→ String Datum Msg))                ; an event, with its label, becomes a message
   (listening (→ M (List Subscription))))      ; what it listens to, as the model stands
 
-(claim app-start (∀ ((M Type) (Msg Type)) (→ (App M Msg) (Step M Msg))))
+; §open
+; An application is a value, and opening it is a step of a plan: (open a) shows its page, a
+; person uses it, and the plan goes on with what it finishes with, a value of its type. It is
+; the same plan, followed by the same executor: an application opened from another, from a line
+; of banco or from a script is opened the same way. What it may ask of the world is what whoever
+; opened it may: it asks in their name. If its page is closed before it finishes, the plan fails.
+(extend Cmd
+  (open : (∀ ((M Type) (Msg Type)) (→ (App M Msg R) (Cmd R)))))
+; §
+
+(claim app-start (∀ ((M Type) (Msg Type) (R Type)) (→ (App M Msg R) (Step M Msg R))))
 (define (app-start a) (App.start a))
 
-(claim app-pressed (∀ ((M Type) (Msg Type)) (→ (App M Msg) M Msg (Step M Msg))))
+(claim app-pressed (∀ ((M Type) (Msg Type) (R Type)) (→ (App M Msg R) M Msg (Step M Msg R))))
 (define (app-pressed a m msg) ((App.update a) m msg))
 
-(claim app-heard (∀ ((M Type) (Msg Type)) (→ (App M Msg) M String Datum (Step M Msg))))
+(claim app-heard (∀ ((M Type) (Msg Type) (R Type)) (→ (App M Msg R) M String Datum (Step M Msg R))))
 (define (app-heard a m label d) ((App.update a) m ((App.heard a) label d)))
 
 ; A plan whose answer becomes a message, and whose failure too: so every plan of a step ends with
 ; a message, whatever the world does.
-(claim asking (∀ ((A Type) (Msg Type)) (→ (Cmd A) (→ A Msg) (→ String Msg) (Order Msg))))
+(claim asking (∀ ((A Type) (Msg Type) (R Type)) (→ (Cmd A) (→ A Msg) (→ String Msg) (Order Msg R))))
 (define (asking c answered failed)
   (perform (recover (as answered c) (λ (why) (ret (failed why))))))
 
-(claim app-listening (∀ ((M Type) (Msg Type)) (→ (App M Msg) M (List Subscription))))
+(claim app-listening (∀ ((M Type) (Msg Type) (R Type)) (→ (App M Msg R) M (List Subscription))))
 (define (app-listening a m) ((App.listening a) m))
 
 ; g, in a buffer one only looks at, is Emacs's revert-buffer: an application that can be read
@@ -116,7 +126,7 @@
 (claim on-revert (→ String Subscription))
 (define (on-revert label) (listen label "emacs/revert" nil))
 
-(claim app-page (∀ ((M Type) (Msg Type)) (→ (App M Msg) M (Page Msg))))
+(claim app-page (∀ ((M Type) (Msg Type) (R Type)) (→ (App M Msg R) M (Page Msg))))
 (define (app-page a m) ((App.render a) m))
 
 ; --- the page as text ---

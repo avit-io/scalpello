@@ -31,17 +31,17 @@
 (claim note (→ String Place))
 (define (note n) (place "notes" (list n)))
 
-(claim read-notes (Order Message))
+(claim read-notes (Order Message ⊥))
 (define read-notes (asking (names-in (place "notes" nil)) arrived refused))
 
-(claim opening (→ String (Order Message)))
+(claim opening (→ String (Order Message ⊥)))
 (define (opening n) (asking (edited (note n)) (λ (_) opened) refused))
 
 (claim a-name (Cmd String))
 (define a-name (read-as text-of "a name" (ask (enter "Name of the new note: "))))
 
 ; Ask a name, write the note empty, open it: the plan ends with its name.
-(claim creating (Order Message))
+(claim creating (Order Message ⊥))
 (define creating
   (asking (bind a-name (λ (n) (then (written (note n) "") (as (λ (_) n) (edited (note n))))))
           created
@@ -49,7 +49,7 @@
 
 ; --- how a message changes it ---
 
-(claim update (→ Model Message (Step Model Message)))
+(claim update (→ Model Message (Step Model Message ⊥)))
 (define (update m msg)
   (match msg
     ((arrived ns) (step (model ns) nil))
@@ -81,7 +81,7 @@
 (claim listening (→ Model (List Subscription)))
 (define (listening _m) (list (on-revert "g") (listen "directory" "files/watch" (list "notes"))))
 
-(claim notes (App Model Message))
+(claim notes (App Model Message ⊥))
 (define notes
   (app (step (model nil) (list read-notes))
        update

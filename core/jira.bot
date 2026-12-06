@@ -122,16 +122,16 @@
 (claim the-issues (Cmd Datum))
 (define the-issues (bind (text-in issues-file) data-in))
 
-(claim read-the-list (Order Message))
+(claim read-the-list (Order Message ⊥))
 (define read-the-list
   (asking the-issues from-list refused))
 
 ; --- updating ---
 
-(claim resting (→ Model (Step Model Message)))
+(claim resting (→ Model (Step Model Message ⊥)))
 (define (resting m) (step m nil))
 
-(claim saying (→ Model String (Step Model Message)))
+(claim saying (→ Model String (Step Model Message ⊥)))
 (define (saying m s) (step m (list (say s))))
 
 (claim quoted (→ Status String))
@@ -183,7 +183,7 @@
 
 ; s on an issue: one plan. Ask to which status, offering only those the workflow allows going to;
 ; then, with the answer, move it, or say why not.
-(claim ask-where (→ Model Issue (List Status) (Step Model Message)))
+(claim ask-where (→ Model Issue (List Status) (Step Model Message ⊥)))
 (define (ask-where m i where)
   (match where
     (nil (saying m (concat (Issue.id i)
@@ -195,7 +195,7 @@
                                      (λ (why) (ret (refused why))))))))))
 ; §
 
-(claim to-move (→ Model (Maybe Issue) (Step Model Message)))
+(claim to-move (→ Model (Maybe Issue) (Step Model Message ⊥)))
 (define (to-move m i)
   (match i
     (nothing (resting m))
@@ -207,7 +207,7 @@
       (issue (Issue.id i) (Issue.title i) st (Issue.description i))
       i))
 
-(claim confirmed (→ Model String (Maybe Status) (Step Model Message)))
+(claim confirmed (→ Model String (Maybe Status) (Step Model Message ⊥)))
 (define (confirmed m k st)
   (match st
     (nothing (saying m "did not understand the new status"))
@@ -216,7 +216,7 @@
            (list (say (concat k (concat ": now " (quoted s)))))))))
 
 ; §update
-(claim update (→ Model Message (Step Model Message)))
+(claim update (→ Model Message (Step Model Message ⊥)))
 (define (update m msg)
   (match msg
     ((arrived is)    (resting (model is (Model.opened m))))
@@ -264,7 +264,7 @@
 (claim render (→ Model (Page Message)))
 (define (render m) (lay-out (view m)))
 
-(claim jira (App Model Message))
+(claim jira (App Model Message ⊥))
 (define jira
   (app (step (model nil nothing) (list read-the-list))
        update

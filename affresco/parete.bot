@@ -23,7 +23,7 @@
 ; §
 
 ; An application that does nothing, for the examples.
-(claim still (App ⊤ ⊤))
+(claim still (App ⊤ ⊤ ⊥))
 (define still
   (app (step tt nil)
        (λ (m _) (step m nil))

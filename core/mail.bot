@@ -112,7 +112,7 @@
 ; §read
 ; g: synchronize, then read. A synchronization that fails is not a reason not to read what is
 ; here: it becomes a warning on the page.
-(claim sync-and-read (→ Config (Order Message)))
+(claim sync-and-read (→ Config (Order Message ⊥)))
 (define (sync-and-read c)
   (asking (bind (synchronizing (Config.sync c))
                 (λ (warning) (as (λ (box) (arrived box warning)) (read-mailbox c))))
@@ -120,7 +120,7 @@
           not-read))
 
 ; A file changed: what is here is read again, without asking the server.
-(claim read-again (→ Config (Order Message)))
+(claim read-again (→ Config (Order Message ⊥)))
 (define (read-again c) (asking (read-mailbox c) re-read not-read))
 ; §
 
@@ -249,20 +249,20 @@
 (claim with-mail (→ Model (Remote Mailbox) Model))
 (define (with-mail m r) (model r (Model.warning m) (Model.opened m)))
 
-(claim saying (→ Model String (Step Model Message)))
+(claim saying (→ Model String (Step Model Message ⊥)))
 (define (saying m s) (step m (list (say s))))
 
-(claim doing (→ Model (Cmd String) (Step Model Message)))
+(claim doing (→ Model (Cmd String) (Step Model Message ⊥)))
 (define (doing m c) (step m (list (asking c said said))))
 
-(claim with-letter (→ Model String (→ Letter (Step Model Message)) (Step Model Message)))
+(claim with-letter (→ Model String (→ Letter (Step Model Message ⊥)) (Step Model Message ⊥)))
 (define (with-letter m id k)
   (match (find-in id (in-the-mail (Model.mail m)))
     (nothing (step m nil))
     ((just l) (k l))))
 
 ; Opening an unseen letter marks it seen: in the model at once, in its file by a plan.
-(claim opening (→ Config Model String Letter (Step Model Message)))
+(claim opening (→ Config Model String Letter (Step Model Message ⊥)))
 (define (opening c m id l)
   (step (model (Model.mail m) (Model.warning m) (toggle id (Model.opened m)))
         (if (Letter.seen l)
@@ -271,14 +271,14 @@
                           (λ (_) (marked-seen id))
                           said)))))
 
-(claim to-send (→ Config Model Letter (Step Model Message)))
+(claim to-send (→ Config Model Letter (Step Model Message ⊥)))
 (define (to-send c m l)
   (match (Parsed.to (Letter.parsed l))
     (nil (saying m "the draft has no recipient"))
     (_ (doing m (sending c l)))))
 
 ; §update
-(claim update (→ Config Model Message (Step Model Message)))
+(claim update (→ Config Model Message (Step Model Message ⊥)))
 (define (update c m msg)
   (match msg
     ((arrived box warning) (step (model (now box (Model.mail m)) warning (Model.opened m)) nil))
@@ -391,7 +391,7 @@
 (claim heard (→ String Datum Message))
 (define (heard label _d) (if (same? label "reload") reload changed))
 
-(claim mail-for (→ Config (App Model Message)))
+(claim mail-for (→ Config (App Model Message ⊥)))
 (define (mail-for c)
   (app (step (model waiting nothing nothing) (list (sync-and-read c)))
        (update c)
@@ -401,7 +401,7 @@
 
 ; For the shell: the page, given where things are.
 (claim mail-on (→ String (List String) (List String) (List String) (List String) String (List String)
-                  (App Model Message)))
+                  (App Model Message ⊥)))
 (define (mail-on root inbox archive drafts sent me sync)
   (mail-for (config root inbox archive drafts sent me sync)))
 
@@ -555,10 +555,10 @@
     (_ (a-morning r))))
 ; §
 
-(claim mail (App Model Message))
+(claim mail (App Model Message ⊥))
 (define mail (mail-for here))
 
-(claim with-sync (App Model Message))
+(claim with-sync (App Model Message ⊥))
 (define with-sync (mail-for (config "mail" (list "INBOX") (list "Archive") (list "Drafts") (list "Sent")
                                     "me@avit.io" (list "mbsync" "-a"))))
 

@@ -5,7 +5,8 @@
 ; (session app world messages) starts the application, sends it the messages one after the
 ; other as if someone were pressing the keys, and has a hand-written world answer every request
 ; of its plans. It returns what would be seen in the end: the screen, and below, after a », every
-; word said in the echo area. So a whole session becomes a fact the kernel checks.
+; word said in the echo area (and «finished», if it finished). So a whole session becomes a fact
+; the kernel checks.
 
 ; The world: to a request it replies, a datum or a refusal; or it says nothing yet.
 (claim World Type)
@@ -23,8 +24,50 @@
   (model M)
   (said (List String)))
 
+; An application opened inside a plan (open, in app.bot), with the world answering its plans:
+; its model, what it still has to do, and what it finished with. Nobody presses its keys: it
+; finishes on its own, from what its plans answer, or it waits for a person and gives nothing.
+(record (Inside M Msg R)
+  (model M)
+  (orders (List (Order Msg R)))
+  (result (Maybe R)))
+
+; One order of it. FOLLOW follows a plan with the world: the message it ends with, or nothing.
+(claim after-order (∀ ((M Type) (Msg Type) (R Type))
+                     (→ (Π ((B Type)) (→ (Cmd B) (Maybe B))) (App M Msg R) M (Order Msg R) (List (Order Msg R))
+                        (Inside M Msg R))))
+(define (after-order follow a m o rest)
+  (match o
+    ((finish r) (inside m nil (just r)))
+    ((say _) (inside m rest nothing))
+    ((perform p) (match (follow Msg p)
+                   (nothing (inside m rest nothing))
+                   ((just msg) (inside (Step.model (app-pressed a m msg))
+                                        (++ rest (Step.orders (app-pressed a m msg)))
+                                        nothing))))))
+
+(claim finishing (∀ ((M Type) (Msg Type) (R Type))
+                   (→ Nat (Π ((B Type)) (→ (Cmd B) (Maybe B))) (App M Msg R) (Inside M Msg R) (Maybe R))))
+(define (finishing fuel follow a r)
+  (match* (fuel r)
+    ((zero _) nothing)
+    (((add1 _) (inside _ _ (just x))) (just x))
+    (((add1 _) (inside _ nil nothing)) nothing)
+    (((add1 k) (inside m (:: o rest) nothing)) (finishing k follow a (after-order follow a m o rest)))))
+
+; What follows a result, if there is one. (Written apart: the kernel refuses a match on a
+; computed value inside the case (open a) of against, which is nested in the match on the fuel;
+; bottega's limit, noted there.)
+(claim then-ok (∀ ((A Type) (R Type)) (→ (Maybe A) (→ A (Maybe R)) (Maybe R))))
+(define (then-ok m k)
+  (match m
+    (nothing nothing)
+    ((just x) (k x))))
+
 ; A plan, with the world answering every request: the message it ends with, or nothing if the world
 ; did not answer and the plan is still waiting. A failure is a message too (see asking, in app.bot).
+; An application it opens runs here too, with the same world, and the plan goes on with what it
+; finishes with.
 (claim against (∀ ((A Type) (R Type))
                  (→ Nat (Cmd A) World (→ A (Maybe R)) (→ String (Maybe R)) (Maybe R))))
 (define (against fuel c world ok ko)
@@ -40,17 +83,21 @@
                   ((just (refuses why)) (ko why))))
        ((bind c1 k) (against f c1 world (λ (a) (against f (k a) world ok ko)) ko))
        ((recover c1 h) (against f c1 world ok (λ (why) (against f (h why) world ok ko))))
-       ((at-once cs) (against f (each cs) world ok ko))))))
+       ((at-once cs) (against f (each cs) world ok ko))
+       ((open a) (then-ok (finishing f (λ (B q) (against f q world (λ (x) (just x)) (λ (_) nothing))) a
+                                     (inside (Step.model (App.start a)) (Step.orders (App.start a)) nothing))
+                          ok))
+       (_ nothing)))))
 
 (claim outcome-of (∀ ((Msg Type)) (→ (Cmd Msg) World (Maybe Msg))))
 (define (outcome-of c world)
   (against 200 c world (λ (m) (just m)) (λ (_) nothing)))
 
-(record (Turn M Msg)
+(record (Turn M Msg R)
   (moment (Moment M))
-  (fresh (List (Order Msg))))
+  (fresh (List (Order Msg R))))
 
-(claim with-message (∀ ((M Type) (Msg Type)) (→ (App M Msg) (Moment M) (Maybe Msg) (Turn M Msg))))
+(claim with-message (∀ ((M Type) (Msg Type) (R Type)) (→ (App M Msg R) (Moment M) (Maybe Msg) (Turn M Msg R))))
 (define (with-message a c m)
   (match m
     (nothing (turn c nil))
@@ -58,16 +105,16 @@
      (turn (moment (Step.model (app-pressed a (Moment.model c) msg)) (Moment.said c))
            (Step.orders (app-pressed a (Moment.model c) msg))))))
 
-(claim one-turn (∀ ((M Type) (Msg Type)) (→ (App M Msg) World (Moment M) (Order Msg) (Turn M Msg))))
+(claim one-turn (∀ ((M Type) (Msg Type) (R Type)) (→ (App M Msg R) World (Moment M) (Order Msg R) (Turn M Msg R))))
 (define (one-turn a world c o)
   (match o
     ((say s) (turn (moment (Moment.model c) (:: s (Moment.said c))) nil))
-    ((finish d) (turn (moment (Moment.model c) (:: (concat "finished: " (datum-text d)) (Moment.said c))) nil))
+    ((finish _) (turn (moment (Moment.model c) (:: "finished" (Moment.said c))) nil))
     ((perform p) (with-message a c (outcome-of p world)))))
 
 ; The orders are carried out one after the other, and those a message gives rise to wait their
 ; turn after the others. The first argument is the fuel: a total language does not run forever.
-(claim drain (∀ ((M Type) (Msg Type)) (→ Nat (App M Msg) World (Moment M) (List (Order Msg)) (Moment M))))
+(claim drain (∀ ((M Type) (Msg Type) (R Type)) (→ Nat (App M Msg R) World (Moment M) (List (Order Msg R)) (Moment M))))
 (define (drain fuel a world c os)
   (match* (fuel os)
     ((zero _) c)
@@ -75,11 +122,11 @@
     (((add1 k) (:: o rest))
      (drain k a world (Turn.moment (one-turn a world c o)) (++ rest (Turn.fresh (one-turn a world c o)))))))
 
-(claim after-step (∀ ((M Type) (Msg Type)) (→ (App M Msg) World (List String) (Step M Msg) (Moment M))))
+(claim after-step (∀ ((M Type) (Msg Type) (R Type)) (→ (App M Msg R) World (List String) (Step M Msg R) (Moment M))))
 (define (after-step a world said p)
   (drain 50 a world (moment (Step.model p) said) (Step.orders p)))
 
-(claim carry-on (∀ ((M Type) (Msg Type)) (→ (App M Msg) World (Moment M) (List Msg) (Moment M))))
+(claim carry-on (∀ ((M Type) (Msg Type) (R Type)) (→ (App M Msg R) World (Moment M) (List Msg) (Moment M))))
 (define (carry-on a world c msgs)
   (match msgs
     (nil c)
@@ -94,10 +141,10 @@
     (nil "")
     ((:: s rest) (concat (lined-up rest) (concat "\n» " s)))))
 
-(claim account (∀ ((M Type) (Msg Type)) (→ (App M Msg) (Moment M) String)))
+(claim account (∀ ((M Type) (Msg Type) (R Type)) (→ (App M Msg R) (Moment M) String)))
 (define (account a c)
   (concat (page-text (app-page a (Moment.model c))) (lined-up (Moment.said c))))
 
-(claim session (∀ ((M Type) (Msg Type)) (→ (App M Msg) World (List Msg) String)))
+(claim session (∀ ((M Type) (Msg Type) (R Type)) (→ (App M Msg R) World (List Msg) String)))
 (define (session a world msgs)
   (account a (carry-on a world (after-step a world nil (app-start a)) msgs)))

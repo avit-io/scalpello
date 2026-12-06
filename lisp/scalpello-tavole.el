@@ -213,19 +213,6 @@ With ANOTHER, in a buffer of its own, even if it is open already."
                          (scalpello-tavole--roots name needs)
                          tavola given)))
 
-(defun scalpello-tavole--open-for (name argument give refuse)
-  "Open the tavola NAME for another, with ARGUMENT; GIVE what it finishes with.
-It opens in a buffer of its own, where a person sees it; ARGUMENT arrives as
-the event opened.  REFUSE if no tavola NAME is hung, or it is closed before
-it finishes."
-  (if (not (assoc name scalpello-tavole))
-      (funcall refuse (format "no tavola %s is hung" name))
-    (let ((buffer (scalpello-tavola-open name t)))
-      (with-current-buffer buffer (setq scalpello-app--on-finish (cons give refuse)))
-      (scalpello-app--deliver buffer "opened" argument))))
-
-(setq scalpello-app-open-function #'scalpello-tavole--open-for)
-
 (defun scalpello-tavole-for-agents ()
   "The tavole an agent may open, as `scalpello-mcp-apps' lists applications."
   (cl-loop for (name . tavola) in scalpello-tavole

@@ -15,9 +15,10 @@
 ; (bind (glob "*.go") (λ (fs) …)).
 ;
 ; Every line that was not refused goes, in order, into the session's file: the session is a
-; script, and a script is a session. Opened by another tavola with a list of lines (open, in
-; sdk/request.bot), banco runs them one after the other and finishes with what each did; the
-; first that fails stops it, as set -e.
+; script, and a script is a session. (script LINES) is banco with the lines already written: it
+; runs them one after the other and finishes with what each did, the first that fails stopping
+; it, as set -e. Any plan opens it, (open (script …)), from another application, from a line of
+; banco itself, from bin/banco without a screen.
 ;
 ; Banco asks Emacs only one thing of its own, (line DECLARATIONS TEXT): the kernel checks the
 ; line and the shell follows it, with the same requests and the same executor as every
@@ -69,6 +70,13 @@
   (line String)
   (outcome Outcome))
 
+; §transcript
+; What a script finishes with: whether every line went well, and what each did, in order.
+(record Transcript
+  (ok Bool)
+  (entries (List Entry)))
+; §
+
 (record Model
   (directory String)
   (declarations (List String))    ; what the kernel keeps, for the lines after
@@ -84,15 +92,14 @@
   (written String)
   (put-down String)               ; the minibuffer was left: until RET
   (answered String Outcome String)  ; the line, what it did, the directory after
-  (saved)
-  (given (List String)))          ; opened with a script
+  (saved))
 
 ; --- what it asks ---
 
 (claim header-of (→ String String))
 (define (header-of dir) (concat dir " ❯ "))
 
-(claim asking-a-line (→ String (Order Message)))
+(claim asking-a-line (→ String (Order Message Transcript)))
 (define (asking-a-line dir)
   (asking (read-as text-of "a line" (ask (enter (header-of dir)))) written put-down))
 
@@ -107,7 +114,7 @@
                  (λ (why) (ret (refused why))))
         (λ (o) (as (λ (dir) (done o dir)) (read-as text-of "a directory" (ask directory))))))
 
-(claim carrying (→ (List String) String (Order Message)))
+(claim carrying (→ (List String) String (Order Message Transcript)))
 (define (carrying ds text)
   (asking (carried ds text)
           (λ (d) (answered text (Done.outcome d) (Done.directory d)))
@@ -122,13 +129,13 @@
     (nil "")
     ((:: l rest) (concat l (concat "\n" (script-text rest))))))
 
-(claim saving (→ Model (Order Message)))
+(claim saving (→ Model (Order Message Transcript)))
 (define (saving m)
   (asking (ask (write-file (session-place (Model.file m)) (script-text (Model.script m))))
           (λ (_) saved) put-down))
 
 ; Where the session begins, and a name for its file.
-(claim beginning (Order Message))
+(claim beginning (Order Message Transcript))
 (define beginning
   (asking (bind (read-as text-of "a directory" (ask directory))
                 (λ (dir) (as (λ (name) (began dir (concat name ".banco"))) a-fresh-name)))
@@ -156,15 +163,6 @@
 (define (where m dir name)
   (model dir (Model.declarations m) (Model.script m) (Model.entries m) (Model.waiting m) (Model.by-hand m) name))
 
-(claim worded-entry (→ Entry Datum))
-(define (worded-entry e)
-  (cell (text (Entry.line e))
-        (match (Entry.outcome e)
-          ((declared ns) (cell (text "declared") (items-datum (map text ns))))
-          ((valued v t) (items-datum (list (text "value") (text v) (text t))))
-          ((ran c o x) (items-datum (list (text "ran") (number c) (text o) (text x))))
-          ((refused why) (items-datum (list (text "refused") (text why)))))))
-
 (claim reversed (→ (List A) (List A) (List A)))
 (define (reversed xs acc)
   (match xs
@@ -172,14 +170,12 @@
     ((:: x rest) (reversed rest (:: x acc)))))
 
 ; §end
-; What a script finishes with: ok or failed, then every line and what it did, in order.
-(claim the-end (→ Model Bool Datum))
-(define (the-end m good)
-  (cell (text (if good "ok" "failed")) (items-datum (map worded-entry (reversed (Model.entries m) nil)))))
+(claim the-end (→ Model Bool Transcript))
+(define (the-end m good) (transcript good (reversed (Model.entries m) nil)))
 
 ; After a line: the next one, from the person or from the script; a script stops at the first
 ; line that fails.
-(claim after (→ Model Outcome (Step Model Message)))
+(claim after (→ Model Outcome (Step Model Message Transcript)))
 (define (after m o)
   (if (Model.by-hand m)
       (step m (list (saving m) (asking-a-line (Model.directory m))))
@@ -190,7 +186,7 @@
           (step m (list (finish (the-end m false)))))))
 ; §
 
-(claim update (→ Model Message (Step Model Message)))
+(claim update (→ Model Message (Step Model Message Transcript)))
 (define (update m msg)
   (match msg
     ((began dir name) (step (where m dir name) nil))
@@ -198,10 +194,7 @@
     ((written text) (step m (list (carrying (Model.declarations m) text))))
     ((put-down _) (step m nil))
     ((answered text o dir) (after (with-entry m text o dir) o))
-    (saved (step m nil))
-    ((given ls) (match ls
-                  (nil (step (with-waiting m nil) (list (finish (the-end m true)))))
-                  ((:: l rest) (step (with-waiting m rest) (list (carrying (Model.declarations m) l))))))))
+    (saved (step m nil))))
 
 ; --- how it is shown ---
 
@@ -239,21 +232,28 @@
         (list (action "RET" "write a line" write))))
 
 ; §app
-; Opened by another tavola with a list of lines, it runs them (the event opened); otherwise a
-; person writes them.
-(claim lines-given (→ Datum (List String)))
-(define (lines-given d)
-  (match (all-of text-from d)
-    ((just ls) ls)
-    (nothing nil)))
+(claim listening (→ Model (List Subscription)))
+(define (listening _) nil)
 
-(claim banco (App Model Message))
+; A person writes the lines.
+(claim banco (App Model Message Transcript))
 (define banco
   (app (step (model "" nil nil nil nil true "") (list beginning))
        update
        render
-       (λ (label d) (if (same? label "opened") (given (lines-given d)) write))
-       (λ (_) nil)))
+       (λ (_ _) write)
+       listening))
+
+; The lines are written already: it runs them, and finishes.
+(claim script (→ (List String) (App Model Message Transcript)))
+(define (script ls)
+  (app (match ls
+         (nil (step (model "" nil nil nil nil false "") (list (finish (transcript true nil)))))
+         ((:: l rest) (step (model "" nil nil nil rest false "") (list (carrying nil l)))))
+       update
+       render
+       (λ (_ _) write)
+       listening))
 ; §
 
 ; --- sessions, on a world made here ---
@@ -285,20 +285,36 @@
 
 ; §sessions
 (claim a-script
-  (≡ (session banco workshop (list (given (list "(echo \"ciao\")" "(claim f (→ Nat Nat)) (define (f n) (+ n 1))" "(f 2)"))))
-     "Banco  /home/a\n❯ (echo \"ciao\")\n  ciao\n❯ (claim f (→ Nat Nat)) (define (f n) (+ n 1))\n  declared f\n❯ (f 2)\n  3 : Nat\n» finished: (\"ok\" (\"(echo \\\"ciao\\\")\" \"ran\" 0 \"ciao\n\" \"\") (\"(claim f (→ Nat Nat)) (define (f n) (+ n 1))\" \"declared\" \"f\") (\"(f 2)\" \"value\" \"3\" \"Nat\"))"))
+  (≡ (session (script (list "(echo \"ciao\")" "(claim f (→ Nat Nat)) (define (f n) (+ n 1))" "(f 2)")) workshop nil)
+     "Banco  /home/a\n❯ (echo \"ciao\")\n  ciao\n❯ (claim f (→ Nat Nat)) (define (f n) (+ n 1))\n  declared f\n❯ (f 2)\n  3 : Nat\n» finished"))
 (define a-script auto)
 
 ; The kernel keeps nothing a line did not declare: f, not declared, is refused, and the script
 ; stops there.
 (claim it-stops
-  (≡ (session banco workshop (list (given (list "(f 2)" "(echo \"ciao\")"))))
-     "Banco  /home/a\n❯ (f 2)\n  <line>:1:1: unknown name: f\n» finished: (\"failed\" (\"(f 2)\" \"refused\" \"<line>:1:1: unknown name: f\"))"))
+  (≡ (session (script (list "(f 2)" "(echo \"ciao\")")) workshop nil)
+     "Banco  /home/a\n❯ (f 2)\n  <line>:1:1: unknown name: f\n» finished"))
 (define it-stops auto)
 
 ; A process that ends badly fails the script too, and says its errors.
 (claim a-bad-exit
-  (≡ (session banco workshop (list (given (list "(ls \"x\")"))))
-     "Banco  /home/a\n❯ (ls \"x\")\n  ls: x: no such file\n  ✗ exit 2\n» finished: (\"failed\" (\"(ls \\\"x\\\")\" \"ran\" 2 \"\" \"ls: x: no such file\"))"))
+  (≡ (session (script (list "(ls \"x\")")) workshop nil)
+     "Banco  /home/a\n❯ (ls \"x\")\n  ls: x: no such file\n  ✗ exit 2\n» finished"))
 (define a-bad-exit auto)
+
+; Opened by a plan, from anywhere: the plan goes on with what it finished with, a Transcript.
+(claim opened-by-a-plan
+  (≡ (outcome-of (open (script (list "(echo \"ciao\")" "(ls \"x\")" "(f 2)"))) workshop)
+     (just (transcript false (list (entry "(echo \"ciao\")" (ran 0 "ciao\n" ""))
+                                   (entry "(ls \"x\")" (ran 2 "" "ls: x: no such file")))))))
+(define opened-by-a-plan auto)
+
+(claim what-it-did (→ (Cmd Transcript) (Cmd (List String))))
+(define (what-it-did c) (as (λ (t) (map (λ (e) (Entry.line e)) (Transcript.entries t))) c))
+
+; And composed as any plan: here, which lines it ran.
+(claim composed
+  (≡ (outcome-of (what-it-did (open (script (list "(echo \"ciao\")")))) workshop)
+     (just (list "(echo \"ciao\")"))))
+(define composed auto)
 ; §

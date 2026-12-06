@@ -53,7 +53,6 @@
 (require 'scalpello-affresco-tavola)
 (require 'scalpello-plan)
 (require 'scalpello-line)
-(require 'scalpello-sdk-datum)
 
 (defvar-local scalpello-app--app nil "The application of this buffer.")
 (defvar-local scalpello-app--model nil "Its model, now.")
@@ -75,14 +74,9 @@ module decides, `scalpello-app--permitted' asks it.")
 What is seen shows the last word said only if it was said after that.")
 
 (defvar-local scalpello-app--on-finish nil
-  "Who waits for what this application finishes with, if another opened it.
-\(GIVE . REFUSE): GIVE gets the datum of the order finish; REFUSE is called
+  "Who waits for what this application finishes with, if a plan opened it.
+\(GIVE . REFUSE): GIVE gets the value of the order finish; REFUSE is called
 if the buffer is killed before.")
-
-(defvar scalpello-app-open-function nil
-  "Function (NAME ARGUMENT GIVE REFUSE) that opens the tavola NAME for another.
-ARGUMENT is Lisp data, delivered as the event opened; GIVE gets what it
-finishes with.  Set by scalpello-tavole.el, where the tavole are.")
 
 (defvar-local scalpello-app--question nil
   "The pending question, if any: (WHAT CHOICES GIVE REFUSE IN-PERSON).
@@ -307,12 +301,12 @@ MAKE-STEP computes it, when its turn comes, from the model of that moment."
     (`(say ,s)
      (push s scalpello-app--said)
      (message "%s" s))
-    (`(finish ,d)
-     ;; who opened it gets D; and it closes, once this step is taken in
+    (`(finish ,r)
+     ;; the plan that opened it goes on with R; and it closes, once this step is taken in
      (let ((waiting scalpello-app--on-finish))
        (setq scalpello-app--on-finish nil)
-       (push (concat "finished: " (scalpello-sdk-datum-datum-text d)) scalpello-app--said)
-       (when waiting (funcall (car waiting) d))
+       (push "finished" scalpello-app--said)
+       (when waiting (funcall (car waiting) r))
        (run-at-time 0 nil (lambda () (when (buffer-live-p buffer) (kill-buffer buffer))))))
     (`(perform ,plan)
      ;; who started the plan is who asks, also for the questions it asks later, after a
@@ -353,6 +347,8 @@ refuses it.  While the application is driven, the question waits for
 itself is followed as its plan, each request of which is asked here in
 turn; DEPTH is how many calls R is inside of."
   (with-current-buffer buffer
+    (if (eq (car-safe r) 'open)
+        (scalpello-app--open buffer (cadr r) give refuse)
     (let ((expansion (and scalpello-app--tavola
                           (scalpello-affresco-tavola-expanded scalpello-app--tavola r)))
           (depth (or depth 0)))
@@ -368,7 +364,16 @@ turn; DEPTH is how many calls R is inside of."
                                    (let ((scalpello-app--driven driven)
                                          (scalpello-app--agent agent))
                                      (scalpello-app--ask buffer r give refuse (1+ depth))))
-                                 give refuse)))))))
+                                 give refuse))))))))
+
+(defun scalpello-app--open (buffer app give refuse)
+  "Open APP for a plan of BUFFER: GIVE what it finishes with, or REFUSE.
+It gets a buffer of its own, where a person sees it, and asks in the name of
+BUFFER: the same tavola, what the person chose, the same roots."
+  (with-current-buffer buffer
+    (scalpello-app-start (generate-new-buffer-name (concat (buffer-name buffer) "›"))
+                         app scalpello-app--services nil scalpello-app--roots
+                         scalpello-app--tavola scalpello-app--given (cons give refuse))))
 
 (defun scalpello-app--ask-emacs (buffer r give refuse)
   "Ask Emacs R for BUFFER, as it is, if it is permitted; GIVE or REFUSE."
@@ -409,10 +414,6 @@ turn; DEPTH is how many calls R is inside of."
                                    (scalpello-app--ask buffer r give refuse)))
                                (lambda (a) (funcall give (scalpello-app--datum a)))
                                refuse)))
-      (`(open ,name ,argument)
-       (if scalpello-app-open-function
-           (funcall scalpello-app-open-function name (scalpello-plan-lisp argument) give refuse)
-         (funcall refuse "here there are no tavole to open")))
       (_ (scalpello-plan-call scalpello-app--services r give refuse scalpello-app--roots))))))
 
 (defun scalpello-app--permitted (r)
@@ -486,7 +487,7 @@ declared: whether to listen again is for the core to say."
 
 ;;;; Commands
 
-(defun scalpello-app-start (name app services &optional sources roots tavola given)
+(defun scalpello-app-start (name app services &optional sources roots tavola given on-finish)
   "Open the application APP in a buffer called NAME.
 SERVICES is an alist from service name to a function of three
 arguments: the list of arguments, the function to call with the answer
@@ -497,7 +498,9 @@ event; it returns the function that stops it.  ROOTS is an alist from
 the name of a root to its directory: the only places where the
 application's files may be.  TAVOLA is the tavola the application comes
 from, if it is one: then it may ask only what its needs permit, GIVEN
-what the person chose (a function from a name to a datum)."
+what the person chose (a function from a name to a datum).  ON-FINISH,
+\(GIVE . REFUSE), is for a plan that opened it: GIVE gets what it finishes
+with; REFUSE is called if it is closed before."
   (let ((buffer (get-buffer-create name)))
     (with-current-buffer buffer
       (scalpello-app--stop-listening)
@@ -513,7 +516,8 @@ what the person chose (a function from a name to a datum)."
                                              ("process/json" . scalpello-asking-json))
                                            sources)
             scalpello-app--said nil
-            scalpello-app--question nil)
+            scalpello-app--question nil
+            scalpello-app--on-finish on-finish)
       (add-hook 'kill-buffer-hook #'scalpello-app--stop-listening nil t)
       (scalpello-app--enter buffer (lambda () (scalpello-affresco-app-app-start app))))
     (pop-to-buffer-same-window buffer)

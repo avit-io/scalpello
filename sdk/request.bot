@@ -63,8 +63,6 @@
   (variable String)                    ; its value, or none
   (visit String)                       ; a file, in a buffer of Emacs, for a person to read and write
   (line (List String) String)          ; a line of bottega, after these declarations: what it was, and did
-  ; applications
-  (open String Datum)                  ; a tavola, opened with this: what it finishes with
   ; what an application's own shell offers, by name: still for those not yet on the requests above
   (call String (List Datum)))
 
