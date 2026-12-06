@@ -1,0 +1,7 @@
+#!/bin/sh
+# banco SCRIPT: a script of banco, run without a screen (lisp/scalpello-banco.el).
+# Emacs is where it runs: bottega's kernel checks every line, Scalpello's executor follows it.
+# BOTTEGA is bottega's directory: a clone beside this one, unless it says otherwise.
+here=$(dirname "$(readlink -f "$0")")/..
+exec emacs --batch -Q -L "$here/lisp" -L "${BOTTEGA:-$here/../bottega}/lisp" \
+     -l scalpello-banco -f scalpello-banco-batch "$@"

@@ -1,0 +1,118 @@
+;;; shell.bot  -*- mode: bottega -*-
+(require bottega/lib/text "../sdk/datum.bot" "../sdk/request.bot" "plan.bot")
+; The words of a shell, in bottega: what one writes at the prompt of banco, and in its scripts.
+;
+; A command is a function of its words: (git "status"), (ls "-la" "src"). What it gives is a
+; description of processes, a Proc (sdk/request.bot), which one composes before anything runs:
+; into is the pipe, write-to and append-to are > and >>, read-from is <. A Proc runs when it is
+; asked to, (ended p), in the directory of the session; written alone on a line, banco runs it.
+;
+; Everything else is a plan (mestica/plan.bot): bind, as, then, each are the language's, so what
+; a command answers is worked on with the language's functions, not with awk.
+
+; --- commands ---
+
+; A program, as a function of as many words as it is given: (define git (command "git")).
+(claim command (∀ ((n Nat)) (→ String (Fn n String Proc))))
+(define (command program) (collect n (λ (words) (exec program words))))
+
+; What every shell has. Any other is (command "name"), or (exec "name" (list …)).
+(claim ls (∀ ((n Nat)) (Fn n String Proc)))
+(define ls (command "ls"))
+(claim cat (∀ ((n Nat)) (Fn n String Proc)))
+(define cat (command "cat"))
+(claim echo (∀ ((n Nat)) (Fn n String Proc)))
+(define echo (command "echo"))
+(claim grep (∀ ((n Nat)) (Fn n String Proc)))
+(define grep (command "grep"))
+(claim wc (∀ ((n Nat)) (Fn n String Proc)))
+(define wc (command "wc"))
+(claim head (∀ ((n Nat)) (Fn n String Proc)))
+(define head (command "head"))
+(claim tail (∀ ((n Nat)) (Fn n String Proc)))
+(define tail (command "tail"))
+(claim sort (∀ ((n Nat)) (Fn n String Proc)))
+(define sort (command "sort"))
+(claim find (∀ ((n Nat)) (Fn n String Proc)))
+(define find (command "find"))
+(claim mkdir (∀ ((n Nat)) (Fn n String Proc)))
+(define mkdir (command "mkdir"))
+(claim cp (∀ ((n Nat)) (Fn n String Proc)))
+(define cp (command "cp"))
+(claim mv (∀ ((n Nat)) (Fn n String Proc)))
+(define mv (command "mv"))
+(claim rm (∀ ((n Nat)) (Fn n String Proc)))
+(define rm (command "rm"))
+(claim diff (∀ ((n Nat)) (Fn n String Proc)))
+(define diff (command "diff"))
+(claim git (∀ ((n Nat)) (Fn n String Proc)))
+(define git (command "git"))
+(claim make (∀ ((n Nat)) (Fn n String Proc)))
+(define make (command "make"))
+(claim nix (∀ ((n Nat)) (Fn n String Proc)))
+(define nix (command "nix"))
+
+; --- running ---
+
+; The processes, run: what they ended with. A code that is not 0 is an answer, not a failure.
+(claim ended (→ Proc (Cmd Out)))
+(define (ended p) (read-as out-from "processes that ended" (ask (run-proc p))))
+
+; What they wrote; if the last ended badly, the plan fails, with its errors.
+(claim output (→ Proc (Cmd String)))
+(define (output p)
+  (bind (ended p) (λ (o) (match (Out.code o)
+                         (zero (ret (Out.output o)))
+                         (_ (fail (concat (show (Out.code o)) (concat ": " (Out.errors o)))))))))
+
+; The lines they wrote, the empty last one left out.
+(claim non-empty (→ (List String) (List String)))
+(define (non-empty ls) (filter (λ (l) (not (same? l ""))) ls))
+
+(claim lines (→ Proc (Cmd (List String))))
+(define (lines p) (as (λ (s) (non-empty (split s "\n"))) (output p)))
+
+; What they wrote, as JSON: a datum, read with the readers of mestica/json.bot.
+(claim json-of (→ Proc (Cmd Datum)))
+(define (json-of p) (bind (output p) (λ (s) (ask (parse-json s)))))
+
+; --- the session: where it is, its variables, its files ---
+
+(claim cd (→ String (Cmd String)))
+(define (cd d) (worded (ask (change-directory d))))
+
+(claim pwd (Cmd String))
+(define pwd (worded (ask directory)))
+
+(claim glob (→ String (Cmd (List String))))
+(define (glob pattern) (read-as texts-of "names" (ask (names-matching pattern))))
+
+(claim setenv (→ String String (Cmd String)))
+(define (setenv k v) (as (λ (_) v) (ask (set-variable k v))))
+
+(claim getenv (→ String (Cmd (Maybe String))))
+(define (getenv k)
+  (as (λ (d) (match d ((text s) (just s)) (_ nothing))) (ask (variable k))))
+
+(claim edit (→ String (Cmd String)))
+(define (edit f) (as (λ (_) f) (ask (visit f))))
+
+; --- many ---
+
+; A plan for each item, one after the other: what each answered.
+(claim for-each (∀ ((A Type) (B Type)) (→ (List A) (→ A (Cmd B)) (Cmd (List B)))))
+(define (for-each xs f) (each (map f xs)))
+
+; If the first fails, the second: ||.
+(claim or-else (∀ ((A Type)) (→ (Cmd A) (Cmd A) (Cmd A))))
+(define (or-else a b) (recover a (λ (_) b)))
+
+; --- facts ---
+
+(claim a-command-is-its-words
+  (≡ (git "log" "--oneline") (exec "git" (list "log" "--oneline"))))
+(define a-command-is-its-words auto)
+
+(claim a-pipe-is-data
+  (≡ (into (git "log") (grep "fix")) (into (exec "git" (list "log")) (exec "grep" (list "fix")))))
+(define a-pipe-is-data auto)

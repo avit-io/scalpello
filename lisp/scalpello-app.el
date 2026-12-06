@@ -52,6 +52,8 @@
 (require 'scalpello-affresco-app)
 (require 'scalpello-affresco-tavola)
 (require 'scalpello-plan)
+(require 'scalpello-line)
+(require 'scalpello-sdk-datum)
 
 (defvar-local scalpello-app--app nil "The application of this buffer.")
 (defvar-local scalpello-app--model nil "Its model, now.")
@@ -71,6 +73,16 @@ module decides, `scalpello-app--permitted' asks it.")
 (defvar-local scalpello-app--said-before 0
   "How much had been said when the last key was pressed.
 What is seen shows the last word said only if it was said after that.")
+
+(defvar-local scalpello-app--on-finish nil
+  "Who waits for what this application finishes with, if another opened it.
+\(GIVE . REFUSE): GIVE gets the datum of the order finish; REFUSE is called
+if the buffer is killed before.")
+
+(defvar scalpello-app-open-function nil
+  "Function (NAME ARGUMENT GIVE REFUSE) that opens the tavola NAME for another.
+ARGUMENT is Lisp data, delivered as the event opened; GIVE gets what it
+finishes with.  Set by scalpello-tavole.el, where the tavole are.")
 
 (defvar-local scalpello-app--question nil
   "The pending question, if any: (WHAT CHOICES GIVE REFUSE IN-PERSON).
@@ -295,6 +307,13 @@ MAKE-STEP computes it, when its turn comes, from the model of that moment."
     (`(say ,s)
      (push s scalpello-app--said)
      (message "%s" s))
+    (`(finish ,d)
+     ;; who opened it gets D; and it closes, once this step is taken in
+     (let ((waiting scalpello-app--on-finish))
+       (setq scalpello-app--on-finish nil)
+       (push (concat "finished: " (scalpello-sdk-datum-datum-text d)) scalpello-app--said)
+       (when waiting (funcall (car waiting) d))
+       (run-at-time 0 nil (lambda () (when (buffer-live-p buffer) (kill-buffer buffer))))))
     (`(perform ,plan)
      ;; who started the plan is who asks, also for the questions it asks later, after a
      ;; service has answered: a person at the keyboard, the cage, an agent
@@ -379,6 +398,21 @@ turn; DEPTH is how many calls R is inside of."
            (setq scalpello-app--question (list what 'any give refuse))
          (scalpello-app--redraw)
          (scalpello-app--minibuffer (lambda () (read-string (concat what ": "))) give refuse)))
+      (`(line ,declarations ,text)
+       ;; the kernel checks the line; its plan asks here, as this application, request by request
+       (let ((driven scalpello-app--driven)
+             (agent scalpello-app--agent))
+         (scalpello-line-carry declarations text
+                               (lambda (r give refuse)
+                                 (let ((scalpello-app--driven driven)
+                                       (scalpello-app--agent agent))
+                                   (scalpello-app--ask buffer r give refuse)))
+                               (lambda (a) (funcall give (scalpello-app--datum a)))
+                               refuse)))
+      (`(open ,name ,argument)
+       (if scalpello-app-open-function
+           (funcall scalpello-app-open-function name (scalpello-plan-lisp argument) give refuse)
+         (funcall refuse "here there are no tavole to open")))
       (_ (scalpello-plan-call scalpello-app--services r give refuse scalpello-app--roots))))))
 
 (defun scalpello-app--permitted (r)
@@ -444,7 +478,11 @@ declared: whether to listen again is for the core to say."
   "Stop every source of this buffer: it is being killed."
   (dolist (entry scalpello-app--listening)
     (funcall (cdr entry)))
-  (setq scalpello-app--listening nil))
+  (setq scalpello-app--listening nil)
+  (when scalpello-app--on-finish
+    (let ((waiting scalpello-app--on-finish))
+      (setq scalpello-app--on-finish nil)
+      (funcall (cdr waiting) (format "%s was closed before it finished" (buffer-name))))))
 
 ;;;; Commands
 

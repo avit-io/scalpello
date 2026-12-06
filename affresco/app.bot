@@ -19,11 +19,13 @@
 
 ; --- what is asked of the world ---
 
-; What a step leaves to do: a plan, which ends with a message for the application; or a word for
-; the echo area, which needs no answer.
+; What a step leaves to do: a plan, which ends with a message for the application; a word for
+; the echo area, which needs no answer; or the end, with what the application ends with. An
+; application another one opened (the request open) gives it that; one a person opened closes.
 (data Order : (→ Type (Type 1))
   (perform : (→ (Cmd A) (Order A)))
-  (say     : (→ String (Order A))))
+  (say     : (→ String (Order A)))
+  (finish  : (→ Datum (Order A))))          ; it is over: this is what it ends with
 
 ; --- what is shown ---
 

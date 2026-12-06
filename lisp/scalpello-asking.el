@@ -237,6 +237,68 @@ GIVE its code and output when it ends; REFUSE if it cannot start."
       (error (kill-buffer output)
              (funcall refuse (error-message-string err))))))
 
+;;;; Processes, as a shell joins them
+
+;; A Proc (sdk/request.bot) is a description: (exec PROGRAM WORDS), (into A B), (write-to FILE
+;; P), (append-to FILE P), (read-from FILE P).  Each program is a process of its own, no shell
+;; between them: what one writes is sent to the next as it comes, and a file is read or written
+;; by Emacs.  What they say on their error stream is kept apart.
+
+(defun scalpello-asking--start (p sink done errors)
+  "Start the processes of P: SINK gets what they write, DONE the code of the last.
+ERRORS is the process their error streams go to.  Return the function that feeds
+P what it reads: a text, or the symbol eof."
+  (pcase p
+    (`(exec ,program ,words)
+     (let ((process (make-process
+                     :name program :command (cons program words) :connection-type 'pipe :noquery t
+                     :stderr errors
+                     :filter (lambda (_process text) (funcall sink text))
+                     :sentinel (lambda (process _event)
+                                 (unless (process-live-p process)
+                                   (funcall done (process-exit-status process)))))))
+       (lambda (input)
+         (when (process-live-p process)
+           (if (eq input 'eof) (process-send-eof process) (process-send-string process input))))))
+    (`(into ,a ,b)
+     (let ((to-b (scalpello-asking--start b sink done errors)))
+       (scalpello-asking--start a (lambda (text) (funcall to-b text)) (lambda (_code) (funcall to-b 'eof))
+                                errors)))
+    (`(,(and how (or 'write-to 'append-to)) ,file ,q)
+     (let ((target (expand-file-name file)))
+       (when (eq how 'write-to) (write-region "" nil target nil 'silent))
+       (scalpello-asking--start q (lambda (text) (write-region text nil target t 'silent)) done errors)))
+    (`(read-from ,file ,q)
+     (let ((to-q (scalpello-asking--start q sink done errors)))
+       (funcall to-q (with-temp-buffer (insert-file-contents (expand-file-name file)) (buffer-string)))
+       (funcall to-q 'eof)
+       #'ignore))
+    (_ (error "This is not a description of processes: %S" p))))
+
+(defun scalpello-asking-processes (p give refuse)
+  "Run P, a Proc, in the current directory; GIVE (CODE OUTPUT ERRORS) at the end.
+REFUSE if a program cannot start."
+  (let* ((output nil)
+         (errors (generate-new-buffer " *scalpello-errors*"))
+         (stream (make-pipe-process :name "errors" :buffer errors :noquery t :sentinel #'ignore)))
+    (condition-case err
+        (let ((feed (scalpello-asking--start
+                     p
+                     (lambda (text) (push text output))
+                     (lambda (code)
+                       ;; the error stream may still have something to say: let it
+                       (run-at-time 0 nil
+                                    (lambda ()
+                                      (let ((said (with-current-buffer errors (buffer-string))))
+                                        (delete-process stream)
+                                        (kill-buffer errors)
+                                        (funcall give (list code (apply #'concat (nreverse output)) said))))))
+                     stream)))
+          (funcall feed 'eof))
+      (error (delete-process stream)
+             (when (buffer-live-p errors) (kill-buffer errors))
+             (funcall refuse (error-message-string err))))))
+
 ;;;; Carrying out a request
 
 (defvar scalpello-asking--counter 0 "For fresh names that do not clash.")
@@ -302,6 +364,27 @@ Return nil if R is not one of the requests carried out here."
       (`(sort-texts ,texts) (funcall give (sort (copy-sequence texts) #'string<)))
       (`(send-letter ,text)
        (funcall scalpello-asking-send-function text)
+       (funcall give nil))
+      ;; a shell: the directory and the variables are those of the current buffer
+      (`(run-proc ,p) (scalpello-asking-processes p give refuse))
+      (`(names-matching ,pattern)
+       (funcall give (sort (mapcar (lambda (f) (file-relative-name f default-directory))
+                                   (file-expand-wildcards pattern t))
+                           #'string<)))
+      (`(change-directory ,d)
+       (let ((dir (file-name-as-directory (expand-file-name (substitute-in-file-name d)))))
+         (unless (file-directory-p dir) (error "No directory %s" d))
+         (setq default-directory dir)
+         (funcall give (directory-file-name dir))))
+      (`(directory) (funcall give (directory-file-name (expand-file-name default-directory))))
+      (`(set-variable ,k ,v)
+       (unless (local-variable-p 'process-environment)
+         (setq-local process-environment (copy-sequence process-environment)))
+       (setenv k v)
+       (funcall give nil))
+      (`(variable ,k) (funcall give (getenv k)))
+      (`(visit ,file)
+       (pop-to-buffer (find-file-noselect (expand-file-name file)))
        (funcall give nil))
       (_ (setq r nil)))
     (and r t)))

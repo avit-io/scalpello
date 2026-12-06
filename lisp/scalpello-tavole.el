@@ -200,17 +200,31 @@ A site is a URL, a command a line, a root a directory, a setting Lisp data."
              (_ (read-string (format "%s: " (nth 2 need)) (nth 3 need)))))))
   (scalpello-tavole--remember name setting value))
 
-(defun scalpello-tavola-open (name)
-  "Open the tavola NAME, hung on C-z SPC."
+(defun scalpello-tavola-open (name &optional another)
+  "Open the tavola NAME, hung on C-z SPC; return its buffer.
+With ANOTHER, in a buffer of its own, even if it is open already."
   (interactive (list (completing-read "Tavola: " (mapcar #'car scalpello-tavole) nil t)))
   (let* ((tavola (or (cdr (assoc name scalpello-tavole)) (user-error "No tavola %s is hung" name)))
          (needs (scalpello-affresco-tavola-Tavola.needs tavola))
          (given (scalpello-tavole--given name needs)))
-    (scalpello-app-start (format "*%s*" name)
+    (scalpello-app-start (if another (generate-new-buffer-name (format "*%s*" name)) (format "*%s*" name))
                          (funcall (scalpello-affresco-tavola-Tavola.app tavola) given)
                          nil nil
                          (scalpello-tavole--roots name needs)
                          tavola given)))
+
+(defun scalpello-tavole--open-for (name argument give refuse)
+  "Open the tavola NAME for another, with ARGUMENT; GIVE what it finishes with.
+It opens in a buffer of its own, where a person sees it; ARGUMENT arrives as
+the event opened.  REFUSE if no tavola NAME is hung, or it is closed before
+it finishes."
+  (if (not (assoc name scalpello-tavole))
+      (funcall refuse (format "no tavola %s is hung" name))
+    (let ((buffer (scalpello-tavola-open name t)))
+      (with-current-buffer buffer (setq scalpello-app--on-finish (cons give refuse)))
+      (scalpello-app--deliver buffer "opened" argument))))
+
+(setq scalpello-app-open-function #'scalpello-tavole--open-for)
 
 (defun scalpello-tavole-for-agents ()
   "The tavole an agent may open, as `scalpello-mcp-apps' lists applications."

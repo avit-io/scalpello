@@ -1,0 +1,13 @@
+;;; tavola.bot --- a shell where a line is a term of bottega  -*- mode: bottega -*-
+(require scalpello/core/banco scalpello/affresco/tavola)
+; Banco, hung on C-z SPC b: core/banco.bot. Its need is shell, which is what a person can do at
+; a shell: a line runs what the person wrote. It keeps every session as a script, in a
+; directory the person chooses. No agent may open it.
+
+; §tavola
+(claim tavola Tavola)
+(define tavola
+  (tavola-of "banco" "A shell where a line is a term of bottega" "b"
+             (list shell (root "sessions" "where the sessions are kept, as scripts"))
+             banco))
+; §

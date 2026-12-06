@@ -30,6 +30,8 @@
   (setting String String Datum)   ; a value, by name, what for, its default
   (program String)                ; a program it may run, always the same
   (letters)                       ; it may compose letters and send them
+  (shell)                         ; it runs what a person writes, as a shell: anything they could do
+  (opens String)                  ; it may open this tavola, and have what it finishes with
   (agent))                        ; an agent may open it (lisp/scalpello-mcp.el)
 
 ; What the person chose, by name: a site's URL, a command, a setting. The shell gives it; where
@@ -144,13 +146,26 @@
     (nil false)
     ((:: n rest) (or (match n (letters true) (_ false)) (declared-letters? rest)))))
 
+(claim declared-shell? (→ (List Need) Bool))
+(define (declared-shell? ns)
+  (match ns
+    (nil false)
+    ((:: n rest) (or (match n (shell true) (_ false)) (declared-shell? rest)))))
+
+(claim declared-opens? (→ (List Need) String Bool))
+(define (declared-opens? ns t)
+  (match ns
+    (nil false)
+    ((:: n rest) (or (match n ((opens x) (same? x t)) (_ false)) (declared-opens? rest t)))))
+
 (claim declared-agent? (→ (List Need) Bool))
 (define (declared-agent? ns)
   (match ns
     (nil false)
     ((:: n rest) (or (match n (agent true) (_ false)) (declared-agent? rest)))))
 
-; Whether a request touches the world: a file, a program, a letter, the network, a service.
+; Whether a request touches the world: a file, a program, a letter, the network, a shell,
+; another tavola, a service.
 ; Questions to the person, and what Emacs only computes (a fresh name, the clock, reading a
 ; letter, reading or writing a JSON text, Lisp data, a regexp, sorting), do not.
 (claim touches? (→ Request Bool))
@@ -166,6 +181,15 @@
     ((compose-letter _ _ _ _ _) true)
     ((send-letter _) true)
     ((get-url _ _) true)
+    ((run-proc _) true)
+    ((names-matching _) true)
+    ((change-directory _) true)
+    ((directory) true)
+    ((set-variable _ _) true)
+    ((variable _) true)
+    ((visit _) true)
+    ((line _ _) true)
+    ((open _ _) true)
     ((call _ _) true)
     (_ false)))
 
@@ -184,6 +208,15 @@
     ((compose-letter _ _ _ _ _) (declared-letters? ns))
     ((send-letter _) (declared-letters? ns))
     ((get-url u _) (declared-site? ns g (host-of u)))
+    ((run-proc _) (declared-shell? ns))
+    ((names-matching _) (declared-shell? ns))
+    ((change-directory _) (declared-shell? ns))
+    (directory (declared-shell? ns))
+    ((set-variable _ _) (declared-shell? ns))
+    ((variable _) (declared-shell? ns))
+    ((visit _) (declared-shell? ns))
+    ((line _ _) (declared-shell? ns))
+    ((open t _) (declared-opens? ns t))
     ((call _ _) false)
     (_ true)))
 
@@ -229,6 +262,15 @@
     (((compose-letter _ _ _ _ _) _) refl)
     (((send-letter _) _) refl)
     (((get-url _ _) _) refl)
+    (((run-proc _) _) refl)
+    (((names-matching _) _) refl)
+    (((change-directory _) _) refl)
+    ((directory _) refl)
+    (((set-variable _ _) _) refl)
+    (((variable _) _) refl)
+    (((visit _) _) refl)
+    (((line _ _) _) refl)
+    (((open _ _) _) refl)
     (((call _ _) _) refl)
     (((choose _ _) ()))
     (((enter _) ()))
@@ -257,6 +299,15 @@
     (((compose-letter _ _ _ _ _) ()))
     (((send-letter _) ()))
     (((get-url _ _) ()))
+    (((run-proc _) ()))
+    (((names-matching _) ()))
+    (((change-directory _) ()))
+    ((directory ()))
+    (((set-variable _ _) ()))
+    (((variable _) ()))
+    (((visit _) ()))
+    (((line _ _) ()))
+    (((open _ _) ()))
     (((call _ _) ()))
     (((choose _ _) _) refl)
     (((enter _) _) refl)
@@ -335,4 +386,21 @@
 (claim not-another-in-its-root
   (≡ (permitted? git-needs (defaults git-needs) (run-in (place "repository" nil) "rm" (list "-rf" "."))) false))
 (define not-another-in-its-root auto)
+
+; Another tavola: the one named, and no other.
+(claim opens-banco (List Need))
+(define opens-banco (list (opens "banco")))
+
+(claim opens-what-it-said
+  (≡ (permitted? opens-banco (defaults opens-banco) (open "banco" none)) true))
+(define opens-what-it-said auto)
+
+(claim not-another-tavola
+  (≡ (permitted? opens-banco (defaults opens-banco) (open "mail" none)) false))
+(define not-another-tavola auto)
+
+; A line of bottega, a process, a directory: only with shell.
+(claim no-shell-no-line
+  (≡ (permitted? git-needs (defaults git-needs) (line nil "(ls)")) false))
+(define no-shell-no-line auto)
 ; §

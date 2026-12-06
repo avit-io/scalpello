@@ -62,6 +62,7 @@
 (define (one-turn a world c o)
   (match o
     ((say s) (turn (moment (Moment.model c) (:: s (Moment.said c))) nil))
+    ((finish d) (turn (moment (Moment.model c) (:: (concat "finished: " (datum-text d)) (Moment.said c))) nil))
     ((perform p) (with-message a c (outcome-of p world)))))
 
 ; The orders are carried out one after the other, and those a message gives rise to wait their

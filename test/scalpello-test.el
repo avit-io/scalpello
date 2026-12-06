@@ -19,6 +19,8 @@
 (require 'scalpello-affresco-session)
 (require 'scalpello-sdk-keys)
 (require 'scalpello-mcp)
+(require 'scalpello-banco)
+(require 'scalpello-banco-core)
 (require 'scalpello-tavole)
 (require 'scalpello-jira-core)
 (require 'scalpello-limes-core)
@@ -1338,6 +1340,82 @@ The notes are in a new directory, NOTES, with two of them."
     (should (assoc "notes" (scalpello-tavole-for-agents)))
     (should-not (assoc "peek" (scalpello-tavole-for-agents)))
     (should (assoc "notes" (scalpello-mcp--apps)))))
+
+;;;; Banco: a shell where a line is a term of bottega
+
+(defmacro scalpello-test--with-banco (&rest body)
+  "BODY with the tavole hung, in a new directory DIR with a.txt, sessions kept in SESSIONS."
+  (declare (indent 0))
+  `(let* ((dir (file-name-as-directory (make-temp-file "banco" t)))
+          (sessions (make-temp-file "sessions" t))
+          (default-directory dir))
+     (write-region "uno\ndue\ntre\n" nil (expand-file-name "a.txt" dir))
+     (scalpello-test--with-tavole nil
+       (let ((scalpello-tavole-roots `(("banco" ("sessions" . ,sessions)))))
+         (unwind-protect (progn ,@body)
+           (delete-directory dir t)
+           (delete-directory sessions t))))))
+
+(defun scalpello-test--wait-for (test)
+  "Wait until TEST holds, ten seconds at most."
+  (let ((deadline (+ (float-time) 10)))
+    (while (and (not (funcall test)) (< (float-time) deadline))
+      (accept-process-output nil 0.02))))
+
+(ert-deftest scalpello-banco-a-person-writes ()
+  "At banco's prompt: processes run, declarations stay for the lines after, plans answer terms."
+  (scalpello-test--with-banco
+    (save-window-excursion
+      (with-current-buffer (scalpello-tavola-open "banco")
+        (unwind-protect
+            (let ((scalpello-app--driven t))
+              (scalpello-test--wait-for (lambda () (not (string-empty-p (scalpello-banco-core-Model.file scalpello-app--model)))))
+              (dolist (line '("(into (cat \"a.txt\") (grep \"u\"))"
+                              "(claim f (→ Nat Nat)) (define (f n) (+ n 1))"
+                              "(f 2)"
+                              "(bind (glob \"*.txt\") (λ (fs) (ret (length fs))))"
+                              "(g 2)"
+                              "(ls \"nothing-here\")"))
+                ;; RET once: after each line, banco asks the next
+                (unless scalpello-app--question (scalpello-app-press "RET"))
+                (scalpello-app-answer line)
+                (scalpello-test--wait-for (lambda () scalpello-app--question)))
+              (scalpello-test--wait-for (lambda () (string-match-p "✗ exit" (scalpello-test--account))))
+              (let ((page (scalpello-test--account)))
+                (should (string-match-p "❯ (into (cat \"a.txt\") (grep \"u\"))\n  uno\n  due\n" page))
+                (should (string-match-p "declared f\n" page))
+                (should (string-match-p "❯ (f 2)\n  3 : Nat\n" page))
+                (should (string-match-p "  1 : Nat\n" page))
+                (should (string-match-p "❯ (g 2)\n  <line>:1:1: unknown name: g" page))
+                (should (string-match-p "nothing-here.*\n  ✗ exit [12]" page)))
+              ;; the session is a script: every line that was not refused, in order
+              (let ((file (expand-file-name (scalpello-banco-core-Model.file scalpello-app--model) sessions)))
+                (scalpello-test--wait-for (lambda () (file-exists-p file)))
+                (should (equal (scalpello-test--file-text file)
+                               (concat "(into (cat \"a.txt\") (grep \"u\"))\n"
+                                       "(claim f (→ Nat Nat)) (define (f n) (+ n 1))\n"
+                                       "(f 2)\n"
+                                       "(bind (glob \"*.txt\") (λ (fs) (ret (length fs))))\n")))))
+          (kill-buffer))))))
+
+(ert-deftest scalpello-banco-opened-by-another ()
+  "Another tavola opens banco with lines, and has what each did: the first that fails stops it."
+  (scalpello-test--with-banco
+    (should (equal (scalpello-banco-run '("(echo \"ciao\")" "(+ 2 3)") 10)
+                   '(t ("(echo \"ciao\")" "ran" 0 "ciao\n" "") ("(+ 2 3)" "value" "5" "Nat"))))
+    (pcase-let ((`(,ok (,line ,kind ,why) . ,more) (scalpello-banco-run '("(f 2)" "(echo \"ciao\")") 10)))
+      (should-not ok)
+      (should (equal (list line kind more) '("(f 2)" "refused" nil)))
+      (should (string-prefix-p "<line>:1:1: unknown name: f" why)))
+    ;; and it closed: nothing is left open
+    (let ((open (lambda () (cl-find-if (lambda (b) (string-prefix-p "*banco*" (buffer-name b))) (buffer-list)))))
+      (scalpello-test--wait-for (lambda () (not (funcall open))))
+      (should-not (funcall open)))))
+
+(ert-deftest scalpello-banco-a-script ()
+  "A script: the lines of a file, a claim with its define; banco without a screen."
+  (should (equal (scalpello-banco-lines "; a comment\n(echo \"a\")\n(claim f (→ Nat Nat))\n(define (f n) n)\n\n(f 1)\n")
+                 '("(echo \"a\")" "(claim f (→ Nat Nat))\n(define (f n) n)" "(f 1)"))))
 
 (ert-deftest scalpello-tavole-a-new-one ()
   "A new tavola starts whole: it checks, and hangs on its own key."

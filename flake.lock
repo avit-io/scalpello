@@ -3,16 +3,16 @@
     "bottega": {
       "flake": false,
       "locked": {
-        "lastModified": 1796551480,
-        "narHash": "sha256-lkINBNJXL/2fHnqk8+FQA2W7ZxVhygrgPrh9/MIjbaM=",
+        "lastModified": 1796567850,
+        "narHash": "sha256-1jtXvaG45ORS6plCpUSw+vqoJDY8D4PP9zL2vfyXOz0=",
         "owner": "avit-io",
         "repo": "bottega",
-        "rev": "8ef53f6739281d09303858d1a8cc364c6f4a8ca8",
+        "rev": "0fadec871d84bbf505e1e5ca2c28a4fb04084dc5",
         "type": "github"
       },
       "original": {
         "owner": "avit-io",
-        "ref": "toelisp",
+        "ref": "banco",
         "repo": "bottega",
         "type": "github"
       }

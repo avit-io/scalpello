@@ -6,7 +6,7 @@
   # bottega-require runs on the modules of sdk/, mestica/, affresco/, core/ and tavole/), and Ocra
   # (lisp/bottega-ocra.el: the colours of the theme, of tmux and of the site). As source, without
   # evaluating its flake.
-  inputs.bottega = { url = "github:avit-io/bottega/toelisp"; flake = false; };
+  inputs.bottega = { url = "github:avit-io/bottega/banco"; flake = false; };
 
   outputs = { self, nixpkgs, bottega }:
     let
@@ -18,9 +18,9 @@
       # (affresco/), and what Scalpello writes with them (core/). Compiling them checks the modules.
       requiring =
         map (m: "lisp/scalpello-sdk-${m}.el") [ "datum" "position" "command" "fake-buffer" "keys" "request" ]
-        ++ map (m: "lisp/scalpello-mestica-${m}.el") [ "boundary" "remote" "plan" "emacs" "maildir" "json" "decimal" ]
+        ++ map (m: "lisp/scalpello-mestica-${m}.el") [ "boundary" "remote" "plan" "emacs" "maildir" "json" "decimal" "shell" ]
         ++ map (m: "lisp/scalpello-affresco-${m}.el") [ "app" "layout" "session" "tavola" "parete" ]
-        ++ map (m: "lisp/scalpello-${m}-core.el") [ "harpoon" "commands" "jira" "stacks" "stacks-git" "stacks-view" "limes" "mail" ];
+        ++ map (m: "lisp/scalpello-${m}-core.el") [ "harpoon" "commands" "jira" "stacks" "stacks-git" "stacks-view" "limes" "mail" "banco" ];
       modules = [ ./sdk ./mestica ./affresco ./core ];
     in
     {

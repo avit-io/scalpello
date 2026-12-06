@@ -18,6 +18,15 @@
   (root String)
   (steps (List String)))
 
+; Processes as a shell runs them: a program and its words, and how they are joined. It is a
+; description: nothing runs until it is asked (run-proc), in the directory of whoever asks.
+(data Proc
+  (exec String (List String))          ; a program, found on the PATH, and its words
+  (into Proc Proc)                     ; what the first writes, the second reads: a pipe
+  (write-to String Proc)               ; what it writes, into a file: >
+  (append-to String Proc)              ; at the end of a file: >>
+  (read-from String Proc))             ; what it reads, from a file: <
+
 (data Request
   ; the minibuffer
   (choose String (List String))        ; what is asked, and the choices
@@ -45,6 +54,17 @@
   (parse-data String)                  ; a text of Lisp data, as Emacs reads it: a datum
   (match-regexp String String)         ; a regexp with one group, a text: the group, or none
   (sort-texts (List String))           ; in the order Emacs sorts strings
+  ; a shell, as a person uses it: its directory and its variables are those of the session
+  (run-proc Proc)                      ; the processes, run: the code of the last, what it wrote, its errors
+  (names-matching String)              ; the names that match a pattern, in the directory, in order
+  (change-directory String)            ; the directory becomes this one: its full name
+  (directory)                          ; the directory, its full name
+  (set-variable String String)         ; a variable of the environment, set
+  (variable String)                    ; its value, or none
+  (visit String)                       ; a file, in a buffer of Emacs, for a person to read and write
+  (line (List String) String)          ; a line of bottega, after these declarations: what it was, and did
+  ; applications
+  (open String Datum)                  ; a tavola, opened with this: what it finishes with
   ; what an application's own shell offers, by name: still for those not yet on the requests above
   (call String (List Datum)))
 
@@ -67,6 +87,18 @@
 (record Ran
   (code Nat)
   (output String))
+
+; Processes that ended: the code of the last, what it wrote, its errors.
+(record Out
+  (code Nat)
+  (output String)
+  (errors String))
+
+(claim out-from (→ Datum (Maybe Out)))
+(define (out-from d)
+  (match d
+    ((cell (number c) (cell (text o) (cell (text e) none))) (just (out c o e)))
+    (_ nothing)))
 
 (claim ran-from (→ Datum (Maybe Ran)))
 (define (ran-from d)

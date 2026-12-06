@@ -44,6 +44,13 @@
     (((just a) (just rest)) (just (:: a rest)))
     ((_ _) nothing)))
 
+; What comes after a value that may be missing: missing too, if it is.
+(claim when-there (→ (Maybe A) (→ A (Maybe B)) (Maybe B)))
+(define (when-there x k)
+  (match x
+    (nothing nothing)
+    ((just a) (k a))))
+
 ; A list from the world: every item must have the shape, or the list as a whole has not.
 (claim all-of (→ (→ Datum (Maybe A)) Datum (Maybe (List A))))
 (define (all-of item d)

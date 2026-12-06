@@ -57,6 +57,7 @@ mostra da sé che cosa contiene.
 | `C-z r`, `C-z q` | il banco: le ricette del progetto, il quaderno (Racket per garzoncello, un modulo `.bot` per bottega) |
 | `C-z o` | Ocra chiara o scura |
 | `C-z SPC i`, `C-z SPC w`, `C-z SPC m`, `C-z SPC k` | le tavole: le issue; Limes, va tutto bene e se no dove fa male (da Prometheus); la posta; le opere su tutti i cluster, che cosa è dichiarato in git e che cosa si osserva |
+| `C-z SPC b`, `bin/banco SCRIPT` | banco: una shell dove la riga è un termine di bottega, controllata dal kernel prima che parta qualcosa; senza schermo, uno script di righe |
 | `C-z g`, `C-z u` | magit, l'albero degli annullamenti |
 
 ## Il repository
