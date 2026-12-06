@@ -33,8 +33,13 @@ source-file ~/.nix-profile/share/scalpello/tmux/scalpello.conf
 source-file ~/.nix-profile/share/scalpello/tmux/ocra.conf
 ```
 
+Tutto quello da cui dipende è fissato in `flake.lock`: nixpkgs (Emacs e i suoi pacchetti, Racket, Go,
+kind) e bottega, che controlla e compila i moduli. Si aggiorna di proposito, con `nix flake update`,
+e `nix flake check` dice se regge ancora; le azioni di GitHub sono fissate al commit.
+
 Senza Nix si clona il repository in `~/.config/emacs`: i pacchetti arrivano da ELPA e MELPA al primo
-avvio, e il sessionizer si compila con `go install ./cmd/scalpello-sessionizer`.
+avvio, nell'ultima versione e non fissati, e il sessionizer si compila con
+`go install ./cmd/scalpello-sessionizer`.
 
 ## I tasti
 

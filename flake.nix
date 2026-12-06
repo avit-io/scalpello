@@ -127,6 +127,11 @@
             pkgs.ripgrep
             pkgs.gnumake
           ];
+          # make takes the bottega of flake.lock, the one nix flake check uses: the same kernel
+          # checks the proofs and the same backend writes lisp/. To try a bottega being changed
+          # alongside: make core BOTTEGA=../bottega.
+          BOTTEGA = "${bottega}";
+          OCRA = ocra;
         };
         # The loops on real clusters (roundtrip/roundtrip.sh, roundtrip/limes.sh): kind, kubectl,
         # and an Emacs to run the steps.

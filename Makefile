@@ -3,10 +3,12 @@
 EMACS  ?= emacs
 RACKET ?= racket
 RACO   ?= raco
-# Ocra, if bottega is cloned alongside: the site takes its colours; without it, Scribble's style.
-OCRA   ?= ../bottega/ocra/main.rkt
 # bottega, to compile the modules written in it (sdk/, mestica/, affresco/, core/) to Emacs Lisp.
+# In nix develop it is the one of flake.lock; without Nix, a clone alongside, at the revision
+# flake.lock names.
 BOTTEGA ?= ../bottega
+# Ocra, from that bottega: the site takes its colours; without it, Scribble's style.
+OCRA   ?= $(BOTTEGA)/ocra/main.rkt
 
 # The modules written in bottega and compiled: not to be touched by hand (make core).
 #   sdk/       what Emacs has to offer, as types
