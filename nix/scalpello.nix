@@ -53,7 +53,7 @@ stdenvNoCC.mkDerivation {
 
   src = lib.fileset.toSource {
     root = ../.;
-    fileset = lib.fileset.unions [ ../early-init.el ../init.el ../lisp ../tmux ../sdk ../mestica ../affresco ../core ];
+    fileset = lib.fileset.unions [ ../early-init.el ../init.el ../lisp ../tmux ../sdk ../mestica ../affresco ../core ../tavole ];
   };
 
   nativeBuildInputs = [ makeWrapper racket emacs ];
@@ -73,7 +73,7 @@ stdenvNoCC.mkDerivation {
 
     config=$out/share/scalpello
     mkdir -p $config $out/bin
-    cp -r early-init.el init.el lisp tmux sdk mestica affresco core $config/
+    cp -r early-init.el init.el lisp tmux sdk mestica affresco core tavole $config/
     # bottega, beside lisp/: for editing a module (bottega-mode), and for what is not compiled
     mkdir -p $config/bottega/bottega
     cp -r ${bottega}/lisp $config/bottega/

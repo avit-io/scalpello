@@ -1189,4 +1189,112 @@ Inside BODY, (call METHOD PARAMS) sends a request and returns its answer."
     ;; and what was said before the next key is not shown as if it were new
     (should-not (plist-get (scalpello-app-press "RET" "AV-1") :said))))
 
+
+;;;; The tavole: applications that are modules of bottega (affresco/tavola.bot, lisp/scalpello-tavole.el)
+
+(require 'scalpello-tavole)
+
+(defconst scalpello-test--peek
+  "(require bottega/lib/text scalpello/sdk/datum scalpello/sdk/request scalpello/mestica/plan
+         scalpello/mestica/emacs scalpello/affresco/app scalpello/affresco/tavola)
+(data Message (arrived (List String)) (refused String))
+(claim peek (App (List String) Message))
+(define peek
+  (app (step nil (list (asking (names-in (place \"notes\" nil)) arrived refused)))
+       (λ (m msg) (match msg ((arrived ns) (step ns nil)) ((refused why) (step m (list (say why))))))
+       (λ (m) (page (map (λ (n) (laid row-line (just n) (list (span neutral n)) nil)) m) nil))
+       (λ (_ _) (refused \"?\"))
+       (λ (_) nil)))
+(claim tavola Tavola)
+(define tavola (tavola-of \"@name@\" \"It looks where it did not say it would\" \"@key@\" nil peek))
+"
+  "A tavola that declares nothing, and reads the notes all the same.")
+
+(defun scalpello-test--peek (name key)
+  (string-replace "@key@" key (string-replace "@name@" name scalpello-test--peek)))
+
+(defmacro scalpello-test--with-tavole (own &rest body)
+  "BODY with Scalpello's tavole and OWN, ((DIRECTORY . SOURCE) …), hung.
+The notes are in a new directory, NOTES, with two of them."
+  (declare (indent 1))
+  `(let* ((home (make-temp-file "tavole" t))
+          (notes (expand-file-name "notes" home))
+          (mine (expand-file-name "own" home))
+          (scalpello-tavole-directories (list (expand-file-name "tavole" scalpello-tavole--scalpello) mine))
+          (scalpello-tavole-roots `(("notes" ("notes" . ,notes))))
+          (scalpello-tavole nil) (scalpello-tavole-refused nil) (scalpello-tavole--where nil)
+          (inhibit-message t))
+     (ignore notes)
+     (make-directory notes t)
+     (dolist (f '("ideas.md" "shopping.md")) (write-region "" nil (expand-file-name f notes)))
+     (dolist (o ,own)
+       (make-directory (expand-file-name (car o) mine) t)
+       (write-region (cdr o) nil (expand-file-name "tavola.bot" (expand-file-name (car o) mine))))
+     (unwind-protect (progn (scalpello-tavole-hang) ,@body)
+       (delete-directory home t))))
+
+(ert-deftest scalpello-tavole-the-notes-hang-and-open ()
+  "The tavola of the notes hangs on C-z SPC n, and what bottega proves of it is what Emacs shows."
+  (scalpello-test--with-tavole nil
+    (should (assoc "notes" scalpello-tavole))
+    (should (eq (keymap-lookup scalpello-tavole-map "n") 'scalpello-tavola-notes))
+    (save-window-excursion
+      (with-current-buffer (scalpello-tavola-open "notes")
+        (unwind-protect
+            (progn
+              (should (equal (scalpello-test--account)
+                             (scalpello-affresco-session-session
+                              (scalpello-tavola--notes-notes) #'scalpello-tavola--notes-two-notes nil)))
+              ;; n asks a name, writes the note, opens it for a person, and the page reads the directory again
+              (scalpello-app-press "n")
+              (scalpello-app-answer "letters.md")
+              (should (file-exists-p (expand-file-name "letters.md" notes)))
+              (should (equal (mapcar #'car (plist-get (scalpello-app-look) :rows))
+                             '("ideas.md" "letters.md" "shopping.md")))
+              (should (equal (car scalpello-app--said) "letters.md: written")))
+          (when (get-file-buffer (expand-file-name "letters.md" notes))
+            (kill-buffer (get-file-buffer (expand-file-name "letters.md" notes))))
+          (kill-buffer))))))
+
+(ert-deftest scalpello-tavole-what-is-not-declared-is-refused ()
+  "A tavola that declared no root cannot read one: the request does not reach Emacs."
+  (scalpello-test--with-tavole (list (cons "peek" (scalpello-test--peek "peek" "p")))
+    (should (assoc "peek" scalpello-tavole))
+    (save-window-excursion
+      (with-current-buffer (scalpello-tavola-open "peek")
+        (unwind-protect
+            (progn
+              (should (string-prefix-p "peek did not declare what this asks: (list-files"
+                                       (car scalpello-app--said)))
+              (should-not (plist-get (scalpello-app-look) :rows)))
+          (kill-buffer))))))
+
+(ert-deftest scalpello-tavole-what-does-not-hang ()
+  "A key that clashes, a module that does not check: the tavola does not hang, and says why."
+  (scalpello-test--with-tavole (list (cons "other" (scalpello-test--peek "other" "n"))
+                                     (cons "broken" "(require scalpello/affresco/tavola)\n(claim tavola Tavola)\n(define tavola 3)\n"))
+    (should (assoc "notes" scalpello-tavole))
+    (should-not (assoc "other" scalpello-tavole))
+    (should (equal (cdr (cl-find-if (lambda (r) (string-suffix-p "/other" (car r))) scalpello-tavole-refused))
+                   "C-z SPC n clashes with C-z SPC n"))
+    (should (string-match-p "broken/tavola.bot:3:[0-9]+: tavola: .*expected Tavola"
+                            (cdr (cl-find-if (lambda (r) (string-suffix-p "/broken" (car r))) scalpello-tavole-refused))))))
+
+(ert-deftest scalpello-tavole-for-an-agent ()
+  "An agent sees the tavole that let it, and only those."
+  (scalpello-test--with-tavole (list (cons "peek" (scalpello-test--peek "peek" "p")))
+    (should (assoc "notes" (scalpello-tavole-for-agents)))
+    (should-not (assoc "peek" (scalpello-tavole-for-agents)))
+    (should (assoc "notes" (scalpello-mcp--apps)))))
+
+(ert-deftest scalpello-tavole-a-new-one ()
+  "A new tavola starts whole: it checks, and hangs on its own key."
+  (scalpello-test--with-tavole nil
+    (save-window-excursion
+      (scalpello-tavola-new "mine" "j")
+      (kill-buffer))
+    (scalpello-tavole-hang)
+    (should (assoc "mine" scalpello-tavole))
+    (should (eq (keymap-lookup scalpello-tavole-map "j") 'scalpello-tavola-mine))))
+
 ;;; scalpello-test.el ends here

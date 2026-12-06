@@ -50,6 +50,7 @@
 (require 'cl-lib)
 (require 'subr-x)
 (require 'scalpello-affresco-app)
+(require 'scalpello-affresco-tavola)
 (require 'scalpello-plan)
 
 (defvar-local scalpello-app--app nil "The application of this buffer.")
@@ -60,6 +61,10 @@
 The page, and the faces it was painted with.")
 (defvar-local scalpello-app--services nil "Alist NAME → function (ARGUMENTS GIVE REFUSE).")
 (defvar-local scalpello-app--roots nil "Alist ROOT → directory: where its files may be.")
+(defvar-local scalpello-app--tavola nil
+  "The tavola of this buffer, if the application is one (affresco/tavola.bot).
+Then what it asks and what it listens to must be among its needs: the
+module decides, `scalpello-app--permitted' asks it.")
 (defvar-local scalpello-app--said nil "What the application said, latest first.")
 (defvar-local scalpello-app--said-before 0
   "How much had been said when the last key was pressed.
@@ -322,6 +327,9 @@ it is given; a question is answered in the minibuffer, and C-g there
 refuses it.  While the application is driven, the question waits for
 `scalpello-app-answer' instead."
   (with-current-buffer buffer
+    (if (not (scalpello-app--permitted r))
+        (funcall refuse (format "%s did not declare what this asks: %S"
+                                (scalpello-affresco-tavola-Tavola.name scalpello-app--tavola) r))
     (pcase r
       (`(in-person ,what ,choices)
        (if scalpello-app--agent
@@ -344,7 +352,14 @@ refuses it.  While the application is driven, the question waits for
            (setq scalpello-app--question (list what 'any give refuse))
          (scalpello-app--redraw)
          (scalpello-app--minibuffer (lambda () (read-string (concat what ": "))) give refuse)))
-      (_ (scalpello-plan-call scalpello-app--services r give refuse scalpello-app--roots)))))
+      (_ (scalpello-plan-call scalpello-app--services r give refuse scalpello-app--roots))))))
+
+(defun scalpello-app--permitted (r)
+  "Whether the application of this buffer may ask R: always, unless it is a tavola.
+A tavola may ask what its needs permit, as affresco/tavola.bot decides."
+  (or (null scalpello-app--tavola)
+      (scalpello-affresco-tavola-permitted?
+       (scalpello-affresco-tavola-Tavola.needs scalpello-app--tavola) r)))
 
 ;;;; Listening: what the application subscribes to, offered by Emacs
 
@@ -384,6 +399,11 @@ declared: whether to listen again is for the core to say."
     (dolist (subscription wanted)
       (unless (assoc subscription kept)
         (pcase-let ((`(listen ,label ,source ,arguments) subscription))
+          (when (and scalpello-app--tavola
+                     (not (scalpello-affresco-tavola-may-listen?
+                           (scalpello-affresco-tavola-Tavola.needs scalpello-app--tavola) subscription)))
+            (user-error "%s did not declare what it listens to: %S"
+                        (scalpello-affresco-tavola-Tavola.name scalpello-app--tavola) subscription))
           (let ((start (or (alist-get source scalpello-app--sources nil nil #'equal)
                            (user-error "Nobody offers «%s» to listen to" source))))
             (push (cons subscription
@@ -400,7 +420,7 @@ declared: whether to listen again is for the core to say."
 
 ;;;; Commands
 
-(defun scalpello-app-start (name app services &optional sources roots)
+(defun scalpello-app-start (name app services &optional sources roots tavola)
   "Open the application APP in a buffer called NAME.
 SERVICES is an alist from service name to a function of three
 arguments: the list of arguments, the function to call with the answer
@@ -409,7 +429,8 @@ there is none.  SOURCES is an alist from source name to a function of two
 arguments: the list of arguments, and the function to call with each
 event; it returns the function that stops it.  ROOTS is an alist from
 the name of a root to its directory: the only places where the
-application's files may be."
+application's files may be.  TAVOLA is the tavola the application comes
+from, if it is one: then it may ask only what its needs permit."
   (let ((buffer (get-buffer-create name)))
     (with-current-buffer buffer
       (scalpello-app--stop-listening)
@@ -417,6 +438,7 @@ application's files may be."
       (setq scalpello-app--app app
             scalpello-app--services services
             scalpello-app--roots roots
+            scalpello-app--tavola tavola
             scalpello-app--sources (append `(("emacs/revert" . scalpello-app--on-revert)
                                              ("files/watch" . ,(scalpello-asking-watch roots)))
                                            sources)

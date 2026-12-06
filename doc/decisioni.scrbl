@@ -547,3 +547,33 @@ alla luce degli attriti annotati nel frattempo.
    accanto, o package.el lo prende; la prima partenza controlla ciò che
    carica. In un buffer @tt{.bot} gli errori e i @tt{TODO} arrivano da
    flymake mentre si scrive.}]
+
+@decision[#:number 27
+ #:title "Le tavole: un'applicazione è un modulo di bottega"
+ #:status "provvisoria"
+ #:context @elem{Aggiungere un'applicazione voleva dire toccare sei posti:
+   il modulo, il file che lo compila, un guscio in Emacs Lisp con i suoi
+   servizi, la mappa dei tasti e la sua prova, l'elenco dell'agente,
+   @tt{init.el}. E solo chi lavora su Scalpello poteva farlo. Con bottega in
+   Emacs Lisp (D26) Emacs sa controllare un modulo mentre gira.}
+ #:choice @elem{Una tavola è una cartella con @tt{tavola.bot}, che
+   definisce @tt{tavola}: nome, a che cosa serve, tasto, necessità,
+   applicazione (@tt{affresco/tavola.bot}). Soltanto bottega: niente Emacs
+   Lisp, quindi niente servizi. Ciò che può chiedere lo decide
+   @tt{permitted?} dalle sue necessità, con le sue prove; i conflitti dei
+   tasti li trova @tt{affresco/parete.bot}, con la funzione di
+   @tt{sdk/keys.bot}; il guscio esegue e rifiuta. Il sistema si regge su
+   Emacs, ma una volta costruito ha la sua identità: totale, e fondato
+   sulla teoria dei tipi di Martin-Löf.}
+ #:alternatives @elem{@bold{Tavole con un loro Emacs Lisp}: più potenti,
+   ma ciò che fanno non si potrebbe più dire dalle necessità, e una tavola
+   ricevuta andrebbe letta tutta per fidarsene. @bold{Le necessità nei
+   tipi dei piani}, un @tt{Cmd} indicizzato da ciò che è permesso: ogni
+   piano sarebbe permesso per costruzione, ma va rifatto tutto il piano, e
+   un URL calcolato chiede una prova a ogni passo.}
+ #:consequences @elem{Le applicazioni di oggi diventano tavole quando i
+   loro servizi passano a richieste con un tipo (D24): @tt{jira} e
+   @tt{limes} con @tt{call}, @tt{mail} e @tt{stacks} con i loro gusci. La
+   prima tavola, @tt{tavole/notes}, è scritta come la scriverebbe chiunque.
+   Una tavola nuova si controlla la prima volta che si appende, e poi non
+   più finché non cambia.}]

@@ -51,6 +51,12 @@
 The command is called with no arguments and returns the buffer."
   :type '(alist :key-type string :value-type (cons string function)))
 
+(declare-function scalpello-tavole-for-agents "scalpello-tavole" ())
+
+(defun scalpello-mcp--apps ()
+  "The applications an agent may open: those listed, and the tavole that let it."
+  (append scalpello-mcp-apps (and (fboundp 'scalpello-tavole-for-agents) (scalpello-tavole-for-agents))))
+
 (defvar scalpello-stacks-repository)
 (declare-function scalpello-stacks "scalpello-stacks" (repo))
 (declare-function scalpello-jira "scalpello-jira" ())
@@ -232,7 +238,7 @@ ERROR, if non-nil, is a message, and the result is marked as an error."
        (funcall respond
                 (scalpello-mcp--result
                  `((apps . ,(vconcat (mapcar (lambda (a) `((name . ,(car a)) (what . ,(cadr a))))
-                                             scalpello-mcp-apps)))
+                                             (scalpello-mcp--apps))))
                    (open . ,(vconcat (mapcar (lambda (b)
                                                `((buffer . ,(buffer-name b))
                                                  (title . ,(or (plist-get (scalpello-app-look b)
@@ -240,7 +246,7 @@ ERROR, if non-nil, is a message, and the result is marked as an error."
                                                                :null))))
                                              (scalpello-mcp--app-buffers))))))))
       ("open"
-       (let ((app (assoc (funcall arg 'app) scalpello-mcp-apps)))
+       (let ((app (assoc (funcall arg 'app) (scalpello-mcp--apps))))
          (unless app (user-error "No application «%s»; see the tool apps" (funcall arg 'app)))
          (let ((buffer (save-window-excursion (funcall (cddr app)))))
            (funcall respond (scalpello-mcp--result (scalpello-mcp--seen buffer))))))

@@ -19,7 +19,7 @@
       requiring =
         map (m: "lisp/scalpello-sdk-${m}.el") [ "datum" "position" "command" "fake-buffer" "keys" "request" ]
         ++ map (m: "lisp/scalpello-mestica-${m}.el") [ "boundary" "remote" "plan" "emacs" "maildir" "json" "decimal" ]
-        ++ map (m: "lisp/scalpello-affresco-${m}.el") [ "app" "layout" "session" ]
+        ++ map (m: "lisp/scalpello-affresco-${m}.el") [ "app" "layout" "session" "tavola" "parete" ]
         ++ map (m: "lisp/scalpello-${m}-core.el") [ "harpoon" "commands" "jira" "stacks" "stacks-view" "limes" "mail" ];
       modules = [ ./sdk ./mestica ./affresco ./core ];
     in
@@ -74,7 +74,7 @@
             nativeBuildInputs = [ pkgs.emacs-nox pkgs.git ];
             src = pkgs.lib.fileset.toSource {
               root = ./.;
-              fileset = pkgs.lib.fileset.unions ([ ./lisp ./test ./roundtrip ] ++ modules);
+              fileset = pkgs.lib.fileset.unions ([ ./lisp ./test ./roundtrip ./tavole ] ++ modules);
             };
           } ''
           export HOME=$TMPDIR

@@ -41,6 +41,8 @@
 
 ;;; Code:
 
+(require 'scalpello-tavole)            ; its map, on C-z SPC
+
 (defvar-keymap scalpello-project-map
   :doc "Project: find and search."
   "f" #'project-find-file
@@ -74,6 +76,8 @@
   ;; commands written on the SDK, in bottega (core/commands.bot)
   "(" #'scalpello-wrap
   ";" #'scalpello-comment-line
+  ;; the tavole: applications that are modules of bottega (lisp/scalpello-tavole.el)
+  "SPC" scalpello-tavole-map
   ;; applications written on the SDK (core/jira.bot, core/limes.bot)
   "i" #'scalpello-jira
   "w" #'scalpello-limes

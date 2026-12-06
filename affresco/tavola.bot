@@ -1,0 +1,210 @@
+;;; tavola.bot  -*- mode: bottega -*-
+(require bottega/lib/text "../sdk/datum.bot" "../sdk/request.bot" "../mestica/plan.bot" "app.bot")
+; The tavola: an application that is a module of bottega, and nothing else.
+;
+; An affresco is painted on the wall, and stays there. A tavola is painted in the workshop and
+; carried where it is wanted: someone writes it in a directory of their own, or receives it from
+; someone else, and Scalpello hangs it. It is total, as everything in bottega: its kernel checks
+; it when it is hung, and a tavola with an error, a TODO or a broken proof does not hang.
+;
+; A tavola has no Emacs Lisp of its own. A module of bottega cannot reach Emacs (extern and
+; builtin are for the library alone): all it does to the world is ask, with the requests of
+; sdk/request.bot, in plans. So what a tavola may do is decided here, once, by its needs: what it
+; declares it needs, and nothing more. The shell asks this module before every request, and
+; refuses what is not permitted. Whoever hangs a tavola reads its needs, as one reads the
+; permissions of an application on a telephone, and those needs are all it can do.
+;
+; Emacs carries out what is decided here; it decides nothing.
+
+; --- what a tavola needs of the world ---
+
+; §needs
+(data Need
+  (root String String)          ; a root, by its name, and what it is for: the person chooses its directory
+  (program String)              ; a program it may run, by name, with any arguments
+  (site String)                 ; a host it may ask over the network: "api.example.com", "localhost:9090"
+  (letters)                     ; it may compose letters and send them
+  (agent))                      ; an agent may open it (lisp/scalpello-mcp.el)
+; §
+
+; --- the tavola ---
+
+; Its name (one word: it names its buffer and its command), what it is for, the key that opens it
+; after C-z SPC, its needs, and the application. The types of its model and of its messages are
+; its own: a tavola keeps them inside.
+(record Tavola : (Type 1)
+  (name String)
+  (says String)
+  (key String)
+  (needs (List Need))
+  (M Type)
+  (Msg Type)
+  (app (App M Msg)))
+
+; §tavola-of
+(claim tavola-of (∀ ((M Type) (Msg Type)) (→ String String String (List Need) (App M Msg) Tavola)))
+(define (tavola-of name says key needs a) (tavola name says key needs M Msg a))
+; §
+
+; --- what it may ask ---
+
+(claim declared-root? (→ (List Need) String Bool))
+(define (declared-root? ns r)
+  (match ns
+    (nil false)
+    ((:: n rest) (or (match n ((root x _) (same? x r)) (_ false)) (declared-root? rest r)))))
+
+(claim declared-program? (→ (List Need) String Bool))
+(define (declared-program? ns p)
+  (match ns
+    (nil false)
+    ((:: n rest) (or (match n ((program x) (same? x p)) (_ false)) (declared-program? rest p)))))
+
+(claim declared-site? (→ (List Need) String Bool))
+(define (declared-site? ns h)
+  (match ns
+    (nil false)
+    ((:: n rest) (or (match n ((site x) (same? x h)) (_ false)) (declared-site? rest h)))))
+
+(claim declared-letters? (→ (List Need) Bool))
+(define (declared-letters? ns)
+  (match ns
+    (nil false)
+    ((:: n rest) (or (match n (letters true) (_ false)) (declared-letters? rest)))))
+
+(claim declared-agent? (→ (List Need) Bool))
+(define (declared-agent? ns)
+  (match ns
+    (nil false)
+    ((:: n rest) (or (match n (agent true) (_ false)) (declared-agent? rest)))))
+
+; The host of a URL: what comes between // and the next /. "https://a.b/c" is "a.b".
+(claim host-of (→ String String))
+(define (host-of url)
+  (match (split url "/")
+    ((:: _ (:: _ (:: h _))) h)
+    (_ "")))
+
+; Whether a request touches the world: a file, a program, a letter, the network, a service.
+; Questions to the person, and what Emacs only computes (a fresh name, the clock, reading a
+; letter or a JSON text, a regexp, sorting), do not.
+(claim touches? (→ Request Bool))
+(define (touches? r)
+  (match r
+    ((list-files _) true)
+    ((read-file _) true)
+    ((write-file _ _) true)
+    ((move-file _ _ _) true)
+    ((edit-file _) true)
+    ((run-process _ _) true)
+    ((compose-letter _ _ _ _ _) true)
+    ((send-letter _) true)
+    ((get-url _ _) true)
+    ((call _ _) true)
+    (_ false)))
+
+; §permitted
+; What a tavola with these needs may ask.
+(claim permitted? (→ (List Need) Request Bool))
+(define (permitted? ns r)
+  (match r
+    ((list-files p) (declared-root? ns (Place.root p)))
+    ((read-file p) (declared-root? ns (Place.root p)))
+    ((write-file p _) (declared-root? ns (Place.root p)))
+    ((move-file x _ _) (declared-root? ns x))
+    ((edit-file p) (declared-root? ns (Place.root p)))
+    ((run-process p _) (declared-program? ns p))
+    ((compose-letter _ _ _ _ _) (declared-letters? ns))
+    ((send-letter _) (declared-letters? ns))
+    ((get-url u _) (declared-site? ns (host-of u)))
+    ((call _ _) false)
+    (_ true)))
+
+; What it may listen to: Emacs's g always; a directory only inside a root it declared.
+(claim may-listen? (→ (List Need) Subscription Bool))
+(define (may-listen? ns s)
+  (match s
+    ((listen _ source args)
+     (if (same? source "emacs/revert")
+         true
+         (if (same? source "files/watch")
+             (match args
+               ((:: r _) (declared-root? ns r))
+               (nil false))
+             false)))))
+; §
+
+; --- what is proved of it ---
+
+; §proved
+; A tavola never reaches a service: those are Emacs Lisp, and a tavola has none.
+(claim no-services (Π ((ns (List Need)) (s String) (as (List Datum)))
+                     (≡ (permitted? ns (call s as)) false)))
+(define (no-services ns s as) refl)
+
+; With nothing declared, nothing that touches the world is permitted.
+(claim closed-by-default (Π ((r Request)) (→ (So (touches? r)) (≡ (permitted? nil r) false))))
+(define (closed-by-default r h)
+  (match* (r h)
+    (((list-files _) _) refl)
+    (((read-file _) _) refl)
+    (((write-file _ _) _) refl)
+    (((move-file _ _ _) _) refl)
+    (((edit-file _) _) refl)
+    (((run-process _ _) _) refl)
+    (((compose-letter _ _ _ _ _) _) refl)
+    (((send-letter _) _) refl)
+    (((get-url _ _) _) refl)
+    (((call _ _) _) refl)
+    (((choose _ _) ()))
+    (((enter _) ()))
+    (((in-person _ _) ()))
+    ((fresh-name ()))
+    (((parse-letter _) ()))
+    ((clock ()))
+    (((parse-json _) ()))
+    (((match-regexp _ _) ()))
+    (((sort-texts _) ()))))
+
+; And what does not touch the world is always permitted: asking the person, computing.
+(claim questions-always (Π ((ns (List Need)) (r Request)) (→ (So (not (touches? r))) (≡ (permitted? ns r) true))))
+(define (questions-always ns r h)
+  (match* (r h)
+    (((list-files _) ()))
+    (((read-file _) ()))
+    (((write-file _ _) ()))
+    (((move-file _ _ _) ()))
+    (((edit-file _) ()))
+    (((run-process _ _) ()))
+    (((compose-letter _ _ _ _ _) ()))
+    (((send-letter _) ()))
+    (((get-url _ _) ()))
+    (((call _ _) ()))
+    (((choose _ _) _) refl)
+    (((enter _) _) refl)
+    (((in-person _ _) _) refl)
+    ((fresh-name _) refl)
+    (((parse-letter _) _) refl)
+    ((clock _) refl)
+    (((parse-json _) _) refl)
+    (((match-regexp _ _) _) refl)
+    (((sort-texts _) _) refl)))
+
+; A root declared is a root, and only that one.
+(claim in-its-root
+  (≡ (permitted? (list (root "notes" "where the notes are")) (read-file (place "notes" (list "a.md")))) true))
+(define in-its-root auto)
+
+(claim not-in-another
+  (≡ (permitted? (list (root "notes" "where the notes are")) (read-file (place "mail" (list "a.md")))) false))
+(define not-in-another auto)
+
+; A site is a host, whatever the path.
+(claim on-its-site
+  (≡ (permitted? (list (site "api.example.com")) (get-url "https://api.example.com/v1/x" nil)) true))
+(define on-its-site auto)
+
+(claim not-on-another
+  (≡ (permitted? (list (site "api.example.com")) (get-url "https://example.com.evil.org/x" nil)) false))
+(define not-on-another auto)
+; §

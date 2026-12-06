@@ -1,0 +1,128 @@
+;;; tavola.bot --- the notes of a directory  -*- mode: bottega -*-
+(require bottega/lib/text scalpello/sdk/datum scalpello/sdk/request scalpello/mestica/plan
+         scalpello/mestica/emacs scalpello/affresco/app scalpello/affresco/session
+         scalpello/affresco/tavola)
+; A tavola: an application written in bottega and nothing else, hung by Scalpello on C-z SPC n.
+;
+; It shows the notes of a directory, one per file. RET opens one, for a person to write in; n
+; asks a name and starts a new one. The page follows the directory: a note that arrives, from
+; here or from elsewhere, shows up by itself.
+;
+; It needs one thing of the world, the directory of the notes, which the person chooses the
+; first time; and it lets an agent open it. Nothing else: a request outside its root would be
+; refused before reaching Emacs (affresco/tavola.bot, permitted?).
+
+; --- what it knows, and what can happen ---
+
+(record Model
+  (notes (List String)))
+
+(data Message
+  (arrived (List String))       ; the names in the directory
+  (refused String)              ; what was asked was not done: why
+  (open String)                 ; RET on a note
+  (opened)                      ; its buffer is open: nothing to do here
+  (create)                      ; n
+  (created String)              ; the new note, written
+  (reread))                     ; g, or the directory changed
+
+; --- what it asks ---
+
+(claim note (→ String Place))
+(define (note n) (place "notes" (list n)))
+
+(claim read-notes (Order Message))
+(define read-notes (asking (names-in (place "notes" nil)) arrived refused))
+
+(claim opening (→ String (Order Message)))
+(define (opening n) (asking (edited (note n)) (λ (_) opened) refused))
+
+(claim a-name (Cmd String))
+(define a-name (read-as text-of "a name" (ask (enter "Name of the new note: "))))
+
+; Ask a name, write the note empty, open it: the plan ends with its name.
+(claim creating (Order Message))
+(define creating
+  (asking (bind a-name (λ (n) (then (written (note n) "") (as (λ (_) n) (edited (note n))))))
+          created
+          refused))
+
+; --- how a message changes it ---
+
+(claim update (→ Model Message (Step Model Message)))
+(define (update m msg)
+  (match msg
+    ((arrived ns) (step (model ns) nil))
+    ((refused why) (step m (list (say why))))
+    ((open n) (step m (list (opening n))))
+    (opened (step m nil))
+    (create (step m (list creating)))
+    ((created n) (step m (list (say (concat n ": written")) read-notes)))
+    (reread (step m (list read-notes)))))
+
+; --- how it is shown ---
+
+(claim row (→ String (Laid Message)))
+(define (row n) (laid row-line (just n) (list (span neutral n)) (list (action "RET" "open" (open n)))))
+
+(claim rows (→ (List String) (List (Laid Message))))
+(define (rows ns)
+  (match ns
+    (nil (list (laid note-line nothing (list (span muted "No notes yet: n writes one")) nil)))
+    (_ (map row ns))))
+
+(claim render (→ Model (Page Message)))
+(define (render m)
+  (page (:: (laid heading-line nothing (list (span neutral "Notes")) nil) (rows (Model.notes m)))
+        (list (action "n" "new note" create))))
+
+; --- what it listens to: g, and the directory ---
+
+(claim listening (→ Model (List Subscription)))
+(define (listening _m) (list (on-revert "g") (listen "directory" "files/watch" (list "notes"))))
+
+(claim notes (App Model Message))
+(define notes
+  (app (step (model nil) (list read-notes))
+       update
+       render
+       (λ (_ _) reread)
+       listening))
+
+; --- the tavola ---
+
+; §tavola
+(claim tavola Tavola)
+(define tavola
+  (tavola-of "notes" "The notes in a directory: read them, open them, write a new one" "n"
+             (list (root "notes" "the directory of the notes") agent)
+             notes))
+; §
+
+; --- examples, on a world made here ---
+
+(claim two-notes World)
+(define (two-notes r)
+  (given
+   (match r
+     ((list-files _) (just (cell (text "ideas.md") (cell (text "shopping.md") none))))
+     ((enter _) (just (text "letters.md")))
+     ((write-file _ _) (just none))
+     ((edit-file _) (just none))
+     (_ nothing))))
+
+(claim empty-directory World)
+(define (empty-directory r)
+  (given
+   (match r
+     ((list-files _) (just none))
+     (_ nothing))))
+
+(claim at-start-up (≡ (session notes two-notes nil) "Notes\nideas.md\nshopping.md"))
+(define at-start-up auto)
+
+(claim none-yet (≡ (session notes empty-directory nil) "Notes\nNo notes yet: n writes one"))
+(define none-yet auto)
+
+(claim a-new-one (≡ (session notes two-notes (list create)) "Notes\nideas.md\nshopping.md\n» letters.md: written"))
+(define a-new-one auto)

@@ -1,0 +1,43 @@
+;;; parete.bot  -*- mode: bottega -*-
+(require bottega/lib/text "../sdk/keys.bot" "app.bot" "tavola.bot")
+; The wall where the tavole hang: their keys, beside Scalpello's own.
+;
+; Scalpello's keymap is proved free of clashes in sdk/keys.bot, as it is written. The tavole are
+; known only when Emacs starts, one directory after the other: so here the same function that
+; finds the clashes there is asked, on the whole wall, every time a tavola is hung. A tavola whose
+; key clashes does not hang, and the clash is said in words.
+;
+; Apart from tavola.bot so that a tavola does not see the names of the keys (bind, plain…).
+
+; §keys
+(claim tavola-keys (→ String (List Key)))
+(define (tavola-keys x) (:: (ctrl "z") (:: (plain "SPC") (:: (plain x) nil))))
+
+(claim binding-of (→ Tavola Binding))
+(define (binding-of t) (binding (tavola-keys (Tavola.key t)) (concat "scalpello-tavola-" (Tavola.name t))))
+
+; The tavole, hung with Scalpello's own keys (sdk/keys.bot): the clashes, in words. None, and all
+; of them hang; otherwise the shell hangs none of those named, and says why.
+(claim placed (→ (List Tavola) (List String)))
+(define (placed ts) (clashes (++ (Keymap.bindings scalpello) (map binding-of ts))))
+; §
+
+; An application that does nothing, for the examples.
+(claim still (App ⊤ ⊤))
+(define still
+  (app (step tt nil)
+       (λ (m _) (step m nil))
+       (λ (_) (page nil nil))
+       (λ (_ _) tt)
+       (λ (_) nil)))
+
+(claim nothing-hung (≡ (placed nil) nil))
+(define nothing-hung auto)
+
+(claim one-hung (≡ (placed (list (tavola-of "notes" "" "n" nil still))) nil))
+(define one-hung auto)
+
+(claim two-on-one-key
+  (≡ (placed (list (tavola-of "notes" "" "n" nil still) (tavola-of "news" "" "n" nil still)))
+     (list "C-z SPC n clashes with C-z SPC n")))
+(define two-on-one-key auto)

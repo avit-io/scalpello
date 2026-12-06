@@ -23,6 +23,7 @@
 ;;     jira      the issues: the first application (core/jira.bot)
 ;;     stacks    what runs on the clusters: read, and change what git declares
 ;;     limes     the watch: every service from its edge, from Prometheus
+;;     tavole    applications that are modules of bottega, on C-z SPC
 ;;
 ;; The rules between modules are in doc/architettura.scrbl.
 ;;
@@ -56,6 +57,8 @@
 (require 'scalpello-mail)   ; the mail, on a Maildir
 (require 'scalpello-mcp)    ; the applications, offered to an agent
 (require 'scalpello-keys)
+;; The tavole: applications that are modules of bottega, each checked as it hangs, on C-z SPC.
+(scalpello-tavole-hang)
 
 ;; Libraries do nothing when loaded: they are turned on here.
 ;; An argument of 1 turns a mode on, -1 turns it off.

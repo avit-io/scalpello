@@ -170,6 +170,27 @@ modulo controllato diventa Emacs Lisp, https://avit-io.github.io/bottega/emacs.h
 
 Il codice è in inglese: nomi, commenti, messaggi. Il sito e questa pagina restano, per ora, in italiano.
 
+## Le tavole
+
+Un'applicazione si può scrivere anche senza toccare Scalpello: una *tavola* è una cartella con un
+modulo di bottega, `tavola.bot`, e nient'altro. Quelle di Scalpello stanno in `tavole/` (la prima è
+`tavole/notes`), quelle di ciascuno in `~/.config/scalpello/tavole/`; all'avvio si appendono tutte,
+ognuna sotto un tasto dopo `C-z SPC`.
+
+```racket
+(define tavola
+  (tavola-of "notes" "The notes in a directory: read them, open them, write a new one" "n"
+             (list (root "notes" "the directory of the notes") agent)
+             notes))
+```
+
+Una tavola non ha Emacs Lisp: tutto ciò che fa al mondo è chiedere, e può chiedere solo ciò che
+dichiara di aver bisogno. Lo decide `permitted?` in `affresco/tavola.bot`, con le sue prove (senza
+necessità non si tocca niente; un servizio in Emacs Lisp mai); il guscio esegue e rifiuta il resto.
+Il kernel la controlla quando si appende, e i suoi tasti non devono scontrarsi con nessun altro
+(`affresco/parete.bot`). `M-x scalpello-tavola-new` ne comincia una intera; nel suo buffer `C-c C-c`
+la riappende e la apre (D27).
+
 ## Il sito
 
 ```

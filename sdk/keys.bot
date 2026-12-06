@@ -155,5 +155,7 @@
          (bind (:: (ctrl "x") (:: (plain "b") nil)) "consult-buffer")
          (bind (:: (meta "y") nil) "consult-yank-pop"))
    auto))
+; C-z SPC is the tavole's: their keys are added while Emacs runs, and affresco/parete.bot finds
+; their clashes with this list, with clashes.
 ; If (bind (cz "p") "...") were added to this list, auto would not find the proof and the kernel
 ; would say which sequences clash: the keymap could not be written.

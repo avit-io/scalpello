@@ -2,6 +2,8 @@
 @(require racket/runtime-path "common.rkt" "elisp.rkt")
 @(define-runtime-path jira "../core/jira.bot")
 @(define-runtime-path mail "../core/mail.bot")
+@(define-runtime-path tavola "../affresco/tavola.bot")
+@(define-runtime-path note "../tavole/notes/tavola.bot")
 
 @title[#:tag "applicazione"]{La prima applicazione}
 
@@ -275,6 +277,53 @@ cose che accadono da sole col tempo, e i testi lunghi: per scrivere la
 descrizione di una issue l'applicazione dovrà aprire un buffer normale e
 riceverne il testo come messaggio, perché un buffer in cui si scrive è
 di Emacs.
+
+@section[#:tag "tavole"]{Le tavole}
+
+Un affresco si dipinge sul muro, e resta lì. Una tavola si dipinge in
+bottega e si porta dove serve. In Scalpello una @emph{tavola} è
+un'applicazione che è un modulo di bottega e nient'altro: una cartella
+con un file, @tt{tavola.bot}, che si scrive da sé o si riceve da altri.
+Quelle di Scalpello stanno in @tt{tavole/}, quelle di ciascuno in
+@tt{~/.config/scalpello/tavole/}; all'avvio Scalpello le appende tutte,
+ognuna sotto un tasto dopo @key{C-z SPC}.
+
+Il modulo dice la sua applicazione, come @tt{jira}, e in più che cosa le
+serve del mondo:
+
+@(excerpt note "tavola")
+
+Una tavola non ha Emacs Lisp suo: un modulo di bottega non può
+raggiungere Emacs, perché @tt{extern} e @tt{builtin} sono soltanto della
+libreria. Tutto ciò che fa al mondo è chiedere, con le richieste dei
+piani; e ciò che può chiedere si decide in bottega, in
+@tt{affresco/tavola.bot}, dalle sue necessità:
+
+@(excerpt tavola "needs")
+@(excerpt tavola "permitted")
+
+Il guscio chiede a questa funzione prima di ogni richiesta e di ogni
+ascolto, e rifiuta il resto: una tavola che leggesse una radice non
+dichiarata si sente dire che non l'ha dichiarata, e la richiesta non
+arriva a Emacs. Di ciò che una tavola può chiedere sono dimostrate le
+cose che contano, una volta per tutte:
+
+@(excerpt tavola "proved")
+
+Appenderla vuol dire tre cose, e nessuna si decide in Emacs Lisp. Il
+kernel controlla il modulo: una tavola con un errore, un @tt{TODO} o una
+prova rotta non si appende, e dice la riga. Il suo tasto non deve
+scontrarsi con quelli di Scalpello né con quelli delle tavole appese
+prima: lo dice @tt{affresco/parete.bot}, con la stessa funzione che
+dimostra la mappa dei tasti. Le sue necessità si leggono prima di
+aprirla, come i permessi di un'applicazione sul telefono: una radice la
+sceglie la persona, la prima volta. Emacs esegue ciò che è deciso qui;
+non decide niente.
+
+Per scriverne una, @tt{M-x scalpello-tavola-new} la comincia intera,
+come quella delle note sotto un altro nome: si controlla e funziona
+subito, e si cambia da lì. Nel suo buffer gli errori e i @tt{TODO}
+arrivano mentre si scrive; @key{C-c C-c} la riappende e la apre.
 
 @section{Esercizi}
 
