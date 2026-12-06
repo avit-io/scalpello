@@ -13,11 +13,10 @@
       system = "x86_64-linux";
       pkgs = import nixpkgs { inherit system; overlays = [ self.overlays.default ]; };
       ocra = "${bottega}/ocra/main.rkt";
-      # bottega checks the proofs of a module and compiles it to Emacs Lisp.
-      compile-module = module: name: ''
-        export HOME=''${TMPDIR:-/tmp} PLTCOLLECTS="${bottega}:"
-        ${pkgs.racket}/bin/racket -l bottega/elisp -- ${module} ${name}
-      '';
+      # bottega checks the proofs of a module and compiles it to Emacs Lisp: one command, on one
+      # line, so that what follows it (a redirection) is its own.
+      compile-module = module: name:
+        "HOME=\${TMPDIR:-/tmp} PLTCOLLECTS=${bottega}: ${pkgs.racket}/bin/racket -l bottega/elisp -- ${module} ${name}";
       # The modules in bottega and the Emacs Lisp file each becomes: what Emacs offers (sdk/),
       # what was worked from it (mestica/), the shape of an application (affresco/), and what
       # Scalpello writes with them (core/).
@@ -31,7 +30,7 @@
         ++ map (m: { module = "core/${m}.rkt"; name = "scalpello-${m}-core"; })
           [ "harpoon" "commands" "jira" "stacks" "stacks-view" "limes" "mail" ];
       recompile-all = dest: pkgs.lib.concatMapStrings (c: ''
-        ${compile-module c.module c.name} > ${dest}/${c.name}.el
+        ${compile-module c.module c.name} > ${dest}/${c.name}.el || exit 1
       '') modules;
     in
     {
