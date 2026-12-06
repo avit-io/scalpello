@@ -32,7 +32,7 @@ wait at most, 600 by default."
          (tavola (or (cdr (assoc "banco" scalpello-tavole)) (error "banco: the tavola is not hung")))
          (needs (scalpello-affresco-tavola-Tavola.needs tavola)))
     (save-window-excursion
-      (scalpello-app-start (generate-new-buffer-name "*banco*")
+      (scalpello-app-start (generate-new-buffer-name "*banco script*")
                            (scalpello-banco-core-script lines) nil nil
                            (scalpello-tavole--roots "banco" needs)
                            tavola (scalpello-tavole--given "banco" needs)
@@ -48,8 +48,7 @@ wait at most, 600 by default."
 (defun scalpello-banco-entry (e)
   "An Entry of core/banco.bot, as it comes from Emacs Lisp: (LINE KIND . WHAT)."
   (pcase e
-    (`(entry ,line (declared ,names)) (cons line (cons "declared" names)))
-    (`(entry ,line (loaded ,file ,names)) (cons line (cons "loaded" (cons file names))))
+    (`(entry ,line (declared ,_ ,names)) (cons line (cons "declared" names)))
     (`(entry ,line (valued ,v ,type)) (list line "value" v type))
     (`(entry ,line (ran ,code ,output ,errors)) (list line "ran" code output errors))
     (`(entry ,line (refused ,why)) (list line "refused" why))))
@@ -62,7 +61,7 @@ wait at most, 600 by default."
        (princ output)
        (unless (string-empty-p errors) (message "%s" (string-trim-right errors))))
       (`(,_ "value" ,term ,type) (princ (format "%s : %s\n" term type)))
-      (`(,_ ,(or "declared" "loaded") . ,_) nil)
+      (`(,_ "declared" . ,_) nil)
       (`(,line "refused" ,why) (message "%s\n%s" line why)))))
 
 (defun scalpello-banco-batch ()

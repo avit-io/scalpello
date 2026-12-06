@@ -1,7 +1,7 @@
 #lang scribble/manual
 @(require "common.rkt" "elisp.rkt")
 
-@title[#:tag "banco"]{Il banco}
+@title[#:tag "ricette"]{Le ricette}
 
 Un attrezzo si giudica sul pezzo che lavora. Scalpello serve a molte cose,
 ma è stato fatto per un posto preciso, la bottega di avit-io, e questo
@@ -25,7 +25,7 @@ veste dei colori di Ocra senza copiarli.
 @section{Le ricette}
 
 Ogni progetto ha i suoi comandi ricorrenti: quello che costruisce, quello
-che controlla, quello che prova tutto da capo. Il banco li tiene in una
+che controlla, quello che prova tutto da capo. Scalpello li tiene in una
 tabella di Lisp, @tt{scalpello-bench-workshops}. Riconosce una bottega da
 un file che ha solo lei, il suo @emph{segno}; @key{C-z r} ne mostra le
 ricette e lancia quella scelta in un buffer di compilazione, dove
@@ -37,7 +37,7 @@ ricette e lancia quella scelta in un buffer di compilazione, dove
  (list "bottega" @tt{lisp/bottega-check.el} "controllare il modulo aperto, i test del linguaggio, il sito, verificare da zero")
  (list "scalpello" @tt{lisp/scalpello-base.el} "i test, il sito, ridisegnare il logo, controllare i nuclei, verificare da zero")]
 
-Le ricette sono stringhe, e dove compare @tt{%f} il banco mette il file su
+Le ricette sono stringhe, e dove compare @tt{%f} Scalpello mette il file su
 cui si sta lavorando, scritto a partire dalla radice. Se il progetto ha un
 @tt{flake.nix} e l'ambiente di Nix non è già caricato, la ricetta viene
 eseguita dentro @tt{nix develop}, con gli strumenti che il progetto

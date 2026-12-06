@@ -11,7 +11,7 @@ si aspetta di imparare usandolo, e quali domande restano aperte.
 
 La prima fase è quella di questo repository. Ci sono i moduli di Lisp,
 divisi secondo le regole del capitolo @secref["architettura"], con le
-quattro librerie di casa (l'arpione, il ponte verso tmux, il banco e il
+quattro librerie di casa (l'arpione, il ponte verso tmux, le ricette e il
 tema di Ocra) e i loro test. C'è il sessionizer in Go, anch'esso con i
 suoi test, e il frammento di configurazione per tmux. C'è il flake, che
 consegna Emacs già pronto e controlla che tutto torni, compreso

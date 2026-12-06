@@ -28,7 +28,7 @@ in fila le poche astrazioni su cui Emacs è costruito (il buffer, il punto,
 la finestra, il minibuffer, i modi), e conviene leggerlo con Emacs aperto
 accanto. @secref["flusso"] racconta una giornata di lavoro.
 @secref["leggere"] accompagna chi viene da garzoncello dal Racket del libro
-all'Emacs Lisp di tutti i giorni, @secref["banco"] dice come Scalpello
+all'Emacs Lisp di tutti i giorni, @secref["ricette"] dice come Scalpello
 lavora nella bottega. @secref["cuore"] mostra i pezzi scritti in bottega,
 con i tipi dipendenti, dimostrati e poi compilati in Emacs Lisp, e
 @secref["comando"] insegna a scriverne uno con l'SDK, senza dimostrare
@@ -51,7 +51,7 @@ nix run github:avit-io/scalpello#sessionizer  # scegli un progetto e aprine la s
 @include-section["primo-giorno.scrbl"]
 @include-section["flusso.scrbl"]
 @include-section["leggere.scrbl"]
-@include-section["banco.scrbl"]
+@include-section["ricette.scrbl"]
 @include-section["cuore.scrbl"]
 @include-section["comando.scrbl"]
 @include-section["applicazione.scrbl"]

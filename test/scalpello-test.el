@@ -1409,7 +1409,7 @@ The notes are in a new directory, NOTES, with two of them."
       (should (equal (list line kind more) '("(f 2)" "refused" nil)))
       (should (string-prefix-p "<line>:1:1: unknown name: f" why)))
     ;; and it closed: nothing is left open
-    (let ((open (lambda () (cl-find-if (lambda (b) (string-prefix-p "*banco*" (buffer-name b))) (buffer-list)))))
+    (let ((open (lambda () (cl-find-if (lambda (b) (string-prefix-p "*banco" (buffer-name b))) (buffer-list)))))
       (scalpello-test--wait-for (lambda () (not (funcall open))))
       (should-not (funcall open)))))
 
@@ -1424,10 +1424,11 @@ The notes are in a new directory, NOTES, with two of them."
                        ("(bind (open (script (list \"(echo \\\"a\\\")\" \"(ls \\\"non-c-e\\\")\"))) (λ (t) (ret (length (Transcript.entries t)))))"
                         "value" "2" "Nat"))))))
 
-(ert-deftest scalpello-banco-loads-a-file ()
-  "(load FILE): its declarations count as written, read again at every line: change it, it changes."
+(ert-deftest scalpello-banco-requires-a-module ()
+  "(require \"defs.bot\"): from banco's directory, kept by its full name; change it, the next line sees it."
   (scalpello-test--with-banco
-    (let ((defs (expand-file-name "defs.banco" dir)))
+    (let ((defs (expand-file-name "defs.bot" dir))
+          (elsewhere (make-temp-file "elsewhere" t)))
       (write-region "; twice\n(claim twice (→ Nat Nat))\n(define (twice n) (* 2 n))\n" nil defs)
       (save-window-excursion
         (with-current-buffer (scalpello-tavola-open "banco")
@@ -1437,14 +1438,18 @@ The notes are in a new directory, NOTES, with two of them."
                              (unless scalpello-app--question (scalpello-app-press "RET"))
                              (scalpello-app-answer line)
                              (scalpello-test--wait-for (lambda () scalpello-app--question)))))
-                (funcall write "(load \"defs.banco\")")
+                (funcall write "(require \"defs.bot\")")
                 (funcall write "(twice 3)")
                 (write-region "(claim twice (→ Nat Nat))\n(define (twice n) (* 3 n))\n" nil defs)
+                ;; and elsewhere: it was kept by its full name
+                (funcall write (format "(cd %S)" elsewhere))
                 (funcall write "(twice 3)")
                 (let ((page (scalpello-test--account)))
-                  (should (string-match-p (regexp-quote (concat "loaded " defs ": twice")) page))
-                  (should (string-match-p "❯ (twice 3)\n  6 : Nat\n❯ (twice 3)\n  9 : Nat" page))))
-            (kill-buffer)))))))
+                  (should (string-match-p "❯ (require \"defs.bot\")\n  declared defs.bot" page))
+                  (should (string-match-p "❯ (twice 3)\n  6 : Nat\n" page))
+                  (should (string-match-p "❯ (twice 3)\n  9 : Nat" page))))
+            (kill-buffer)
+            (delete-directory elsewhere t)))))))
 
 (ert-deftest scalpello-banco-speaks-disegno ()
   "Disegno's words are on banco's lines: a drawing is a value; a wrong one is refused before nix."

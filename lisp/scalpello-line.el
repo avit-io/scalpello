@@ -15,11 +15,12 @@
 ;; - processes, Proc: run, as the plan (ended LINE) of mestica/shell.bot;
 ;; - anything else: computed, and written as a term.
 ;;
-;; (load "FILE") is a line too: FILE holds declarations, and they count as written here, then
-;; and at every line after, read again each time: change the file, and the next line sees it.
+;; A require is a declaration like the others: (require "k8s.bot") is from the directory the
+;; line is written in, and the session keeps it by its full name.  The kernel checks it again
+;; when it changes: change the file, and the next line sees it.
 ;;
-;; The answer is data: ("declared" NAME…), ("loaded" FILE NAME…), ("value" TERM TYPE) or
-;; ("ran" CODE OUTPUT ERRORS).
+;; The answer is data: ("declared" KEPT NAME…), KEPT the line as the session keeps it;
+;; ("value" TERM TYPE); or ("ran" CODE OUTPUT ERRORS).
 ;; A line the kernel refuses, or whose plan fails, refuses the request, with why.
 
 ;;; Code:
@@ -60,24 +61,32 @@ A claim and the form after it, its define, are one."
           (push (buffer-substring-no-properties start (point)) forms)))
       (nreverse forms))))
 
-(defun scalpello-line--loaded (line)
-  "The file LINE loads, if it is (load \"FILE\"): its full name."
-  (pcase (ignore-errors (car (read-from-string line)))
-    (`(load ,(and file (pred stringp))) (expand-file-name file))))
+(defun scalpello-line--required (text)
+  "The files TEXT requires by a relative path: (RELATIVE . FULL) for each."
+  (let ((forms (with-temp-buffer
+                 (insert text)
+                 (goto-char (point-min))
+                 (let (fs f) (while (setq f (ignore-errors (read (current-buffer)))) (push f fs)) fs)))
+        files)
+    (dolist (f forms)
+      (when (eq (car-safe f) 'require)
+        (dolist (spec (cdr f))
+          (let ((file (if (consp spec) (cadr spec) spec)))
+            (when (and (stringp file) (not (file-name-absolute-p file)))
+              (push (cons file (expand-file-name file)) files))))))
+    files))
 
-(defun scalpello-line--expanded (declaration)
-  "DECLARATION as the kernel reads it: a (load FILE) is what FILE holds, now."
-  (let ((file (scalpello-line--loaded declaration)))
-    (if file
-        (with-temp-buffer
-          (let ((coding-system-for-read 'utf-8)) (insert-file-contents file))
-          (mapconcat #'identity (scalpello-line-forms (buffer-string)) "\n"))
-      declaration)))
+(defun scalpello-line--kept (text)
+  "TEXT as the session keeps it: a file required by a relative path, by its
+full name.  So the lines after find it wherever the directory goes."
+  (let ((kept text))
+    (dolist (r (scalpello-line--required text) kept)
+      (setq kept (string-replace (prin1-to-string (car r)) (prin1-to-string (cdr r)) kept)))))
 
 (defun scalpello-line--module (declarations)
   "The module a line is written after: the words, then DECLARATIONS."
   (concat "(require " (mapconcat #'identity scalpello-line-words " ") ")\n"
-          (mapconcat #'scalpello-line--expanded declarations "\n") "\n"))
+          (mapconcat #'identity declarations "\n") "\n"))
 
 (defun scalpello-line-carry (declarations text ask give refuse)
   "Carry out TEXT, a line after DECLARATIONS; GIVE what it did, as Lisp data.
@@ -86,40 +95,31 @@ says why the kernel refused it, or why its plan failed."
   (require 'bottega)
   (require 'bottega-line)
   (let ((module (scalpello-line--module declarations))
-        (file (scalpello-line--loaded text)))
+        ;; a relative require is from the directory the line is written in
+        (here (expand-file-name "session.banco" default-directory)))
     (condition-case err
-        (pcase (if file
-                   ;; a file of declarations: as if they were written here, one after the other
-                   (let ((forms (with-temp-buffer
-                                  (let ((coding-system-for-read 'utf-8)) (insert-file-contents file))
-                                  (scalpello-line-forms (buffer-string)))))
-                     (pcase (bottega-line nil module (mapconcat #'identity forms "\n"))
-                       (`(declaration . ,named) `(loaded ,file . ,named))
-                       (_ (signal 'bottega-error
-                                  (list (format "%s: only declarations; a script runs with banco SCRIPT" file))))))
-                 (bottega-line nil module text))
-          (`(loaded ,file . ,named)
-           (funcall give (cons "loaded" (cons file (delete-dups (mapcar (lambda (n) (format "%s" (cadr n))) named))))))
+        (pcase (bottega-line here module text)
           (`(declaration . ,named)
-           (funcall give (cons "declared" (delete-dups (mapcar (lambda (n) (format "%s" (cadr n))) named)))))
+           (funcall give (cons "declared" (cons (scalpello-line--kept text)
+                                                (delete-dups (mapcar (lambda (n) (format "%s" (cadr n))) named))))))
           (`(expression ,type ,head ,shape ,inner ,inner-shape)
            (pcase head
              ('Proc
               (scalpello-plan-follow
-               (bottega-line-value nil module (format "(ended %s)" text) "(Cmd Out)" 'scalpello-line-session)
+               (bottega-line-value here module (format "(ended %s)" text) "(Cmd Out)" 'scalpello-line-session)
                ask
                (lambda (out) (funcall give (list "ran" (nth 1 out) (nth 2 out) (nth 3 out))))
                refuse))
              ('Cmd
               (scalpello-plan-follow
-               (bottega-line-value nil module text type 'scalpello-line-session)
+               (bottega-line-value here module text type 'scalpello-line-session)
                ask
                (lambda (a) (funcall give (list "value" (bottega-show-value inner-shape a) inner)))
                refuse))
              (_
               (funcall give (list "value"
                                   (bottega-show-value
-                                   shape (bottega-line-value nil module text type 'scalpello-line-session))
+                                   shape (bottega-line-value here module text type 'scalpello-line-session))
                                   type))))))
       (bottega-error (funcall refuse (cadr err))))))
 

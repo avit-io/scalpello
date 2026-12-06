@@ -54,7 +54,7 @@ mostra da sé che cosa contiene.
 | `prefix f`, `C-z f` | il sessionizer: un progetto, una sessione, un daemon di Emacs |
 | `C-z p f`, `C-z p s` | trovare un file, cercare nel progetto |
 | `C-z a`, `C-z e`, `M-1`…`M-4` | l'arpione: fissare un file, vedere l'elenco, saltarci |
-| `C-z r`, `C-z q` | il banco: le ricette del progetto, il quaderno (Racket per garzoncello, un modulo `.bot` per bottega) |
+| `C-z r`, `C-z q` | le ricette del progetto, il quaderno (Racket per garzoncello, un modulo `.bot` per bottega) |
 | `C-z o` | Ocra chiara o scura |
 | `C-z SPC i`, `C-z SPC w`, `C-z SPC m`, `C-z SPC k` | le tavole: le issue; Limes, va tutto bene e se no dove fa male (da Prometheus); la posta; le opere su tutti i cluster, che cosa è dichiarato in git e che cosa si osserva |
 | `C-z SPC b`, `bin/banco SCRIPT` | banco: una shell dove la riga è un termine di bottega, controllata dal kernel prima che parta qualcosa; senza schermo, uno script di righe |

@@ -156,7 +156,7 @@ di quel @tt{let} non sanno niente.
 
 @tt{dove-sono} non riceve la bottega come argomento: la legge dalla
 variabile, e la trova legata a «garzoncello» per il tempo del @tt{let}.
-Finito il @tt{let}, la variabile torna com'era. Il banco usa proprio
+Finito il @tt{let}, la variabile torna com'era. Le ricette usano proprio
 questo per lanciare le ricette nella radice del progetto:
 
 @verbatim|{

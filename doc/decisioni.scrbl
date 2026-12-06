@@ -163,7 +163,7 @@ alla luce degli attriti annotati nel frattempo.
  #:context @elem{Ogni progetto della bottega ha i suoi comandi
    ricorrenti, e vanno lanciati dal posto giusto e nell'ambiente giusto.}
  #:choice @elem{@tt{scalpello-bench-workshops}: un progetto si riconosce
-   da un file segno, e le sue ricette sono liste. Il banco le esegue in
+   da un file segno, e le sue ricette sono liste. Scalpello le esegue in
    un buffer di compilazione, dentro @tt{nix develop} se serve.}
  #:alternatives @elem{@bold{.dir-locals.el in ogni repo}: scriverebbe
    Emacs nei progetti degli altri. @bold{Un Makefile ovunque}: non tutti
@@ -619,8 +619,9 @@ alla luce degli attriti annotati nel frattempo.
    ha dichiarato; poi, secondo il tipo: le dichiarazioni restano, un piano
    @tt{Cmd A} si segue e la risposta si scrive come termine di @tt{A}, i
    processi (@tt{Proc}) girano, il resto si mostra. Le parole sono quelle di
-   @tt{mestica/shell.bot} e di disegno; @tt{(load "k8s.banco")} porta le
-   dichiarazioni di un file, rilette a ogni riga. La sessione è uno script, e
+   @tt{mestica/shell.bot} e di disegno; @tt{(require "k8s.bot")} porta un
+   modulo dalla directory in cui si è, tenuto con il suo percorso intero e
+   ricontrollato quando cambia: una parola sola, quella di bottega. La sessione è uno script, e
    @tt{bin/banco SCRIPT} lo esegue senza schermo. Al banco Emacs offre una sola
    richiesta sua, @tt{line}: il piano della riga chiede le stesse richieste,
    con lo stesso esecutore e le stesse necessità (@tt{shell}) di ogni
